@@ -9,8 +9,8 @@ function put(map, o, x0, z0, x1, z1) {
     }
 }
 export const addCircle = (x, z, r) => put(grid, { x, z, r }, x - r - 1, z - r - 1, x + r + 1, z + r + 1);
-export const addBox = (x, z, w, d, top = 5) =>
-  put(grid, { x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, top }, x - w / 2 - 1, z - d / 2 - 1, x + w / 2 + 1, z + d / 2 + 1);
+export const addBox = (x, z, w, d, top = 5, minY = -99) =>   // minY より低い所にいるときは当たらない
+  put(grid, { x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, top, minY }, x - w / 2 - 1, z - d / 2 - 1, x + w / 2 + 1, z + d / 2 + 1);
 // y は数値か (x,z)=>高さ
 export const addPlatform = (x, z, w, d, y, kind = 'wood') =>
   put(plats, { x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y, kind }, x - w / 2, z - d / 2, x + w / 2, z + d / 2);
@@ -30,7 +30,7 @@ export function resolve(pos, r) {
     if (o.r !== undefined) {
       const dx = pos.x - o.x, dz = pos.z - o.z, l = Math.hypot(dx, dz), m = o.r + r;
       if (l < m) { const k = l > 1e-4 ? m / l : 0; pos.x = k ? o.x + dx * k : o.x + m; pos.z = o.z + dz * k; }
-    } else {
+    } else if (pos.y >= o.minY) {
       const a = pos.x - o.x0 + r, b = o.x1 - pos.x + r, c = pos.z - o.z0 + r, d = o.z1 - pos.z + r, m = Math.min(a, b, c, d);
       if (m > 0) { if (m === a) pos.x -= a; else if (m === b) pos.x += b; else if (m === c) pos.z -= c; else pos.z += d; }
     }

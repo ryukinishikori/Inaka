@@ -158,8 +158,8 @@ function bridge(x, w, red) {
     for (let i = 0; i < 9; i++) { const zz = -L / 2 + i * 2; b.box(col, .14, .95, .14, s * (w / 2 - .08), yAt(0, z + zz) + .45, zz); }
     for (let i = 0; i < 8; i++) { const zz = -L / 2 + 1 + i * 2; b.box(col, .12, .12, 2.05, s * (w / 2 - .08), yAt(0, z + zz) + .85, zz, Math.atan(.55 * 2 * zz / (L / 2) ** 2)); }
     for (const zz of [-3, 3]) b.box(0x7b7468, .3, 2.2, .3, s * (w / 2 - .3), -.8, zz);
-    // 欄干。橋の下の川では当たらないよう、細い板だけ
-    addBox(x + s * (w / 2 - .05), z, .1, L, 1);
+    // 欄干。橋の下を歩くときは当たらない
+    addBox(x + s * (w / 2 - .05), z, .1, L, 1, -.6);
   }
   addPlatform(x, z, w, L, yAt, 'wood');
 }
