@@ -1,0 +1,52 @@
+// 仮想スティック（左）と視点ドラッグ（右）。パソコンでは WASD / 矢印キーも使える
+export const input = { x: 0, y: 0, lookX: 0, lookY: 0 };
+const cv = document.getElementById('c'), stick = document.getElementById('stick'), knob = document.getElementById('knob');
+const R = 52, keys = new Set();
+let moveId = null, lookId = null, ox = 0, oy = 0, lx = 0, ly = 0;
+
+function setStick(dx, dy) {
+  const l = Math.hypot(dx, dy), k = l > R ? R / l : 1;
+  knob.style.transform = `translate(${dx * k}px,${dy * k}px)`;
+  const m = Math.min(1, l / R), dead = m < .12 ? 0 : m;
+  input.x = l ? dx / l * dead : 0;
+  input.y = l ? dy / l * dead : 0;
+}
+function endMove() {
+  moveId = null; setStick(0, 0);
+  stick.classList.remove('on'); stick.style.left = stick.style.top = '';
+}
+export function resetInput() { endMove(); lookId = null; keys.clear(); input.lookX = input.lookY = 0; }
+
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  try { cv.setPointerCapture(e.pointerId); } catch { /* 無視してよい */ }
+  if (e.clientX < innerWidth * .45 && moveId === null) {
+    moveId = e.pointerId; ox = e.clientX; oy = e.clientY;
+    stick.style.left = ox + 'px'; stick.style.top = oy + 'px'; stick.classList.add('on');
+  } else if (lookId === null) { lookId = e.pointerId; lx = e.clientX; ly = e.clientY; }
+});
+cv.addEventListener('pointermove', e => {
+  if (e.pointerId === moveId) setStick(e.clientX - ox, e.clientY - oy);
+  else if (e.pointerId === lookId) {
+    input.lookX += e.clientX - lx; input.lookY += e.clientY - ly;
+    lx = e.clientX; ly = e.clientY;
+  }
+});
+const up = e => { if (e.pointerId === moveId) endMove(); else if (e.pointerId === lookId) lookId = null; };
+cv.addEventListener('pointerup', up);
+cv.addEventListener('pointercancel', up);
+cv.addEventListener('contextmenu', e => e.preventDefault());
+for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, e => e.preventDefault());
+addEventListener('blur', resetInput);
+addEventListener('keydown', e => keys.add(e.code));
+addEventListener('keyup', e => keys.delete(e.code));
+
+export function moveVector() {
+  let x = input.x, y = input.y;
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) x -= 1;
+  if (keys.has('KeyD') || keys.has('ArrowRight')) x += 1;
+  if (keys.has('KeyW') || keys.has('ArrowUp')) y -= 1;
+  if (keys.has('KeyS') || keys.has('ArrowDown')) y += 1;
+  const l = Math.hypot(x, y);
+  return l > 1 ? [x / l, y / l] : [x, y];
+}
