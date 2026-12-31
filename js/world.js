@@ -386,11 +386,11 @@ function nature() {
   }
   instanced(new Geo().cyl(0x6e5238, .2, .32, 2.6, 5, 0, 1.3, 0).cyl(0x3f7046, .5, 2.1, 3.6, 6, 0, 3.7, 0).cyl(0x477c4c, .3, 1.65, 3.2, 6, 0, 5.8, 0).cyl(0x528a54, .01, 1.15, 3, 6, 0, 7.9, 0).build(), solid, cedar, { tint: .15 });
   instanced(new Geo().cyl(0x7a5c40, .2, .34, 2.8, 5, 0, 1.4, 0).ball(0x5d9a48, 2, 0, 4, 0).ball(0x6cab52, 1.5, 1.2, 3.5, .6).ball(0x568f45, 1.45, -1.1, 3.6, -.5).ball(0x74b35a, 1.3, .1, 5.2, .1).build(), solid, broad, { tint: .15 });
-  for (let i = 0; i < 16000; i++) {
+  for (let i = 0; i < 30000; i++) {
     const x = rnd(-235, 235), z = rnd(-235, 235), bank = i % 5 === 0, zz = bank ? riverZ(x) + (rnd() < .5 ? -1 : 1) * rnd(6.4, 8.6) : z;
     if (Math.abs(x) < 9 && bank || bank && (Math.abs(x + 120) < 4 || Math.abs(x - 140) < 4)) continue;
     if (!bank && (!free(x, zz, -1.3) || edgeDist(x, zz) > 240)) continue;
-    if (i % 73 === 0) bush.push({ x, z: zz, ry: rnd(6), s: rnd(.6, 1.2) }); else tuft.push({ x, z: zz, ry: rnd(6), s: rnd(.6, 1.3) });
+    if (i % 137 === 0) bush.push({ x, z: zz, ry: rnd(6), s: rnd(.6, 1.2) }); else tuft.push({ x, z: zz, ry: rnd(6), s: rnd(.6, 1.3) });
   }
   for (let i = 0; i < 260; i++) { const x = rnd(-240, 240), z = riverZ(x) + (rnd() < .5 ? -1 : 1) * rnd(2.5, 6); rock.push({ x, z, ry: rnd(6), s: rnd(.25, .8) }); }
   instanced(blades([0x8cc85a, 0xa2d46c, 0x7ab84e], 5, .42, .3), swayMat(), tuft, { cell: 50, shadow: false, tint: .12, far: 95 });
