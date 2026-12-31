@@ -5,7 +5,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 export const time = { value: 0 };           // 風や水の動き
 export const wind = { value: 1 };
 const loader = new THREE.TextureLoader(), jobs = [];
-export const TEX = {}, MAT = {}, GEO = {};
+export const TEX = {}, MAT = {}, GEO = {}, PEOPLE = {};
+export const CAST = ['boy', 'girl', 'jii', 'baa', 'obaa', 'ossan', 'obasan', 'gasu', 'cook', 'shobo', 'neesan', 'giant', 'alien'];
 let done = 0, onProgress = () => {};
 const track = p => { jobs.push(p.then(v => { done++; onProgress(done / jobs.length); return v; })); return p; };
 
@@ -41,6 +42,15 @@ const L = o => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
 const P = o => new THREE.MeshPhongMaterial({ vertexColors: true, ...o });
 const N = k => ({ normalScale: new THREE.Vector2(k, -k) });
 
+function skyCube() {                         // 車体や窓に映りこむ空
+  const face = f => {
+    const c = document.createElement('canvas'), n = c.width = c.height = 128, g = c.getContext('2d'); if (f === 2) { g.fillStyle = '#4f94d8'; g.fillRect(0, 0, n, n); return c; } if (f === 3) { g.fillStyle = '#5a5c50'; g.fillRect(0, 0, n, n); return c; }
+    const l = g.createLinearGradient(0, 0, 0, n); l.addColorStop(0, '#4f94d8'); l.addColorStop(.47, '#d6ecf8'); l.addColorStop(.5, '#4c6240'); l.addColorStop(.58, '#6a6a5c'); l.addColorStop(1, '#5a5c50'); g.fillStyle = l; g.fillRect(0, 0, n, n);
+    g.fillStyle = '#ffffffb0'; for (let i = 0; i < 9; i++) { g.beginPath(); g.ellipse((i * 47 + f * 31) % n, 34 + (i * 13) % 20, 14 + i % 4 * 4, 5 + i % 3 * 3, 0, 0, 7); g.fill(); }
+    g.fillStyle = '#4a6a3c'; for (let x = 0; x < n; x += 2) g.fillRect(x, 62 - 5 * Math.abs(Math.sin(x * .07 + f)) - 2 * Math.sin(x * .3), 2, 9); return c;
+  };
+  const t = new THREE.CubeTexture([0, 1, 2, 3, 4, 5].map(face)); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
+}
 export function loadAssets(progress) {
   onProgress = progress;
   for (const [n, k] of [['wood', .8], ['boards', .9], ['plaster', .6], ['thatch', 1], ['stone', 1], ['masonry', 1.2], ['concrete', .7], ['tin', 1], ['paint', .7], ['bark', 1.1]])
@@ -62,19 +72,28 @@ export function loadAssets(progress) {
   MAT.wing = L({ side: THREE.DoubleSide, transparent: true, opacity: .75, depthWrite: false });
   MAT.net = L({ side: THREE.DoubleSide, transparent: true, opacity: .35, depthWrite: false });
   MAT.vinyl = P({ side: THREE.DoubleSide, transparent: true, opacity: .42, depthWrite: false, specular: 0xffffff, shininess: 60 });
+  // 車・店・装置
+  const env = skyCube(); MAT.sign2 = L({ map: tex('sign2', { repeat: false }) }); MAT.flag = foliage(L({ map: TEX.sign2 }), { size: 1024 }); MAT.flag.alphaTest = 0;
+  MAT.carbody = P({ specular: 0x888888, shininess: 110, envMap: env, combine: THREE.MixOperation, reflectivity: .2 }); MAT.glass2 = P({ specular: 0xffffff, shininess: 140, envMap: env, combine: THREE.MixOperation, reflectivity: .5 });
+  MAT.hull = P({ specular: 0x99aabb, shininess: 60, envMap: env, combine: THREE.MixOperation, reflectivity: .18 }); MAT.glassufo = P({ transparent: true, opacity: .45, depthWrite: false, specular: 0xffffff, shininess: 120, envMap: env, combine: THREE.MixOperation, reflectivity: .3 }); MAT.glow = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+  for (const n of ['carbody', 'glass2', 'hull', 'glassufo']) MAT[n].userData.r = MAT[n].reflectivity;
   const card = n => tex(n, { repeat: false });
   MAT.leaf = foliage(L({ map: card('leaf') }), { sway: .008 }); MAT.leaf.color.setRGB(1.25, 1.2, .95); MAT.cedar = foliage(L({ map: card('cedar') }), { sway: .004 }); MAT.cedar.color.setRGB(1.7, 1.75, 1.35);
   MAT.bamboo = foliage(L({ map: card('bamboo') }), { sway: .012 }); MAT.sunflower = foliage(L({ map: card('sunflower') }), { sway: .03 });
   MAT.ajisai = foliage(L({ map: card('ajisai') }), { sway: .02, size: 256 });
   card('tuft'); tex('rice'); card('trees'); for (const i of [1, 2, 3]) card('cloud' + i);
-  track(new GLTFLoader().loadAsync('assets/models.glb').then(g => {
+  for (const f of ['models', 'models2']) track(new GLTFLoader().loadAsync(`assets/${f}.glb`).then(g => {
     g.scene.updateMatrixWorld(true);
     g.scene.traverse(o => {
       if (!o.isMesh) return;
       let r = o; while (r.parent && r.parent !== g.scene) r = r.parent;
-      (GEO[r.name] ||= []).push({ geo: o.geometry, mat: o.material.name.replace(/[._]?\d+$/, '') });
+      (GEO[r.name] ||= []).push({ geo: o.geometry, mat: o.material.name.replace(/[._]\d{3}$/, '') });
     });
   }));
+  for (const n of CAST) {
+    const m = MAT['p_' + n] = L({ map: tex('p_' + n, { repeat: false }), vertexColors: false }); m.color.setScalar(1.22); m.emissive.setScalar(n === 'giant' || n === 'alien' ? .34 : .16); m.emissiveMap = m.map;
+    track(new GLTFLoader().loadAsync(`assets/people/${n}.glb`).then(g => { g.scene.traverse(o => { if (o.isMesh) o.material = m; }); PEOPLE[n] = g.scene; }));
+  }
   return Promise.all(jobs);
 }
 export function model(name, parent) {        // 1つだけ置く・動かす物

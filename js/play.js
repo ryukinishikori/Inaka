@@ -8,15 +8,18 @@ import { heightAt, riverZ, SHRINE } from './terrain.js';
 import { addBox, surfaceAt } from './physics.js';
 import { BUGS, initBugs, updateBugs, netHit, nearestBug } from './bugs.js';
 import { initFx, updateFx, spark, splash, ring } from './fx.js';
-import { sfx, jingle } from './audio.js';
+import { sfx, jingle, setCarSource } from './audio.js';
 import { toast } from './memories.js';
+import { initVillagers, updateVillagers, nearestNpc, nearestCar } from './villagers.js';
+import * as events from './events.js';
 
 const $ = id => document.getElementById(id), KEY = 'natsu-play', rr = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0], lerp = (a, b, t) => a + (b - a) * t;
 export const FISH = {
   oikawa: { name: 'オイカワ', cm: [8, 15], w: 4 }, ugui: { name: 'ウグイ', cm: [12, 28], w: 4 }, ayu: { name: 'アユ', cm: [14, 26], w: 2, when: () => time.hour > 7 && time.hour < 18 }, yamame: { name: 'ヤマメ', cm: [15, 29], w: 2, when: () => time.hour < 9 || time.hour > 16 }, funa: { name: 'フナ', cm: [10, 27], w: 3 },
   namazu: { name: 'ナマズ', cm: [32, 61], w: 4, when: () => time.hour > 19 }, boot: { name: '長ぐつ', cm: [24, 24], w: .7 }, zari: { name: 'アメリカザリガニ', cm: [6, 12], w: 0 }
 };
-export const FUN = { dive: '橋から川に飛びこんだ', stone: '水切りをした', seed: 'すいかの種をとばした', swing: 'ブランコをこいだ', bike: '自転車に乗った', pump: '井戸水をくんだ', ramune: '自販機で飲み物を買った', kuji: '駄菓子屋でくじを引いた', shrine: '神社でおまいりした', senko: '線香花火をした', hanabi: '花火大会を見た', rain: '夕立にふられた', jizo: 'お地蔵さんに手を合わせた', rest: 'バス停でひと休みした' };
+export const FUN = { dive: '橋から川に飛びこんだ', stone: '水切りをした', seed: 'すいかの種をとばした', swing: 'ブランコをこいだ', bike: '自転車に乗った', pump: '井戸水をくんだ', ramune: '自販機で飲み物を買った', kuji: '駄菓子屋でくじを引いた', shrine: '神社でおまいりした', senko: '線香花火をした', hanabi: '花火大会を見た', rain: '夕立にふられた', jizo: 'お地蔵さんに手を合わせた', rest: 'バス停でひと休みした',
+  talk: '村の人と話した', eat: '食堂で冷やし中華を食べた', ice: 'スタンドでソフトクリームを食べた', air: '自転車に空気を入れてもらった', tomato: '直売所でトマトをかじった', phone: '公衆電話で電話した', post: '手紙を出した', bell: '火の見やぐらの半鐘を鳴らした', giant: 'みんなで巨人をおいはらった', alien: 'みんなで宇宙人をおいはらった' };
 export const log = { bugs: {}, fish: {}, best: {}, fun: {} };
 try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k of Object.keys(log)) if (o && typeof o[k] === 'object' && o[k]) Object.assign(log[k], o[k]); } catch { /* こわれた記録は無視 */ }
 let onLog = () => {}; const save = () => { try { localStorage.setItem(KEY, JSON.stringify(log)); } catch { /* 保存できなくても遊べる */ } onLog(); };
@@ -24,6 +27,7 @@ export const setOnLog = f => { onLog = f; };
 const fun = k => { if (!log.fun[k]) { log.fun[k] = 1; save(); } };
 const best = (k, v) => { const b = log.best[k] || 0; if (v > b) { log.best[k] = v; save(); return true; } return false; };
 
+const G0 = heightAt(-32, -72);        // おばあちゃんちのある高台
 let scene, mode = null, busy = 0, fl, line, catchM, slice, stone, gaugeV = 0;
 const tip = new THREE.Vector3(), buzz = ms => { try { navigator.vibrate?.(ms); } catch { /* 対応していない */ } };
 const hint = t => { $('hint').textContent = t || ''; $('hint').hidden = !t; }, gauge = v => { $('gauge').hidden = v === null; if (v !== null) { gaugeV = v; $('gaugeIn').style.width = v * 100 + '%'; } };
@@ -31,12 +35,13 @@ const face = a => { player.face = a; };
 function setMode(m) { mode?.exit?.(); mode = m; hint(m?.hint); gauge(null); $('gaugeMark').hidden = true; if (!m) { player.lock = false; player.pose = null; player.hold = 'net'; player.tilt = 0; } else m.enter?.(); }
 export const cancelMode = () => { if (mode) setMode(null); };
 
-export function initPlay(s) {
-  scene = s; initFx(s); initBugs(s);
+const fade = f => { $('fade').classList.add('on'); setTimeout(() => { f(); setTimeout(() => $('fade').classList.remove('on'), 120); }, 420); };
+export function initPlay(s, camera) {
+  scene = s; initVillagers(s, camera); setCarSource(nearestCar); events.initEvents(s, { hint, gauge, fun, fade, cancel: () => { if (mode) setMode(null); } }); initFx(s); initBugs(s);
   fl = new THREE.Group(); const b = new THREE.Mesh(new THREE.SphereGeometry(.055, 10, 8), new THREE.MeshLambertMaterial({ color: 0xe04030 })), b2 = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .2, 5), new THREE.MeshLambertMaterial({ color: 0xffffff })); b2.position.y = .1; fl.add(b, b2); fl.visible = false; scene.add(fl);
   line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 9 }, () => new THREE.Vector3())), new THREE.LineBasicMaterial({ color: 0xe8eeee, transparent: true, opacity: .6 })); line.frustumCulled = false; line.visible = false; scene.add(line);
   catchM = { fish: model('fish', scene), cray: model('crayfish', scene) }; for (const m of Object.values(catchM)) { m.visible = false; m.scale.setScalar(1.5); }
-  slice = model('slice'); slice.scale.setScalar(1.3); slice.position.set(0, -.2, .08); slice.visible = false; player.bones.rf.add(slice);
+  slice = model('slice'); slice.scale.setScalar(1.3); slice.position.set(0, .0, .06); slice.visible = false; player.bones.rf.add(slice);
   stone = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 6).scale(1, .4, 1), new THREE.MeshLambertMaterial({ color: 0x77736a })); stone.visible = false; scene.add(stone);
   player.onLand = (kind, h) => {
     const p = player.pos; if (kind === 'dive' || kind === 'water') { if (kind === 'water' && h < .6) { sfx('splash'); return; } if (kind === 'water') return; splash(p.x, p.z, h > 1.6 ? 3 : 1.4); sfx(h > 1.6 ? 'bigsplash' : 'splash'); if (h > 1.9) { fun('dive'); toast('ざっぶーん！', '川の水は、びっくりするほど冷たかった。', 4); } } else { sfx('land'); }
@@ -109,23 +114,23 @@ function skipping() {
     } });
 }
 function melon() {
-  let s = null, fin; return timing({ go: 'ぷっ！', hint: 'すいかの種を どこまで飛ばせるかな', mark: .84, speed: 1.55, enter() { const p = player.pos; p.set(-31.9, 0, -70.9); p.y = .53 - .5; face(0); cam.yaw = 1.0; cam.pitch = .14; player.pose = 'sit'; player.hold = ''; slice.visible = true; }, exit() { slice.visible = false; stone.visible = false; stone.scale.setScalar(1); player.pos.z = -69.6; player.pos.y = 0; },
+  let s = null, fin; return timing({ go: 'ぷっ！', hint: 'すいかの種を どこまで飛ばせるかな', mark: .84, speed: 1.55, enter() { const p = player.pos; p.set(-31.9, 0, -70.9); p.y = G0 + .03; face(0); cam.yaw = 1.0; cam.pitch = .14; player.pose = 'sit'; player.hold = ''; slice.visible = true; }, exit() { slice.visible = false; stone.visible = false; stone.scale.setScalar(1); player.pos.z = -69.6; player.pos.y = G0; },
     shoot(q, f) { sfx('spit'); s = { t: 0, d: 1.2 + q ** 1.6 * 7.6 + rr(-.2, .4) }; fin = f; stone.visible = true; stone.scale.setScalar(.35); },
-    update(dt) { if (!s) return; s.t += dt / (.35 + s.d * .07); const k = Math.min(1, s.t); stone.position.set(-31.9, lerp(1.1, .02, k) + Math.sin(k * Math.PI) * s.d * .13, -70.7 + s.d * k); if (k === 1) { const d = Math.round(s.d * 100) / 100, rec = best('seed', d); s = null; fun('seed'); sfx('land'); toast(`${d.toFixed(2)}m`, d > 8 ? 'おばあちゃんが、手をたたいて笑った。' : rec ? 'じこベスト！' : 'あまくて、つめたい。もうひとくち。', 3); setTimeout(fin, 1200); } } });
+    update(dt) { if (!s) return; s.t += dt / (.35 + s.d * .07); const k = Math.min(1, s.t); stone.position.set(-31.9, G0 + lerp(1.1, .02, k) + Math.sin(k * Math.PI) * s.d * .13, -70.7 + s.d * k); if (k === 1) { const d = Math.round(s.d * 100) / 100, rec = best('seed', d); s = null; fun('seed'); sfx('land'); toast(`${d.toFixed(2)}m`, d > 8 ? 'おばあちゃんが、手をたたいて笑った。' : rec ? 'じこベスト！' : 'あまくて、つめたい。もうひとくち。', 3); setTimeout(fin, 1200); } } });
 }
 /* ---------- ブランコ ---------- */
 function swing() {
   let th = .12, w = 0, last = 0; const L = 2.75, s = props.swing;
-  return { label: () => 'こぐ', hint: '前へ動きだすときに「こぐ」', enter() { player.lock = true; player.pose = 'sit'; player.hold = ''; face(0); cam.yaw = 2.4; cam.pitch = .08; player.camDist = 5.6; }, exit() { player.camDist = 4.6; player.pos.set(s.position.x, 0, s.position.z + 1.1); s.rotation.x = 0; },
+  return { label: () => 'こぐ', hint: '前へ動きだすときに「こぐ」', enter() { player.lock = true; player.pose = 'sit'; player.hold = ''; face(0); cam.yaw = 2.4; cam.pitch = .08; player.camDist = 5.6; }, exit() { player.camDist = 4.6; player.pos.set(s.position.x, G0, s.position.z + 1.1); s.rotation.x = 0; },
     act() { const good = w > 0 && Math.abs(th) < .95; w += good ? .6 : -.04; sfx(good ? 'swish' : 'creak'); },
     update(dt) { w += (-9.8 / L * Math.sin(th) - w * .045) * dt; th += w * dt; if (Math.abs(th) > 1.25) { th = Math.sign(th) * 1.25; w = 0; } if (last < 0 !== w < 0) { sfx('creak'); const d = Math.round(Math.abs(th) * 57.3); if (d > 25) { fun('swing'); if (best('swing', d) && d > 55) toast(`${d}度！`, '足の先が、空にさわった。', 2.5); } } last = w; s.rotation.x = -th; const q = s.position; player.pos.set(q.x, q.y - Math.cos(th) * L - .53, q.z + Math.sin(th) * L); player.tilt = -th; } };
 }
 /* ---------- 線香花火 ---------- */
 function senko() {
   let t = 0; const hand = new THREE.Vector3();
-  return { label: () => '…', hint: 'しずかに 見つめる', enter() { player.lock = true; player.pose = 'crouch'; player.hold = ''; player.pos.set(-30, 0, -67.5); face(.3); cam.yaw = 1.25; cam.pitch = .16; player.camDist = 2.8; }, exit() { player.camDist = 4.6; },
+  return { label: () => '…', hint: 'しずかに 見つめる', enter() { player.lock = true; player.pose = 'crouch'; player.hold = ''; player.pos.set(-30, G0, -67.5); face(.3); cam.yaw = 1.25; cam.pitch = .16; player.camDist = 2.8; }, exit() { player.camDist = 4.6; },
     update(dt, now) {
-      t += dt; player.bones.rf.updateWorldMatrix(true, false); player.bones.rf.localToWorld(hand.set(0, -.24, .03)); const y = hand.y - .22, k = t < 3 ? .1 : t < 9 ? .9 : t < 15 ? .55 : t < 20 ? .2 : 0;
+      t += dt; player.bones.rf.updateWorldMatrix(true, false); player.bones.rf.localToWorld(hand.set(0, -.04, .02)); const y = hand.y - .22, k = t < 3 ? .1 : t < 9 ? .9 : t < 15 ? .55 : t < 20 ? .2 : 0;
       if (t < 20.5) { spark(hand.x, y, hand.z, 0, 0, 0, t < 3 ? 0xff7a30 : 0xffb060, .06, .1 + Math.sin(now * 20) * .015, 0); for (let i = 0; i < 9; i++) if (Math.random() < k * dt * 34) { const a = rr(0, 6.28), b = rr(-1, 1), s = rr(.6, 1.6) * (t < 9 ? 1.2 : .8), q = Math.sqrt(1 - b * b); for (let j = 0; j < 4; j++) spark(hand.x, y, hand.z, Math.cos(a) * q * s * (1 - j * .16), b * s * (1 - j * .16), Math.sin(a) * q * s * (1 - j * .16), 0xffc878, rr(.12, .3), .035, 1.5, 3); if (Math.random() < .5) sfx('spark'); } for (let j = 0; j < 2; j++) spark(lerp(hand.x, hand.x, .5), lerp(hand.y, y, Math.random()), hand.z, 0, 0, 0, 0x553322, .05, .02, 0); }
       else if (t < 20.7) { spark(hand.x, y, hand.z, 0, 0, 0, 0xff6020, .5, .09, 9.8); t = 20.8; } if (t > 22.5) { fun('senko'); toast('ぽとり。', '最後の火の玉が落ちて、\n虫の声が大きくなった。', 5); setMode(null); }
     } };
@@ -151,12 +156,22 @@ const SPOTS = [
   { ok: at(-58, -14.7, 1.6), label: 'ベンチで休む', go: () => setMode(rest()) },
   { ok: p => Math.hypot(p.x - props.bike.position.x, p.z - props.bike.position.z) < 1.7, label: '自転車にのる', go: () => { player.bike = true; fun('bike'); sfx('bikebell'); } },
   { ok: p => Math.abs(p.x + 32) < 9 && p.z < riverZ(p.x) - 4 && p.z > riverZ(p.x) - 11, label: '水切りをする', go: () => setMode(skipping()) },
+  { ok: at(-33.4, -2.9, 1.9), label: '冷やし中華を食べる', go: () => meal('eat', 'eat', '冷やし中華', 'すっぱくて、つめたくて、からしが鼻にぬけた。\n大将「おかわりは ただだぞ」', 0) },
+  { ok: at(112, -14, 1.9), label: 'トマトを食べる', go: () => meal('tomato', 'eat', '朝どれトマト', 'がぶっ。川のにおいと、太陽の味がした。', .1) },
+  { ok: at(30, -5.2, 2.6), label: 'ソフトクリームを買う', go: () => meal('ice', 'coin', 'ソフトクリーム', 'とけるのと、食べるのの、きょうそうだ。', Math.PI) },
+  { ok: at(6.9, -13.9, 1.2), label: '電話をかける', go: () => { player.lock = true; player.hold = ''; player.pose = 'talk'; face(Math.PI); sfx('coin'); setTimeout(() => sfx('bite'), 700); busy = 3; setTimeout(() => { free(); fun('phone'); toast('もしもし？', pick(['「うん、元気。きょうはカブトムシをさがすの」', '「え？　巨人？　うん、さっき来たよ」', '「あと一週間いてもいい？……やった！」']), 5); }, 2900); } },
+  { ok: at(5, -13.4, 1.1), label: '手紙を出す', go: () => timed(1.2, () => { sfx('swish'); setTimeout(() => sfx('can'), 350); fun('post'); toast('絵日記のてがみ', '「おかあさんへ。きょうも村は平和です」', 4); }) },
+  { ok: at(-8.6, -16.2, 1.9), label: '半鐘を鳴らす', go: () => { player.lock = true; player.hold = ''; player.pose = 'cheer'; face(Math.PI); sfx('hansho'); busy = 2.8; setTimeout(() => { free(); fun('bell'); if (!events.busy()) events.start(events.ev.last === 'giant' ? 'alien' : 'giant'); }, 2700); } },
   { ok: river, label: '釣りをする', go: () => setMode(fishing()) },
   { ok: p => Math.abs(p.z - DITCH_Z) < 1.7 && Math.abs(p.x) > 3.4 && Math.abs(p.x) < 148, label: 'ザリガニ釣り', go: () => setMode(crayfish()) }
 ];
-let cur = null, bug = null;
+const free = () => { player.lock = false; player.pose = null; player.hold = 'net'; };
+function meal(k, snd, title, text, f) { player.lock = true; player.hold = ''; player.pose = 'eat'; face(f); sfx(snd); setTimeout(() => sfx('eat'), 700); busy = 2.7; setTimeout(() => { free(); fun(k); toast(title, text, 5); }, 2600); }
+let cur = null, bug = null, npc = null, evb = null;
 export function act() {
-  if (busy > 0) return; if (mode) { mode.act?.(); return; } if (player.bike) { sfx('bikebell'); return; }
+  if (busy > 0) return; if (mode) { mode.act?.(); return; } if (evb && !player.bike) { if (!evb.wait) evb.go(); return; }
+  if (player.bike) { if (atStand() && !player.air2) { player.air2 = true; fun('air'); sfx('pump'); toast('空気まんたん！', 'ケンさん「これで びゅんびゅんだ」\n自転車が はやくなった。', 4); } else sfx('bikebell'); return; }
+  if (npc) { fun('talk'); npc.talk(); return; }
   if (cur && !bug) { cur.go(); return; }
   if (player.swing > 0) return; player.swing = 1; sfx('swish');
   setTimeout(() => {
@@ -164,17 +179,20 @@ export function act() {
   }, 170);
 }
 export const actUp = () => mode?.up?.();
-export function sub() { if (mode) setMode(null); else if (player.bike) dismount(); else if (busy <= 0 && jump()) sfx('hop'); }
+const atStand = () => Math.hypot(player.pos.x - 30, player.pos.z + 5) < 8;
+export function sub() { if (events.canRush()) { events.rush(); return; } if (mode) setMode(null); else if (player.bike) dismount(); else if (busy <= 0 && jump()) sfx('hop'); }
 function dismount() { player.bike = false; player.pos.x += Math.cos(player.face) * .7; player.pos.z -= Math.sin(player.face) * .7; }
 let seenFw = 0, wet = 0;
 export function updatePlay(dt, now, camera, h, active) {
-  const p = player.pos; if (busy > 0) busy -= dt; updateFx(dt, now, camera.position, h); if (!active) return;
+  const p = player.pos; if (busy > 0) busy -= dt; updateFx(dt, now, camera.position, h); updateVillagers(dt, now, camera, active); if (!active) return;
+  events.updateEvents(dt, now, !mode && !player.bike && busy <= 0);
   updateBugs(dt, p, player.speed, () => {}); mode?.update?.(dt, now);
   if (player.bike) { const b = props.bike; b.position.set(p.x, p.y, p.z); b.rotation.set(0, player.face, 0); if (player.kind === 'water' || player.kind === 'paddy') dismount(); }
-  if (props.pumpT > 0) { props.pumpT -= dt / 1.2; props.pump.rotation.x = Math.sin(Math.min(1, 1 - props.pumpT) * Math.PI) * .7; if (props.pumpT < .8) for (let i = 0; i < 3; i++) spark(-40 + rr(-.02, .02), .78, -71.16, rr(-.1, .1), -.4, .25, 0xa8c8d4, .35, .06); if (props.pumpT <= 0) toast('井戸水', '手がきーんとするくらい、つめたい。', 3); }
+  if (props.pumpT > 0) { props.pumpT -= dt / 1.2; props.pump.rotation.x = Math.sin(Math.min(1, 1 - props.pumpT) * Math.PI) * .7; if (props.pumpT < .8) for (let i = 0; i < 3; i++) spark(-40 + rr(-.02, .02), G0 + .78, -71.16, rr(-.1, .1), -.4, .25, 0xa8c8d4, .35, .06); if (props.pumpT <= 0) toast('井戸水', '手がきーんとするくらい、つめたい。', 3); }
   if (time.hour > 20.3 && time.hour < 22.5 && weather.rain < .2) { seenFw += dt; if (seenFw > 4 && !log.fun.hanabi) { fun('hanabi'); toast('花火大会', '南の山のむこうに、大きな花がひらいた。', 5); } }
   if (weather.rain > .7) { wet += dt; if (wet > 3 && !log.fun.rain) { fun('rain'); toast('夕立だ！', '土のにおいが、ふわっと上がってきた。\nすぐにやむよ。', 5); } }
-  bug = mode || player.bike ? null : nearestBug(p); cur = mode || player.bike || player.air ? null : SPOTS.find(s => s.ok(p)) || null;
-  const lab = mode ? mode.label() : player.bike ? 'ベル' : bug ? 'つかまえる！' : cur ? (typeof cur.label === 'function' ? cur.label() : cur.label) : 'あみをふる'; if ($('act').textContent !== lab) { $('act').textContent = lab; $('act').classList.toggle('hot', !!(cur || bug || mode)); }
-  const s = mode ? 'やめる' : player.bike ? 'おりる' : 'ジャンプ'; if ($('sub').textContent !== s) $('sub').textContent = s;
+  const on = events.busy(); evb = on ? events.button() : null; bug = mode || player.bike || evb ? null : nearestBug(p); cur = mode || player.bike || player.air || on ? null : SPOTS.find(s => s.ok(p)) || null;
+  npc = mode || player.bike || on || bug || busy > 0 ? null : nearestNpc(p, cur ? 1.15 : 1.9);
+  const lab = mode ? mode.label() : player.bike ? (atStand() && !player.air2 ? '空気を入れる' : 'ベル') : evb ? evb.label : npc ? 'はなす' : bug ? 'つかまえる！' : cur ? (typeof cur.label === 'function' ? cur.label() : cur.label) : 'あみをふる'; if ($('act').textContent !== lab) { $('act').textContent = lab; } $('act').classList.toggle('hot', !!(cur || bug || mode || npc || evb)); $('act').classList.toggle('wait', !!evb?.wait);
+  const s = events.canRush() ? 'かけつける' : mode ? 'やめる' : player.bike ? 'おりる' : 'ジャンプ'; if ($('sub').textContent !== s) $('sub').textContent = s;
 }

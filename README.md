@@ -1,15 +1,17 @@
 # ぼくの夏の帰り道
 
-スマホのブラウザで、日本の夏の田舎を歩いて遊ぶ3Dゲームです。目的も敵もありません。
+スマホのブラウザで、日本の夏の田舎を歩いて遊ぶ3Dゲームです。ときどき巨人や宇宙人が来ますが、村の人には いつものことです。負けはありません。
 
 https://ryukinishikori.github.io/Inaka/
 
 ## 操作
+横画面のゲームです。たて持ちでも画面が横向きに描かれるので、スマホを横にして遊びます。
+
 | | スマホ | パソコン |
 |---|---|---|
 | 歩く・走る | 画面の左がわ（大きく倒すと走る） | WASD / 矢印キー |
 | 見回す | 画面の右がわをなぞる | 右半分をドラッグ |
-| 遊ぶ・あみをふる | 右下の大きいボタン | E |
+| 遊ぶ・話す・たたかう | 右下の大きいボタン | E |
 | ジャンプ・やめる・おりる | 小さいボタン | スペース |
 
 ## 遊べること
@@ -24,6 +26,11 @@ https://ryukinishikori.github.io/Inaka/
 | 自転車 | はじめのバス停のとなり |
 | 橋から川へ飛びこみ | 橋の上で欄干に向かってジャンプ |
 | 駄菓子屋のくじ、自販機、神社、お地蔵さん、バス停のベンチ | それぞれの場所で |
+| 食堂の冷やし中華、直売所のトマト、スタンドのソフトクリーム、公衆電話、ポスト | それぞれの場所で |
+| 村の人との会話（10人） | 近づいて「はなす」 |
+| **巨人の襲来** | 13時ごろ。花火の筒、放水、軽トラのロケット花火で追い返し、最後は つなの引っぱり合い |
+| **宇宙人の征服** | 17時すぎ。あみで宇宙人をつかまえ、花火でＵＦＯを落とし、みんなで パラボラ砲を充電 |
+| 半鐘 | 火の見やぐらの下で鳴らすと、巨人か宇宙人が すぐに来る（交互） |
 | 夕立と虹、花火大会 | 14時すぎ（降らない日もある）、20時ごろ |
 
 思い出の場所が10か所あります。見つけたもの、記録は「手帳」に残ります（その端末のブラウザの中だけに保存）。約10分で1日が一巡します。
@@ -40,6 +47,10 @@ Settings → Pages → Source「Deploy from a branch」→ Branch「main」「/(
 | `index.html` / `style.css` | 画面とボタン |
 | `js/main.js` | 全体の流れ、手帳、自動で軽くするしくみ |
 | `js/play.js` | 遊びの本体（魚の種類や、おみくじの文章もここ） |
+| `js/events.js` | 巨人と宇宙人のイベント（せりふもここ） |
+| `js/villagers.js` | 村の人（せりふ・行動）、車、バス、トラクター |
+| `js/rig.js` | 人の体の動き |
+| `js/view.js` | 横画面にするしくみ |
 | `js/bugs.js` | 虫の種類と動き |
 | `js/fx.js` | 花火、水しぶき、雨、虹 |
 | `js/world.js` / `js/terrain.js` | 建物などの配置、地形 |
@@ -52,4 +63,8 @@ Settings → Pages → Source「Deploy from a branch」→ Branch「main」「/(
 | `tools/blender/` | `assets/` を作った Blender 用 Python |
 
 ## 素材について
-3Dモデルと画像は、すべてこのゲーム用に Blender（Python の `bpy`）で作ったものです。店名・地名は架空です。作り直すときは `pip install bpy pillow numpy` のあと `python tools/blender/models.py` などを実行します。Three.js r160 を CDN（jsDelivr）から読み込みます。
+- 建物・車・木・装置などの3Dモデルと画像は、このゲーム用に Blender（Python の `bpy`）で作ったものです。
+- 人物の体と顔の形は、[MakeHuman / MPFB2](https://github.com/makehumancommunity/mpfb2) の公開データ（CC0 1.0）をもとに、服・髪・色をつけて作りました（データは Python パッケージ `anny` に同こんのもの）。
+- 店名・地名・人物は架空です。
+- 作り直すときは `pip install bpy pillow numpy` のあと、`python tools/blender/models.py`、`models2.py`、`people.py`（`MPFB_DATA` に上のデータの場所を指定）を実行し、最後に `python tools/blender/slim.py assets/*.glb assets/people/*.glb` で軽くします。
+- Three.js r160 を CDN（jsDelivr）から読み込みます。

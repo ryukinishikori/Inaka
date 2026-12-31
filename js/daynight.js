@@ -1,30 +1,30 @@
-// 時間の流れ：約10分で朝→昼→夕方→夜
+// 時間の流れ：約10分で朝→昼→夕方→夜（夏の昼が長い）
 import * as THREE from './three.js';
 import { farMat, cloudMats, lights } from './world.js';
-import { MAT, wind } from './assets.js';
+import { MAT, CAST, wind } from './assets.js';
 import { sky } from './ground.js';
 import { riverZ, heightAt, clamp, smooth, rnd } from './terrain.js';
 
 export const DAY = 600;            // 1日の長さ（秒）
-// 経過秒 → ゲーム内の時刻。朝150秒・昼180秒・夕方130秒・夜140秒
-const MAP = [[0, 5], [150, 10], [330, 16], [460, 19.2], [600, 29]];
+// 経過秒 → ゲーム内の時刻。朝8時から始まり、昼が長く、夜は短め
+const MAP = [[0, 5], [45, 8], [350, 16], [490, 19.2], [600, 29]];
 export const weather = { rain: 0, on: false, rainbow: 0 };   // 夕立
 export const time = {
-  sec: 28, hour: 6, night: 0, evening: 0, morning: 0, noon: 0,
+  sec: 45, hour: 8, night: 0, evening: 0, morning: 0, noon: 0,
   set(h) { if (h < 5) h += 24; const i = Math.max(1, MAP.findIndex(m => m[1] >= h)); const [a, b] = MAP[i - 1], [c, d] = MAP[i]; this.sec = a + (h - b) / (d - b) * (c - a); }
 };
 //        時刻  空の上    地平線    太陽光   強さ  環境光   強さ  遠山      雲
 const KEY = [
-  [5,    0x5a7fb5, 0xf3c3a0, 0xffbe90, 1.6, 0xb8c4e8, 1.7, 0x8f9fc0, 0xffd0bc],
-  [7,    0x4f94cf, 0xd5e2dc, 0xffe2b4, 3.6, 0xc4dcf4, 2.0, 0x7fa3b8, 0xfff4e6],
-  [11,   0x2f7fc8, 0xb4d6ea, 0xfff1d6, 4.9, 0xbcdcfa, 2.2, 0x6c98b8, 0xffffff],
-  [15,   0x3a86c6, 0xc4dce2, 0xffe9c0, 4.6, 0xc4dcf0, 2.1, 0x7299b4, 0xffffff],
-  [17,   0x5c8cbc, 0xf6c88c, 0xffb868, 4.0, 0xe6d0c0, 1.8, 0x93858f, 0xffdca8],
-  [18.4, 0x564f8c, 0xf8935c, 0xff9458, 3.6, 0xc0a4b8, 2.5, 0x7a5c78, 0xff9470],
-  [19.4, 0x1a2350, 0x6a4c78, 0x7a78bc, 1.4, 0x7480b8, 2.6, 0x34386a, 0x544c72],
-  [20.5, 0x0b1634, 0x263a62, 0x9ab4ec, 2.2, 0x6480bc, 2.9, 0x18264a, 0x222c48],
-  [27.5, 0x0c1838, 0x2a4068, 0x9ab4ec, 2.1, 0x6480bc, 2.9, 0x1c2a50, 0x262f50],
-  [29,   0x5a7fb5, 0xf3c3a0, 0xffbe90, 1.6, 0xb8c4e8, 1.7, 0x8f9fc0, 0xffd0bc]
+  [5,    0x4a86c8, 0xf6cfae, 0xffc89c, 1.9, 0xc0d0f0, 2.0, 0x86a2c8, 0xffdcc8],
+  [7,    0x2478d0, 0xb8def4, 0xffecc8, 4.2, 0xc8e2fa, 2.4, 0x74a4c4, 0xffffff],
+  [9.3,  0x1268c8, 0x96cdf0, 0xfff4dc, 5.8, 0xc0e0ff, 2.7, 0x5c98c4, 0xffffff],
+  [15,   0x1a70cc, 0xa6d4f0, 0xfff0d0, 5.6, 0xc4e2fc, 2.6, 0x629cc4, 0xffffff],
+  [17,   0x3c86cc, 0xf2d6a4, 0xffd494, 5.0, 0xeae0d4, 3.0, 0x8492a8, 0xffe8c0],
+  [18.4, 0x5a5ca8, 0xffa066, 0xffa868, 4.2, 0xd8bcc8, 3.3, 0x806484, 0xffa07c],
+  [19.4, 0x1c2a60, 0x74568a, 0x8886cc, 1.8, 0x7c8ac8, 3.1, 0x3a4078, 0x5c5480],
+  [20.5, 0x0c1a40, 0x2a4270, 0x9ab4ec, 2.3, 0x6a88c8, 3.0, 0x1a2a54, 0x26325a],
+  [27.5, 0x0e1c42, 0x2e4876, 0x9ab4ec, 2.2, 0x6a88c8, 3.0, 0x1e2e58, 0x2a3660],
+  [29,   0x4a86c8, 0xf6cfae, 0xffc89c, 1.9, 0xc0d0f0, 2.0, 0x86a2c8, 0xffdcc8]
 ].map(k => k.map((v, i) => [1, 2, 3, 5, 7, 8].includes(i) ? new THREE.Color(v) : v));
 
 let scene, sun, hemi, dome, stars, glow, flies, pools;
@@ -105,7 +105,7 @@ export function updateTime(dt, now, player, camera, height) {
   hemi.intensity = num(6); mix(hemi.color, 5); hemi.groundColor.copy(hemi.color).multiply(cA.set(0x8a8458));
   mix(farMat.color, 7).lerp(u.low.value, .3); for (const m of cloudMats) { mix(m.color, 8).multiplyScalar(1.25 - weather.rain * .7 - night * .15); m.opacity = 1 - night * .35; }
   const rain = weather.rain; u.grey.value = rain * .8;
-  scene.fog.color.copy(u.low.value).lerp(u.top.value, .22); const lum = (scene.fog.color.r + scene.fog.color.g + scene.fog.color.b) / 3; scene.fog.color.lerp(cA.setScalar(lum * .8), rain * .7); scene.fog.density = .0024 + rain * .004;
+  scene.fog.color.copy(u.low.value).lerp(u.top.value, .22); const lum = (scene.fog.color.r + scene.fog.color.g + scene.fog.color.b) / 3; scene.fog.color.lerp(cA.setScalar(lum * .8), rain * .7); scene.fog.density = .0018 + rain * .004;
   sky.top.value.copy(u.top.value).lerp(cA, rain * .7); sky.low.value.copy(u.low.value).lerp(cA, rain * .7); sky.sunCol.value.copy(sun.color).multiplyScalar(1 - rain); sky.amb.value = Math.max(.12, 1 - night * .85) * (1 - rain * .35); wind.value = 1 + rain * 1.6;
 
   // 太陽（昼）と月（夜）。入れかわる瞬間は光を弱める
@@ -120,6 +120,8 @@ export function updateTime(dt, now, player, camera, height) {
 
   const lamp = smooth(17.8, 19, h) * (1 - smooth(28, 29, h));
   MAT.shoji.emissiveIntensity = lamp * 1.1; MAT.glass.emissiveIntensity = lamp * .75; MAT.glowbox.emissiveIntensity = lamp * 2.2; MAT.vending.emissiveIntensity = .2 + lamp * 1.1;
+  for (const n of CAST) MAT['p_' + n].emissiveIntensity = Math.max(.25, sky.amb.value);
+  for (const n of ['carbody', 'glass2', 'hull', 'glassufo']) MAT[n].reflectivity = MAT[n].userData.r * sky.amb.value;
   glow.material.uniforms.amt.value = lamp; glow.visible = pools.visible = lamp > .01;
   pools.material.color.setScalar(lamp * .11);
   flies.material.uniforms.amt.value = night; flies.visible = night > .02;

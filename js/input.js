@@ -1,5 +1,6 @@
 // 仮想スティック（左）と視点ドラッグ（右）。パソコンでは WASD / 矢印キーも使える
 export const input = { x: 0, y: 0, lookX: 0, lookY: 0 };
+import { point, view } from './view.js';
 const cv = document.getElementById('c'), stick = document.getElementById('stick'), knob = document.getElementById('knob');
 const R = 52, keys = new Set();
 let moveId = null, lookId = null, ox = 0, oy = 0, lx = 0, ly = 0;
@@ -20,16 +21,18 @@ export function resetInput() { endMove(); lookId = null; keys.clear(); input.loo
 cv.addEventListener('pointerdown', e => {
   e.preventDefault();
   try { cv.setPointerCapture(e.pointerId); } catch { /* 無視してよい */ }
-  if (e.clientX < innerWidth * .45 && moveId === null) {
-    moveId = e.pointerId; ox = e.clientX; oy = e.clientY;
+  const [cx, cy] = point(e);
+  if (cx < view.w * .45 && moveId === null) {
+    moveId = e.pointerId; ox = cx; oy = cy;
     stick.style.left = ox + 'px'; stick.style.top = oy + 'px'; stick.classList.add('on');
-  } else if (lookId === null) { lookId = e.pointerId; lx = e.clientX; ly = e.clientY; }
+  } else if (lookId === null) { lookId = e.pointerId; lx = cx; ly = cy; }
 });
 cv.addEventListener('pointermove', e => {
-  if (e.pointerId === moveId) setStick(e.clientX - ox, e.clientY - oy);
+  const [cx, cy] = point(e);
+  if (e.pointerId === moveId) setStick(cx - ox, cy - oy);
   else if (e.pointerId === lookId) {
-    input.lookX += e.clientX - lx; input.lookY += e.clientY - ly;
-    lx = e.clientX; ly = e.clientY;
+    input.lookX += cx - lx; input.lookY += cy - ly;
+    lx = cx; ly = cy;
   }
 });
 const up = e => { if (e.pointerId === moveId) endMove(); else if (e.pointerId === lookId) lookId = null; };

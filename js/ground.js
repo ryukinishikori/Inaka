@@ -35,7 +35,7 @@ export function terrainMaterial() {
         vec4 mk=texture2D(tMask,(u+(vec2(mid.g,big.g)-.3)*2.2+256.)/512.);
         float r4=pow(dot(u*u,u*u),.25);
         float path=smoothstep(.38,.62,mk.r+e*.5), grav=smoothstep(.35,.65,mk.g+e*.4), wood=clamp(smoothstep(.3,.7,mk.b+e*.4)+smoothstep(208.,224.,r4),0.,1.);
-        vec3 g=mix(texture2D(tG,u*.5).rgb,texture2D(tG,u*.137+.3).rgb,.45); g*=(.95+big.g*2.6)*vec3(1.0,1.12,.8); g=mix(g,g*vec3(1.25,1.08,.7),smoothstep(.25,.6,mid.r)*.5);
+        vec3 g=mix(texture2D(tG,u*.5).rgb,texture2D(tG,u*.137+.3).rgb,.45); g*=(1.0+big.g*2.7)*vec3(.96,1.17,.72); g=mix(g,g*vec3(1.25,1.08,.7),smoothstep(.25,.6,mid.r)*.5);
         vec3 f=mix(texture2D(tF,u*.5).rgb,g*.7,.38);
         float farS=smoothstep(232.,285.,r4); f=mix(f,vec3(.035,.062,.022)*(.6+big.g*5.),farS);
         vec3 d=texture2D(tD,u*.33).rgb*(.75+mid.r*.6), v=texture2D(tV,u*.66).rgb;
@@ -83,7 +83,7 @@ export function buildFields(scene) {
     float kind=seed.y<.62||tall<.4?0.:seed.y<.78?1.:seed.y<.9?2.:3.; vMapUv.x+=kind*.25;
     sc=okk*(tall<.4? .13+.16*seed.z : mix(.24,.95,tall*tall)*(.45+.75*seed.z*seed.z+.2*seed.x)); tintV=mix(vec3(.5,.62,.4),vec3(.82,.8,.5),seed.w)*mix(.42,1.12,position.y);`, '', '.09', 256);
   const RW = 33.6, c2 = []; for (let x = 0; x < RW - .1; x += .6) for (let z = 0; z < RW - .1; z += .42) c2.push(x + rnd(-.04, .04), z + rnd(-.05, .05));
-  riceF = field(TEX.rice, RW, c2, cross(), `sc=step(.6,hp.y)*(.82+.2*seed.z); tintV=mix(vec3(.62,.74,.52),vec3(.88,.84,.56),seed.w)*mix(.35,1.08,position.y);`, '', '.08', 512);
+  riceF = field(TEX.rice, RW, c2, cross(), `sc=step(.6,hp.y)*(.82+.2*seed.z); tintV=mix(vec3(.52,.78,.38),vec3(.72,.88,.44),seed.w)*mix(.35,1.08,position.y);`, '', '.08', 512);
   scene.add(grass, riceF);
 }
 export function updateFields(p) {

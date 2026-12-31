@@ -11,6 +11,7 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
+<div id="app">
 <canvas id="c"></canvas>
 <div id="fade"></div>
 <div id="stick"><div id="knob"></div></div>
@@ -21,6 +22,8 @@
     <button id="muteBtn" aria-label="音の切り替え">音 オン</button>
   </div>
 </div>
+<div id="says"></div>
+<div id="boss" hidden><span id="bossName"></span><div><div id="bossIn"></div></div></div>
 <div id="hint" hidden></div>
 <div id="gauge" hidden><div id="gaugeIn"></div><div id="gaugeMark" hidden></div></div>
 <button id="sub">ジャンプ</button>
@@ -40,7 +43,8 @@
 <div id="title">
   <h1>ぼくの夏の<br>帰り道</h1>
   <p id="msg">よみこみ中…</p>
-  <p class="how">左がわをさわって うごかすと 歩く<br>右がわを なぞると まわりを見る<br>右下のボタンで 虫とり・釣り・いろんな遊び</p>
+  <p class="how">スマホは<b>よこむき</b>に持ってね<br>左がわで 歩く　／　右がわを なぞると まわりを見る　／　右下のボタンで いろんな遊び</p>
+</div>
 </div>
 <script type="module">
   const msg = document.getElementById('msg');

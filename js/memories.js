@@ -26,7 +26,7 @@ export function buildMemories(scene) {
   const g = new THREE.OctahedronGeometry(.13);
   for (const s of SPOTS) {
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xfff0a0, transparent: true, fog: false }));
-    s.y = surfaceAt(s.x, s.z, s.under ? -2 : 20).y;
+    s.y = surfaceAt(s.x, s.z, s.under ? -2 : 60).y;
     m.position.set(s.x, s.y + 1.1, s.z); m.visible = false; scene.add(m); marks.push(m);
   }
   onFound();

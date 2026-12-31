@@ -5,18 +5,22 @@ import { quality } from './ground.js';
 import { buildWorld, updateWorld } from './world.js';
 import { buildPlayer, updatePlayer, goHome, player, cam } from './player.js';
 import { resetInput } from './input.js';
+import { view, onLayout, goLandscape } from './view.js';
 import { buildSky, updateTime, clockText, time } from './daynight.js';
+import { heightAt } from './terrain.js';
 import * as audio from './audio.js';
 import { buildMemories, updateMemories, SPOTS, isFound, setOnFound } from './memories.js';
 import * as play from './play.js';
 import { BUGS, bugsLive } from './bugs.js';
+import * as events from './events.js';
+import { npcs, cars } from './villagers.js';
 
 const $ = id => document.getElementById(id);
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: devicePixelRatio < 2, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .72;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .84;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, .3, 1000);
-scene.fog = new THREE.FogExp2(0xcfe8f0, .0024);
+scene.fog = new THREE.FogExp2(0xcfe8f0, .0019);
 const sun = new THREE.DirectionalLight(0xffffff, 2), hemi = new THREE.HemisphereLight(0xffffff, 0x9a9a68, 1.7);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = .12; sun.shadow.bias = -.0008;
 Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 10, far: 240 });
@@ -24,17 +28,17 @@ scene.add(sun, sun.target, hemi);
 
 let ratio = Math.min(devicePixelRatio, 2);
 function resize() {
-  const w = innerWidth, h = innerHeight;
+  const { w, h } = view;
   renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
-  camera.aspect = w / h; camera.fov = w < h ? 72 : 56; camera.updateProjectionMatrix();
+  camera.aspect = w / h; camera.fov = 56; camera.updateProjectionMatrix();
 }
-addEventListener('resize', resize); resize();
+onLayout(resize);
 
 await loadAssets(k => { $('msg').textContent = `よみこみ中… ${Math.round(k * 100)}%`; });
 buildWorld(scene);
 buildSky(scene, sun, hemi);
 buildPlayer(scene);
-play.initPlay(scene);
+play.initPlay(scene, camera);
 buildMemories(scene);
 player.onStep = audio.footstep;
 
@@ -52,7 +56,7 @@ function watchSpeed(real) {
 let playing = false, bookOpen = false, last = performance.now(), clock = '';
 $('msg').textContent = 'タップして はじめる';
 $('title').addEventListener('click', () => {
-  audio.startAudio(); playing = true; resetInput(); perf.t = perf.n = 0; $('title').classList.add('off');
+  audio.startAudio(); goLandscape(); playing = true; resetInput(); perf.t = perf.n = 0; $('title').classList.add('off');
 });
 // 手帳
 let tab = 'mem';
@@ -81,17 +85,20 @@ $('muteBtn').addEventListener('click', () => { audio.toggleMute(); audio.startAu
 document.addEventListener('visibilitychange', () => { resetInput(); document.hidden ? audio.pauseAudio() : audio.resumeAudio(); });
 addEventListener('pointerup', audio.resumeAudio);   // iPhoneで音が止まったとき、触れば戻る
 
-function frame(now) {
-  requestAnimationFrame(frame);
-  const real = (now - last) / 1000, dt = Math.min(.05, Math.max(0, real)); last = now;
+function tick(dt, real, now) {
   updatePlayer(dt, camera, playing && !bookOpen);
-  updateTime(playing && !bookOpen ? Math.min(real, .25) : 0, now / 1000, player.pos, camera, renderer.domElement.height);
+  updateTime(playing && !bookOpen && !events.busy() ? Math.min(real, .25) : 0, now / 1000, player.pos, camera, renderer.domElement.height);
   updateWorld(now / 1000, camera, player.pos);
   if (playing && !bookOpen) updateMemories(now / 1000);
   play.updatePlay(dt, now / 1000, camera, renderer.domElement.height, playing && !bookOpen);
   if (playing) { audio.updateAudio(dt, player.pos); watchSpeed(real); }
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  const real = (now - last) / 1000, dt = Math.min(.05, Math.max(0, real)); last = now;
+  tick(dt, real, now);
   const c = clockText(); if (c !== clock) $('clock').textContent = clock = c;
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);
-window.__game = { player, cam, renderer, scene, camera, time, perf, audio, SPOTS, play, bugsLive };   // 動作確認用
+window.__game = { tick,  H: heightAt, player, cam, renderer, scene, camera, time, perf, audio, SPOTS, play, bugsLive, events, npcs, cars };   // 動作確認用

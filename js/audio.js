@@ -20,6 +20,7 @@ export function startAudio() {
     beds.cicada = bed('bandpass', 5200, 5, 62, .5);          // アブラゼミ（ジー）
     beds.minmin = bed('bandpass', 3900, 9, 105, .6);         // ミンミンゼミ（ふくらみは後で付ける）
     beds.rain = bed('bandpass', 3000, .35); beds.rain2 = bed('lowpass', 700, .5);
+    beds.car = bed('lowpass', 170, 1.2); beds.car2 = bed('bandpass', 95, 5, 24, .5);
     beds.cricket = bed('bandpass', 4600, 26, 17, .5);        // 夜の虫
   }
   resumeAudio();
@@ -97,6 +98,7 @@ function hiss(type, f, q, vol, len, f2, at = 0, attack = .004) {
   const s = noiseSrc(), fl = filter(type, f, q), g = ctx.createGain(), t = now() + at; if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + len);
   g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + len); s.connect(fl).connect(g).connect(master); s.start(t, Math.random() * 2); s.stop(t + len + .02);
 }
+const filter1 = (f, d) => { const n = filter('lowpass', f, .7); n.connect(d); return n; };
 const SFX = {
   splash: () => { hiss('bandpass', 700, .8, .5, .5, 2600); hiss('lowpass', 500, 1, .5, .3); },
   bigsplash: () => { hiss('lowpass', 900, .7, .9, .9, 300); hiss('bandpass', 1500, .6, .5, 1.3, 4000, .05); },
@@ -118,17 +120,30 @@ const SFX = {
   whistle: () => { const o = tone('sine', 700, now(), 1.4, .025, master, .2); o.frequency.linearRampToValueAtTime(2100, now() + 1.3); },
   boom: (d = 1) => { hiss('lowpass', 160, 1.2, 1.3 * d, 1.5, 45); hiss('lowpass', 600, .7, .35 * d, .5, 100); hiss('bandpass', 3800, .8, .05 * d, 1.6, null, .5, .3); },
   thunder: () => hiss('lowpass', 130, .8, .8, 3, 40, 0, .3),
+  blip: (p = 1, d = 0) => { if (d > 40) return; const v = .05 / (1 + d * .08); for (let i = 0; i < 4; i++) { const o = tone('triangle', (230 + Math.random() * 90) * p, now() + i * .075, .07, v, master, .008); o.frequency.linearRampToValueAtTime((250 + Math.random() * 70) * p, now() + i * .075 + .06); } },
+  siren: () => { const d = out(.05, -.2); for (const [i, f] of [440, 554, 659, 880].entries()) for (const [dl, v] of [[0, 1], [.38, .35]]) tone('sine', f, now() + i * .42 + dl, 1.2, v, d, .02); for (const dl of [0, .5]) { const o = tone('sawtooth', 210, now() + 2 + dl, 4.2, dl ? .1 : .3, filter1(900, d), .5); o.frequency.linearRampToValueAtTime(520, now() + 3.6 + dl); o.frequency.linearRampToValueAtTime(200, now() + 6 + dl); } },
+  hansho: () => { for (let i = 0; i < 6; i++) for (const [f, v, l] of [[880, .1, 1.4], [1330, .07, .9], [2210, .05, .5], [3170, .03, .3]]) tone('sine', f * (1 + Math.random() * .004), now() + i * .42, l, v, master, .002); },
+  horn: () => { for (const f of [415, 520]) for (const t of [0, .22]) tone('square', f, now() + t, t ? .32 : .14, .022, filter1(1600, master), .01); },
+  mortar: () => { hiss('lowpass', 240, 1, 1.1, .5, 60); hiss('bandpass', 900, .8, .35, .25, 300); const o = tone('sine', 420, now() + .1, .9, .03, master, .05); o.frequency.linearRampToValueAtTime(1500, now() + .9); },
+  launch: () => hiss('bandpass', 1400, .9, .22, .5, 5200, 0, .03), jet: () => hiss('bandpass', 1700, .5, .35, 1.2, 2600, 0, .12),
+  stomp: (k = 1) => { hiss('lowpass', 95, 1.4, 1.5 * k, 1.1, 32); hiss('lowpass', 420, .7, .3 * k, .5, 90, .03); tone('sine', 44, now(), .7, .5 * k, master, .01); },
+  giant: (p = 1) => { const f = filter('bandpass', 420 * p, 1.6), g = out(.5); f.connect(g); f.frequency.linearRampToValueAtTime(760 * p, now() + .5); f.frequency.linearRampToValueAtTime(300 * p, now() + 1.5); for (const k of [1, 1.013, .5]) { const o = tone('sawtooth', 72 * p * k, now(), 1.7, .4, f, .15); o.frequency.linearRampToValueAtTime(98 * p * k, now() + .5); o.frequency.linearRampToValueAtTime(58 * p * k, now() + 1.6); } },
+  eat: () => { for (let i = 0; i < 5; i++) hiss('lowpass', 520, 2, .5, .12, 200, i * .32); },
+  ufo: (sec = 2) => { const d = out(.045), o = tone('sine', 620, now(), sec, 1, d, .3), l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 7; lg.gain.value = 140; l.connect(lg).connect(o.frequency); l.start(); l.stop(now() + sec); },
+  zap: () => { const o = tone('square', 1500, now(), .3, .03, master); o.frequency.exponentialRampToValueAtTime(260, now() + .28); }, fall: () => { const o = tone('triangle', 1500, now(), 1.3, .08, master, .02); o.frequency.exponentialRampToValueAtTime(180, now() + 1.25); },
+  laser: () => { for (const [f, v] of [[110, .22], [221, .12], [880, .04]]) { const o = tone('sawtooth', f * .6, now(), 2.3, v, filter1(2600, master), .3); o.frequency.exponentialRampToValueAtTime(f * 1.6, now() + .5); } hiss('bandpass', 3000, .7, .3, 2, 900, .3, .1); },
   land: () => hiss('lowpass', 240, 1, .4, .12), hop: () => hiss('bandpass', 500, 1, .1, .09)
 };
 export const sfx = (n, ...a) => { if (ready()) SFX[n](...a); };
 
-let clock = 0;
+let clock = 0, nearCar = () => [1e9, 0, 0]; export const setCarSource = f => { nearCar = f; };
 export function updateAudio(dt, p) {
   if (!ctx || ctx.state !== 'running') return;
   clock += dt;
   const dry = 1 - weather.rain; const due = (k, a, b) => { if (next[k] === undefined) next[k] = clock + Math.random() * a; if (clock < next[k]) return false; next[k] = clock + a + Math.random() * (b - a); return true; };
   const river = clamp(1 - Math.abs(p.z - riverZ(p.x)) / 48), wood = .45 + .55 * clamp((edgeDist(p.x, p.z) - 100) / 110), field = p.z > 60 && p.z < 200 ? 1 : .35;
   if (due('bed', .25, .25)) {
+    const [cd, cv, tr] = nearCar(), cg = clamp(1 - cd / 45) ** 2 * (.25 + cv); setBed(beds.car, tr ? 0 : cg * .5); setBed(beds.car2, (tr ? .9 : .25) * cg);
     setBed(beds.rain, weather.rain * .2); setBed(beds.rain2, weather.rain * .25); setBed(beds.river, river * river * .26); setBed(beds.river2, river * river * .07); setBed(beds.wind, .07 + .04 * Math.sin(clock * .3));
     setBed(beds.cicada, dry * time.noon * wood * .26 * (.75 + .25 * Math.sin(clock * .23))); setBed(beds.cricket, time.night * .4 * (.55 + .45 * Math.sin(clock * 2.1)));
   }
