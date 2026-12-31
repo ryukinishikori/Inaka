@@ -1,6 +1,7 @@
 // ゲーム全体の流れ
 import * as THREE from './three.js';
 import { buildTerrain } from './terrain.js';
+import { buildWorld, updateWorld } from './world.js';
 import { buildPlayer, updatePlayer, player, cam } from './player.js';
 import { resetInput } from './input.js';
 
@@ -21,6 +22,7 @@ function resize() {
 addEventListener('resize', resize); resize();
 
 buildTerrain(scene);
+buildWorld(scene);
 buildPlayer(scene);
 
 let playing = false, last = performance.now();
@@ -31,6 +33,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   updatePlayer(dt, camera, playing);
+  updateWorld(now / 1000, camera);
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);

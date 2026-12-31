@@ -22,7 +22,7 @@ function shape(x, z) {
   const rz = riverZ(x);
   const gap = Math.max(0, -15 - z, z - (rz + 8)); // 道と川が通る谷
   const m = smooth(205, 370, d) * smooth(4, 90, gap);
-  let h = m * (95 + 24 * noise(x, z)) + smooth(200, 230, d) * smooth(4, 40, gap) * (1.2 + noise(x * 2, z * 2));
+  let h = m * (72 + 20 * noise(x, z)) + smooth(200, 230, d) * smooth(4, 40, gap) * (1.2 + noise(x * 2, z * 2));
   const r = Math.hypot(x - SHRINE.x, z - SHRINE.z);
   h = Math.max(h * smooth(20, 40, r), SHRINE.h * clamp((SHRINE.r1 - r) / (SHRINE.r1 - SHRINE.r0)));
   h -= 1.5 * (1 - smooth(3, 6.5, Math.abs(z - rz)));

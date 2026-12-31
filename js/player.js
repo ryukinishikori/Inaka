@@ -16,7 +16,7 @@ export function buildPlayer(scene) {
   const mesh = g => { const m = new THREE.Mesh(g.build(), mat); m.castShadow = true; return m; };
   const skin = 0xe8b48c, g = new Geo();
   g.box(0xfaf6ea, .4, .46, .24, 0, .82, 0).box(0x3f6fa8, .42, .2, .26, 0, .54, 0);
-  g.ball(skin, .21, 0, 1.24, 0, 1).box(0x3a2a20, .36, .16, .3, 0, 1.3, -.05);
+  g.ball(skin, .21, 0, 1.24, 0, 1).box(0x3a2a20, .4, .24, .3, 0, 1.27, -.08);
   g.box(0x2a2020, .04, .05, .02, -.08, 1.24, .2).box(0x2a2020, .04, .05, .02, .08, 1.24, .2);
   g.cyl(0xe9cf86, .4, .42, .04, 10, 0, 1.38, 0).cyl(0xe9cf86, .17, .22, .16, 8, 0, 1.47, 0).cyl(0xb5432e, .225, .23, .05, 8, 0, 1.42, 0);
   g.cyl(0xb98a4a, .015, .015, 1.5, 4, .1, 1.05, -.2, 0, 0, -.5).cyl(0xeaf4f4, .16, .03, .3, 6, .48, 1.8, -.2, 0, 0, -.5); // 虫取り網
@@ -49,7 +49,7 @@ export function updatePlayer(dt, camera, active) {
   const d = edgeDist(p.x, p.z);
   if (d > LIMIT) { p.x *= LIMIT / d; p.z *= LIMIT / d; }
   const sf = surfaceAt(p.x, p.z, p.y);
-  player.kind = sf.kind;
+  player.kind = sf.kind === 'grass' && Math.abs(p.z + 10) < 2.5 ? 'road' : sf.kind;
   p.y += (sf.y - p.y) * (1 - Math.exp(-dt * 16));
   player.speed = Math.hypot(p.x - px, p.z - pz) / Math.max(dt, .001);
 
