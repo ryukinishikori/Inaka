@@ -71,7 +71,7 @@ function ribbon(points, width, color, lift = .06) {
       const q = t => { const x = ax + (bx - ax) * t, z = az + (bz - az) * t; return [[x + ox, z + oz], [x - ox, z - oz]].map(([x, z]) => [x, heightAt(x, z) + lift, z]); };
       const [a, b] = q(k / n), [d, e] = q((k + 1) / n);
       p.push(...a, ...d, ...b, ...b, ...d, ...e);
-      C.set(color).offsetHSL(0, 0, rnd(-.012, .012));
+      C.set(color).offsetHSL(0, 0, rnd(-.004, .004));
       for (let v = 0; v < 6; v++) c.push(C.r, C.g, C.b);
     }
   }
@@ -417,6 +417,25 @@ function distant() {
   scene.add(sky);
 }
 
+/* ---------- 赤とんぼ：主人公のまわりを飛ぶ ---------- */
+let flyers; const FN = 16, fm = new THREE.Object3D();
+function dragonflies() {
+  const g = new Geo().box(0xd8452e, .04, .04, .34, 0, 0, -.1).ball(0x8a2a20, .05, 0, 0, .1);
+  for (const [s, z] of [[-1, .04], [1, .04], [-1, -.05], [1, -.05]]) g.add(new THREE.PlaneGeometry(.3, .07).rotateX(-Math.PI / 2), 0xe8f4ff, s * .17, .03, z);
+  flyers = new THREE.InstancedMesh(g.build(), grassy, FN); flyers.frustumCulled = false; scene.add(flyers);
+}
+function moveDragonflies(t, p, on) {
+  flyers.visible = on; if (!on) return;
+  for (let i = 0; i < FN; i++) {
+    // 村に固定した位置を、主人公の近くへくり返し並べる
+    const W = 44, ax = i * 17.3 + Math.sin(t * .31 + i) * 5 + Math.sin(t * 1.3 + i * 2) * .8, az = i * 29.1 + Math.cos(t * .27 + i * 1.7) * 5;
+    const x = p.x + ((ax - p.x) % W + W * 1.5) % W - W / 2, z = p.z + ((az - p.z) % W + W * 1.5) % W - W / 2;
+    fm.position.set(x, Math.max(heightAt(x, z), -.7) + 1.7 + Math.sin(t * .9 + i * 3) * .5 + i % 3 * .4, z);
+    fm.rotation.set(0, Math.sin(t * .31 + i) * 2 + i, Math.sin(t * 40 + i) * .25); fm.updateMatrix(); flyers.setMatrixAt(i, fm.matrix);
+  }
+  flyers.instanceMatrix.needsUpdate = true;
+}
+
 export function buildWorld(s) {
   scene = s;
   buildFields();
@@ -425,12 +444,13 @@ export function buildWorld(s) {
   for (const h of hs) { house(...h); keepOut.push([h[0], h[1], 11]); }
   dagashi(13, -23); vending(21.5, -20.5, 0); busStop(-58, -15); keepOut.push([13, -23, 9], [22, -20, 4], [-58, -15, 6]);
   vending(-200, -16, 0, [0x3f8f6a]); keepOut.push([-200, -14, 5], [-205, 63, 7], [-176, -158, 6], [78, -17, 4], [-90, -66, 8], [52, -70, 8], [-14, 8, 8], [51, 129, 3]);
-  shrine(); props(); sunflowers(); poles(); nature(); distant();
+  shrine(); props(); sunflowers(); poles(); nature(); distant(); dragonflies();
   const mats = { solid, window: windowMat, sign: signMat };
   for (const { kind, geo } of chunks.values()) { const m = new THREE.Mesh(geo.build(), mats[kind]); m.castShadow = m.receiveShadow = true; scene.add(m); }
   chunks.clear();
 }
-export function updateWorld(t, cam) {
+export function updateWorld(t, cam, p, day) {
+  moveDragonflies(t, p, day);
   sway.value = t;
   for (const { mesh, far } of culled) {
     const s = mesh.boundingSphere, c = s.center;

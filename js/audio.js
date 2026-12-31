@@ -13,7 +13,7 @@ export function startAudio() {
     if (!AC) return;
     ctx = new AC();
     const comp = ctx.createDynamicsCompressor();
-    master = ctx.createGain(); master.gain.value = muted ? 0 : .8; master.connect(comp).connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = muted ? 0 : 2.4; master.connect(comp).connect(ctx.destination);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     beds.river = bed('lowpass', 850, .6); beds.river2 = bed('bandpass', 2300, .7); beds.wind = bed('lowpass', 260, .5);
@@ -27,7 +27,7 @@ export function resumeAudio() { if (ctx && ctx.state !== 'running' && !document.
 export function pauseAudio() { ctx?.suspend().catch(() => {}); }
 export function toggleMute() {
   muted = !muted;
-  if (ctx) master.gain.setTargetAtTime(muted ? 0 : .8, ctx.currentTime, .05);
+  if (ctx) master.gain.setTargetAtTime(muted ? 0 : 2.4, ctx.currentTime, .05);
   try { localStorage.setItem('natsu-mute', muted ? '1' : '0'); } catch { /* 無視 */ }
   return muted;
 }
@@ -98,9 +98,9 @@ export function updateAudio(dt, p) {
   const river = clamp(1 - Math.abs(p.z - riverZ(p.x)) / 48), wood = .45 + .55 * clamp((edgeDist(p.x, p.z) - 100) / 110), field = p.z > 60 && p.z < 200 ? 1 : .35;
   if (due('bed', .25, .25)) {
     setBed(beds.river, river * river * .26); setBed(beds.river2, river * river * .07); setBed(beds.wind, .07 + .04 * Math.sin(clock * .3));
-    setBed(beds.cicada, time.noon * wood * .17 * (.75 + .25 * Math.sin(clock * .23))); setBed(beds.cricket, time.night * .3 * (.55 + .45 * Math.sin(clock * 2.1)));
+    setBed(beds.cicada, time.noon * wood * .26 * (.75 + .25 * Math.sin(clock * .23))); setBed(beds.cricket, time.night * .4 * (.55 + .45 * Math.sin(clock * 2.1)));
   }
-  if (time.noon > .4 && due('min', 9, 17)) minmin(.4 * wood);
+  if (time.noon > .4 && due('min', 9, 17)) minmin(.6 * wood);
   if (Math.max(time.evening, time.morning * .5) > .3 && due('hig', 2.5, 7)) higurashi(.055 * Math.max(time.evening, .5) * (.5 + wood * .5));
   if (time.night + time.evening * .4 > .3 && due('frog', .25, 1.3)) frog(.13 * field * Math.max(time.night, .4));
   if (Math.hypot(p.x + 30, p.z + 70) < 22 && due('furin', 2, 6)) furin();

@@ -40,7 +40,7 @@
   const msg = document.getElementById('msg');
   import('./js/main.js').catch(e => {
     console.error(e);
-    msg.textContent = 'よみこめませんでした。通信を確認して、ページを開きなおしてください。';
+    msg.textContent = /WebGL/i.test(e.message) ? 'このブラウザでは3Dを表示できませんでした。別のブラウザでためしてください。' : 'よみこめませんでした。通信を確認して、ページを開きなおしてください。';
   });
 </script>
 </body>

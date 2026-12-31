@@ -63,7 +63,7 @@ function frame(now) {
   const real = (now - last) / 1000, dt = Math.min(.05, Math.max(0, real)); last = now;
   updatePlayer(dt, camera, playing && !bookOpen);
   updateTime(playing && !bookOpen ? Math.min(real, .25) : 0, now / 1000, player.pos, camera, renderer.domElement.height);
-  updateWorld(now / 1000, camera);
+  updateWorld(now / 1000, camera, player.pos, time.night < .3);
   if (playing && !bookOpen) updateMemories(now / 1000);
   if (playing) { audio.updateAudio(dt, player.pos); watchSpeed(real); }
   const c = clockText(); if (c !== clock) $('clock').textContent = clock = c;
