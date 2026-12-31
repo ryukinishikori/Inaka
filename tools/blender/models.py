@@ -377,7 +377,7 @@ def broad(name, seed, H=9, hi=1):
     m.tube('bark', [(0, 0, -.3), (0, 0, .15), (.04, 0, H * .15), (.1, .05, H * .32), (.05, 0, H * .6)], [H * .06, H * .042, H * .034, H * .028, H * .012], 9)
     for c, r in lobes[:-1]: st = Vector((.07, .02, H * R.uniform(.2, .38))); mid = st.lerp(c, .5) + Vector((0, 0, -.04 * H)); m.tube('bark', [st, mid, c], [H * .018, H * .012, H * .005], 5)
     for c, r in lobes:
-        n = 24 if hi == 1 else 60; sz = H * (.135 if hi == 1 else .115)
+        n = 34 if hi == 1 else 80; sz = H * (.15 if hi == 1 else .12)
         for i in range(n):
             z = 1 - 1.75 * (i + .5) / n; a = i * 2.39996 + seed; q = math.sqrt(max(0, 1 - z * z)); d = Vector((math.cos(a) * q, math.sin(a) * q, z)); p = c + d * r * R.uniform(.75, 1.05); h = min(1, max(0, (p.z - (cen.z - rz)) / (2 * rz))); g = (.5 + .5 * h) * R.uniform(.85, 1.1)
             t = (d + Vector(R.normal(0, .45, 3))).normalized().to_track_quat('Z', 'Y').to_matrix(); ro = R.uniform(0, 6.28); s = sz * R.uniform(.85, 1.25); P = [t @ Vector((math.cos(ro) * x * s - math.sin(ro) * y * s, math.sin(ro) * x * s + math.cos(ro) * y * s, 0)) / 1.6 + p for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
@@ -385,11 +385,11 @@ def broad(name, seed, H=9, hi=1):
     return m
 def cedar(name, seed, H=14, hi=1):
     """杉。細長く、枝先がたれる"""
-    global R; R = np.random.default_rng(seed); m = Model(name); m.tube('bark', [(0, 0, -.3), (0, 0, .4), (.03, 0, H * .5), (0, .04, H * .97)], [H * .026, H * .019, H * .012, .02], 8); n = 52 if hi == 1 else 120
+    global R; R = np.random.default_rng(seed); m = Model(name); m.tube('bark', [(0, 0, -.3), (0, 0, .4), (.03, 0, H * .5), (0, .04, H * .97)], [H * .026, H * .019, H * .012, .02], 8); n = 78 if hi == 1 else 130
     for i in range(n):
-        t = (i / n) ** .95; z = H * (.17 + .81 * t); L = (H * .175 * (1 - t) ** .7 + .3) * R.uniform(.8, 1.12); k = 6 if hi == 1 else 8
+        t = (i / n) ** .95; z = H * (.17 + .81 * t); L = (H * .175 * (1 - t) ** .7 + .3) * R.uniform(.8, 1.12); k = 7 if hi == 1 else 8
         for j in range(k):
-            a = i * 2.4 + j * 2 * PI / k + R.normal(0, .2); dr = -.5 + .75 * t + R.normal(0, .15); d = Vector((math.cos(a), math.sin(a), dr)).normalized(); s0 = Vector((-math.sin(a), math.cos(a), 0)); u0 = d.cross(s0); ro = R.normal(0, .8); s = s0 * math.cos(ro) + u0 * math.sin(ro); w = L * (.32 if hi == 1 else .36); o = Vector((0, 0, z)) + d * L * .08; tip = o + d * L + Vector((0, 0, -.12 * L))
+            a = i * 2.4 + j * 2 * PI / k + R.normal(0, .2); dr = -.5 + .75 * t + R.normal(0, .15); d = Vector((math.cos(a), math.sin(a), dr)).normalized(); s0 = Vector((-math.sin(a), math.cos(a), 0)); u0 = d.cross(s0); ro = R.normal(0, .8); s = s0 * math.cos(ro) + u0 * math.sin(ro); w = L * (.27 if hi == 1 else .33); o = Vector((0, 0, z)) + d * L * .08; tip = o + d * L + Vector((0, 0, -.12 * L))
             nn = [Vector((math.cos(a), math.sin(a), .5)).normalized()] * 4; g = (.62 + .38 * t) * R.uniform(.85, 1.1); g0 = g * .5; m.poly('cedar', [o - s * w, o + s * w, tip + s * w, tip - s * w], [(0, 0), (1, 0), (1, 1), (0, 1)], [(g0,) * 3, (g0,) * 3, (g,) * 3, (g,) * 3], nn)
     return m
 def bamboo():

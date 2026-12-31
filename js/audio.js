@@ -1,7 +1,8 @@
 // すべての音をその場で作る（Web Audio）
 import { time, weather } from './daynight.js';
-import { riverZ, clamp, edgeDist } from './terrain.js';
+import { riverZ, uv, at, clamp, edgeDist } from './terrain.js';
 
+export const tension = { v: 0, buzz: 0 };      // 襲来のときの張りつめた空気
 let ctx, master, noiseBuf, beds = {}, muted = false, next = {}, chimeDone = false;
 try { muted = localStorage.getItem('natsu-mute') === '1'; } catch { /* 保存できない環境 */ }
 export const isMuted = () => muted;
@@ -13,7 +14,10 @@ export function startAudio() {
     if (!AC) return;
     ctx = new AC();
     const comp = ctx.createDynamicsCompressor();
-    master = ctx.createGain(); master.gain.value = muted ? 0 : 2.4; master.connect(comp).connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = muted ? 0 : 2.4; 
+    const soft = ctx.createWaveShaper(), cv = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 2, m = Math.abs(x); cv[i] = Math.sign(x) * (m < .6 ? m : .6 + .34 * Math.tanh((m - .6) / .34)); }
+    const pre = ctx.createGain(); pre.gain.value = .5; soft.curve = cv;      // 音割れどめ（.94 より上へは行かない）
+    master.connect(comp).connect(pre).connect(soft).connect(ctx.destination);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     beds.river = bed('lowpass', 850, .6); beds.river2 = bed('bandpass', 2300, .7); beds.wind = bed('lowpass', 260, .5);
@@ -21,6 +25,7 @@ export function startAudio() {
     beds.minmin = bed('bandpass', 3900, 9, 105, .6);         // ミンミンゼミ（ふくらみは後で付ける）
     beds.rain = bed('bandpass', 3000, .35); beds.rain2 = bed('lowpass', 700, .5);
     beds.car = bed('lowpass', 170, 1.2); beds.car2 = bed('bandpass', 95, 5, 24, .5);
+    beds.dread = bed('lowpass', 62, 6, .7, .5); beds.dread2 = bed('bandpass', 140, 14, .23, .8); beds.buzz = bed('bandpass', 210, 7, 118, .7);
     beds.cricket = bed('bandpass', 4600, 26, 17, .5);        // 夜の虫
   }
   resumeAudio();
@@ -132,6 +137,14 @@ const SFX = {
   ufo: (sec = 2) => { const d = out(.045), o = tone('sine', 620, now(), sec, 1, d, .3), l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 7; lg.gain.value = 140; l.connect(lg).connect(o.frequency); l.start(); l.stop(now() + sec); },
   zap: () => { const o = tone('square', 1500, now(), .3, .03, master); o.frequency.exponentialRampToValueAtTime(260, now() + .28); }, fall: () => { const o = tone('triangle', 1500, now(), 1.3, .08, master, .02); o.frequency.exponentialRampToValueAtTime(180, now() + 1.25); },
   laser: () => { for (const [f, v] of [[110, .22], [221, .12], [880, .04]]) { const o = tone('sawtooth', f * .6, now(), 2.3, v, filter1(2600, master), .3); o.frequency.exponentialRampToValueAtTime(f * 1.6, now() + .5); } hiss('bandpass', 3000, .7, .3, 2, 900, .3, .1); },
+  taiko: (k = 1) => { const o = tone('sine', 92, now(), .55, .9 * k, master, .003); o.frequency.exponentialRampToValueAtTime(48, now() + .16); hiss('lowpass', 420, 1, .6 * k, .09); hiss('bandpass', 1500, 1.4, .1 * k, .04); },
+  march: () => { for (let i = 0; i < 6; i++) setTimeout(() => ready() && SFX.taiko(i % 2 ? .7 : 1), i * 980 + 100); },
+  omen: () => { const g = out(.4); for (const [f, v] of [[41, .7], [61.7, .4], [58.3, .4], [87.5, .12]]) { const o = tone('sawtooth', f, now(), 7, v, filter1(260, g), 3); o.frequency.linearRampToValueAtTime(f * .94, now() + 6.5); } hiss('lowpass', 80, 1, 1, 5, 40, 1.5, 2); },
+  alarm: () => { const g = out(.09); for (let k = 0; k < 2; k++) for (const d of [0, 1.006]) { const o = tone('sawtooth', 200 * (d || 1), now() + k * 4.4, 4.3, .8, filter1(1100, g), .3); o.frequency.linearRampToValueAtTime(620 * (d || 1), now() + k * 4.4 + 1.5); o.frequency.setValueAtTime(620 * (d || 1), now() + k * 4.4 + 2.6); o.frequency.linearRampToValueAtTime(190, now() + k * 4.4 + 4.2); } hiss('lowpass', 90, 1.2, 1.4, 2, 30); },
+  roar: (k = 'giant') => { const p = { giant: .8, kaiju: .55, dokuro: 1.1, orochi: .7, tako: .5, hornet: 2.2, alien: 2.8, mecha: 1.5, meteor: .4, shadow: .6 }[k] || 1; SFX.giant(p); SFX.giant(p * .51); hiss('lowpass', 150 * p, 2, 1.2, 2.6, 40, 0, .3); if (k === 'mecha' || k === 'alien') { const o = tone('square', 90, now(), 2.2, .12, filter1(700, master), .1); o.frequency.linearRampToValueAtTime(55, now() + 2); } },
+  gather: () => { for (let i = 0; i < 14; i++) { const o = tone('triangle', 160 + i * 42, now() + i * .14, .3, .05, master); o.frequency.linearRampToValueAtTime(200 + i * 46, now() + i * .14 + .2); } },
+  homerun: () => { tone('triangle', 1650, now(), .4, .3, master, .001); tone('square', 820, now(), .12, .08, master, .001); hiss('bandpass', 2600, 2, .7, .08); },
+  stamp: () => { hiss('lowpass', 300, 1.5, 1, .12); tone('sine', 120, now(), .15, .4, master); }, page: () => hiss('bandpass', 2600, .7, .18, .22, 1200, 0, .05),
   land: () => hiss('lowpass', 240, 1, .4, .12), hop: () => hiss('bandpass', 500, 1, .1, .09)
 };
 export const sfx = (n, ...a) => { if (ready()) SFX[n](...a); };
@@ -141,15 +154,16 @@ export function updateAudio(dt, p) {
   if (!ctx || ctx.state !== 'running') return;
   clock += dt;
   const dry = 1 - weather.rain; const due = (k, a, b) => { if (next[k] === undefined) next[k] = clock + Math.random() * a; if (clock < next[k]) return false; next[k] = clock + a + Math.random() * (b - a); return true; };
-  const river = clamp(1 - Math.abs(p.z - riverZ(p.x)) / 48), wood = .45 + .55 * clamp((edgeDist(p.x, p.z) - 100) / 110), field = p.z > 60 && p.z < 200 ? 1 : .35;
+  const river = clamp(1 - Math.abs(p.z - riverZ(p.x)) / 48), wood = .45 + .55 * clamp((edgeDist(p.x, p.z) - 100) / 110), field = uv(p.x, p.z)[1] > 60 ? 1 : .35, gran = at(-30, -70);
   if (due('bed', .25, .25)) {
     const [cd, cv, tr] = nearCar(), cg = clamp(1 - cd / 45) ** 2 * (.25 + cv); setBed(beds.car, tr ? 0 : cg * .5); setBed(beds.car2, (tr ? .9 : .25) * cg);
     setBed(beds.rain, weather.rain * .2); setBed(beds.rain2, weather.rain * .25); setBed(beds.river, river * river * .26); setBed(beds.river2, river * river * .07); setBed(beds.wind, .07 + .04 * Math.sin(clock * .3));
-    setBed(beds.cicada, dry * time.noon * wood * .26 * (.75 + .25 * Math.sin(clock * .23))); setBed(beds.cricket, time.night * .4 * (.55 + .45 * Math.sin(clock * 2.1)));
+    setBed(beds.dread, tension.v * 1.5); setBed(beds.dread2, tension.v * .5); setBed(beds.buzz, tension.buzz * .3);
+    setBed(beds.cicada, (1 - tension.v) * dry * time.noon * wood * .26 * (.75 + .25 * Math.sin(clock * .23))); setBed(beds.cricket, time.night * .4 * (.55 + .45 * Math.sin(clock * 2.1)));
   }
-  if (dry > .5 && time.noon > .4 && due('min', 9, 17)) minmin(.6 * wood);
+  if (tension.v > .3) return; if (dry > .5 && time.noon > .4 && due('min', 9, 17)) minmin(.6 * wood);
   if (dry > .5 && Math.max(time.evening, time.morning * .5) > .3 && due('hig', 2.5, 7)) higurashi(.055 * Math.max(time.evening, .5) * (.5 + wood * .5));
   if (time.night + time.evening * .4 > .3 && due('frog', .25, 1.3)) frog(.13 * field * Math.max(time.night, .4));
-  if (Math.hypot(p.x + 30, p.z + 70) < 22 && due('furin', 2, 6)) furin();
+  if (Math.hypot(p.x - gran.x, p.z - gran.z) < 22 && due('furin', 2, 6)) furin();
   if (time.hour > 17 && time.hour < 17.3) { if (!chimeDone) { chimeDone = true; eveningChime(); } } else chimeDone = false;
 }

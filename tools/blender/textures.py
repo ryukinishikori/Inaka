@@ -102,21 +102,20 @@ def card(name, w, h, size, cam, q=84, samples=48, exp=.2):
     camera(*cam); a = shoot(w, h, samples, alpha=True, exposure=exp); save(name, bleed(a), q)
 def upright(w, h): return ((0, -30, h / 2), (math.pi / 2, 0, 0), max(w, h))
 def leafcard():
-    """落葉広葉樹の枝先"""
-    reset(); sun(2.2, (.5, .2, 0), .5); b = Bag(); 
+    """落葉広葉樹の枝先。小さな葉をびっしり"""
+    reset(); sun(2.2, (.5, .2, 0), .5); b = Bag()
     def twig(p, d, L, dep):
-        p = np.array(p, float); d = np.array(d, float); pts = [p]
-        for i in range(5):
-            d = d + R.normal(0, .14, 3) * (1, 1, .5); d /= np.linalg.norm(d); p = p + d * L / 5; pts.append(p)
-            if dep: 
-                for s in (-1, 1):
-                    a = math.atan2(d[1], d[0]) + s * R.uniform(.5, .95); twig(p, (math.cos(a), math.sin(a), R.uniform(-.2, .3)), L * R.uniform(.45, .62) * (1.1 - i * .1), dep - 1)
-            else:
-                for s in (-1, 1):
-                    a = math.atan2(d[1], d[0]) + s * R.uniform(.5, 1.2); c = pick([0x4c6e28, 0x587c2e, 0x3f5e24, 0x668a38, 0x739442], .03); L2 = R.uniform(.1, .15)
-                    b.leaf(p, (math.cos(a), math.sin(a), R.uniform(-.35, .35)), (R.normal(0, .35), R.normal(0, .35), 1), L2, L2 * .52, c)
-        b.tube(pts, np.linspace(.008, .003, 6) * (1 + dep), hexc(0x5a4632), 5)
-    twig((0, -.98, 0), (0, 1, 0), 1.55, 2); b.obj(mat=vmat(.6, .35)); card('leaf', 512, 512, 0, ((0, 0, 20), (0, 0, 0), 2.0), exp=.5)
+        p = np.array(p, float); d = np.array(d, float); pts = [p]; n = 7
+        for i in range(n):
+            d = d + R.normal(0, .16, 3) * (1, 1, .5); d /= np.linalg.norm(d); p = p + d * L / n; pts.append(p)
+            for s in (-1, 1):
+                a = math.atan2(d[1], d[0]) + s * R.uniform(.5, 1.0)
+                if dep: twig(p, (math.cos(a), math.sin(a), R.uniform(-.25, .3)), L * R.uniform(.4, .56) * (1.12 - i * .09), dep - 1)
+                if dep < 2:
+                    a += R.normal(0, .3); c = pick([0x4a6a2a, 0x557630, 0x3c5a26, 0x64823a, 0x708c44, 0x46662c], .03); L2 = R.uniform(.06, .092)
+                    b.leaf(p, (math.cos(a), math.sin(a), R.uniform(-.4, .4)), (R.normal(0, .45), R.normal(0, .45), 1), L2, L2 * .5, c * R.uniform(.8, 1.12))
+        b.tube(pts, np.linspace(.007, .002, n + 1) * (1 + dep), hexc(0x564430), 5)
+    twig((0, -.98, 0), (0, 1, 0), 1.5, 2); b.obj(mat=vmat(.6, .35)); card('leaf', 1024, 1024, 0, ((0, 0, 20), (0, 0, 0), 2.0), 78, exp=.5)
 def cedarcard():
     reset(); sun(2, (.5, .2, 0), .5); b = Bag()
     def sprig(p, a, L, dep):
@@ -127,7 +126,7 @@ def cedarcard():
                 if dep: sprig(q, a + s * R.uniform(.6, .9), L * .42 * k + .06, dep - 1)
                 else: c = pick([0x34502a, 0x3e5c30, 0x2c4524, 0x4a6838, 0x587444], .025); aa = a + s * .6; b.blade(q, (0, 0, .4), (math.cos(aa), math.sin(aa), R.uniform(-.3, .3)), .045, .012, c, .2, 2, c * 1.2, side=(-math.sin(aa), math.cos(aa), 0))
         b.tube(pts, .006 * (dep + 1), hexc(0x4a4028), 4)
-    sprig((0, -.97, 0), math.pi / 2, 1.8, 2); b.obj(mat=vmat(.7, .2)); card('cedar', 512, 512, 0, ((0, 0, 20), (0, 0, 0), 2.0), exp=.6)
+    sprig((0, -.97, 0), math.pi / 2, 1.8, 2); b.obj(mat=vmat(.7, .2)); card('cedar', 768, 768, 0, ((0, 0, 20), (0, 0, 0), 2.0), exp=.6)
 def bamboocard():
     reset(); sun(2, (.5, .2, 0), .5); b = Bag()
     for i in range(16):
@@ -147,20 +146,20 @@ def tuft():
     ims = []
     for k in range(4):
         reset(); sun(2, (.9, .3, 0), .5); W = 1.0
-        if k == 0: b = blades_scene(150, W, .35, .85, [0x6f8c36, 0x5f7c30, 0x839c46, 0x94a656], .014, .9, 1, .8, True)
+        if k == 0: b = blades_scene(330, W, .3, .9, [0x62803a, 0x547230, 0x74904a, 0x8a9a5a, 0xa09a62], .0085, .9, 1, .8, True)
         if k == 1:
-            b = blades_scene(90, W, .25, .6, [0x64822f, 0x789440, 0x587528], .014, .9, 2, .8, True)
+            b = blades_scene(210, W, .25, .62, [0x5c7a36, 0x6e8c42, 0x50702c], .0085, .9, 2, .8, True)
             for i in range(11):
                 x = R.uniform(-.35, .35); h = R.uniform(.6, .85); s = np.sign(x + .01) * R.uniform(.03, .1); pts = [np.array([x + s * t * t, 0, h * t]) for t in np.linspace(0, 1, 7)]; b.tube(pts, .003, hexc(0x8a9a50), 4)
                 for _ in range(130): t = R.uniform(0, 1); p = pts[-1] + np.array([s * .8 * t, 0, .09 * t - .03 * t * t]); a = R.uniform(0, 6.28); b.blade(p, (0, 0, .3), (math.cos(a), math.sin(a), .5), .024, .0035, pick([0xa3ac62, 0xb9bc78, 0x8c9a50], .03), .2, 1)
         if k == 2:
-            b = blades_scene(80, W, .2, .5, [0x5f7f34, 0x739040, 0x4f6f2c], .018, .9, 3, .8, True)
+            b = blades_scene(200, W, .2, .55, [0x5a7a36, 0x6c8a42, 0x4c6c2e], .010, .9, 3, .8, True)
             for i in range(13):
                 x = R.uniform(-.4, .4); h = R.uniform(.5, .9); b.tube([(x, 0, 0), (x * 1.04, 0, h * .5), (x * 1.1, 0, h)], .0035, hexc(0x6f8a42), 4); p = np.array([x * 1.1, 0, h]); wh = hexc([0xf4f0f4, 0xf0dce8, 0xfaf8f0][i % 3])
                 for j in range(22): a = j / 22 * 6.283; b.blade(p, (0, -.2, 0), (math.cos(a), -.35, math.sin(a) * .75 + .12), .038, .007, wh, .1, 2, side=(-math.sin(a), 0, math.cos(a)))
                 b.add(*[(ico(1)[0] * .013 + p + (0, -.02, .004)), ico(1)[1], hexc(0xe8bc34)])
-        if k == 3: b = blades_scene(110, W, .55, .98, [0x7a9048, 0x68803c, 0x90a25c], .017, 1.0, 4, .5, True)
-        b.obj(mat=vmat(.7, .3)); camera(*upright(1, 1)); ims.append(shoot(256, 256, 48, alpha=True, exposure=.55)); 
+        if k == 3: b = blades_scene(230, W, .5, .98, [0x748c4c, 0x647c40, 0x8a9c5e, 0xa29e6c], .011, 1.0, 4, .5, True)
+        b.obj(mat=vmat(.7, .3)); camera(*upright(1, 1)); ims.append(shoot(512, 512, 40, alpha=True, exposure=.55)); 
     save('tuft', bleed(np.hstack(ims), 10), 86)
 def rice():
     """出穂したての稲の株"""
@@ -179,6 +178,32 @@ def ricetop():
                 if R.random() < .12: c = pick([0xbcb862, 0xa8b058])
                 for x, y in wrap(p, T, .4): b.blade((x, y, 0), (math.cos(a), math.sin(a), 0), (math.cos(a) * .35, math.sin(a) * .35, 1), L, .018, c * .5, .75, 3, c)
     b.obj(); tile_cam(T); pair('ricetop', 512, 80, .45)
+def canopy():
+    """空から見た森。杉と広葉樹の樹冠がぎっしり"""
+    reset(); T = 44.0; flat(T, 0x141c0e); b = Bag(); sun(2.6, (.75, .35, 0), .25); pts = []
+    while len(pts) < 150:
+        p = R.uniform(0, T, 2); r = R.uniform(1.7, 3.1)
+        if all(min(abs(p[0] - q[0]), T - abs(p[0] - q[0])) ** 2 + min(abs(p[1] - q[1]), T - abs(p[1] - q[1])) ** 2 > (.62 * (r + q[2])) ** 2 for q in pts): pts.append((*p, r))
+        elif R.random() < .004: break
+    zone = fbm(256, 2.6, 5)
+    for x0, y0, r in pts:
+        ced = zone[int(y0 / T * 256) % 256, int(x0 / T * 256) % 256] > .47; c0 = pick([0x2f4a24, 0x35522a, 0x2a4422, 0x3e5a30] if ced else [0x56762e, 0x668438, 0x4a6a2a, 0x7a9246], .02); H = R.uniform(5, 9)
+        for k in range(300 if ced else 420):
+            a = k * 2.39996; q = math.sqrt((k + .5) / (300 if ced else 420)); rr = r * q * (1 + .16 * math.sin(a * 3 + x0) + .1 * math.sin(a * 7 + y0)); bump = .5 * math.sin(math.cos(a) * rr * 2.6 + x0) * math.sin(math.sin(a) * rr * 2.6 + y0)
+            z = H + (r * 2.1 * (1 - q) if ced else r * .9 * math.sqrt(max(0, 1 - q * q)) + bump); c = c0 * R.uniform(.75, 1.2); L = R.uniform(.35, .6)
+            for x, y in wrap((x0 + math.cos(a) * rr, y0 + math.sin(a) * rr), T, 1): d = a + R.normal(0, .5); b.leaf((x, y, z), (math.cos(d), math.sin(d), -.5 if ced else -.2), (math.cos(a) * q * .8 + R.normal(0, .3), math.sin(a) * q * .8 + R.normal(0, .3), 1), L, L * (.35 if ced else .75), c)
+    b.obj(); tile_cam(T); pair('canopy', 1024, 80, .55, 48)
+def cells(n, k, seed, sy=1):
+    """ずらして並べたうろこ。中心からの近さ 0..1 と、うろこごとの乱数"""
+    r = np.random.default_rng(seed); y, x = np.mgrid[0:n, 0:n] / n * k; best = np.full((n, n), 9.); sec = best.copy(); idv = np.zeros((n, n))
+    for j in range(k):
+        for i in range(k):
+            px, py = i + .5 * (j % 2) + r.uniform(-.18, .18), j + r.uniform(-.18, .18); v = r.random(); dx = np.abs(x - px); dx = np.minimum(dx, k - dx); dy = np.abs(y - py); dy = np.minimum(dy, k - dy); d = np.hypot(dx, dy * sy); m = d < best; sec = np.where(m, best, np.minimum(sec, d)); idv[m] = v; best = np.where(m, d, best)
+    return np.clip((sec - best) * 1.6, 0, 1), idv
+def scale():
+    e, v = cells(512, 16, 3); h = e ** .5 + .15 * fbm(512, 1.6, 8); put('scale', np.repeat(((.45 + .5 * e ** .6) * (.8 + .3 * v))[..., None], 3, 2), h, 5)
+def skinwet():
+    e, v = cells(512, 22, 5); f = fbm(512, 2.2, 6); h = .5 * e ** .6 + f; put('skinwet', np.repeat((.66 + .3 * f + .12 * (v > .8) * e)[..., None], 3, 2), h, 3.5)
 def flowers():
     """紫陽花・トマト葉などの低木用カード / 向日葵の花と葉"""
     reset(); sun(2, (.4, .2, 0), .5); b = Bag()
@@ -200,6 +225,6 @@ def flowers():
     b.obj(mat=vmat(.7, .2)); card('ajisai', 256, 256, 0, ((0, 0, 20), (0, 0, 0), 2.0), exp=.4)
 
 ALL = dict(grass=grass, forest=forest, gravel=gravel, dirt=dirt, asphalt=asphalt, plaster=plaster, wood=wood_dark, boards=boards, thatch=thatch, kawara=kawara, stone=stone, masonry=masonry, concrete=concrete, tin=tin, paint=paint, bark=bark, water=water,
-  leaf=leafcard, cedar=cedarcard, bamboo=bamboocard, tuft=tuft, rice=rice, ricetop=ricetop, flowers=flowers)
+  leaf=leafcard, cedar=cedarcard, bamboo=bamboocard, tuft=tuft, rice=rice, ricetop=ricetop, canopy=canopy, scale=scale, skinwet=skinwet, flowers=flowers)
 if __name__ == '__main__':
     for k in sys.argv[1:] or ALL: ALL[k]()

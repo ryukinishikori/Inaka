@@ -3,7 +3,7 @@ import * as THREE from './three.js';
 import { model } from './assets.js';
 import { Rig, POSE } from './rig.js';
 import { view } from './view.js';
-import { heightAt, riverZ } from './terrain.js';
+import { heightAt, riverZ, roadZ, laneZ, tangent, at, fall } from './terrain.js';
 import { surfaceAt, resolve, addCircle } from './physics.js';
 import { player } from './player.js';
 import { time, weather } from './daynight.js';
@@ -16,28 +16,29 @@ let scene, cam; export const npcs = [], who = {}, cars = []; export const alert 
 /* ---------- ふきだし ---------- */
 const camAt = new THREE.Vector3(), bubbles = [], tmp = new THREE.Vector3();
 export function say(n, text, sec = 2.6, big = false) {
-  let b = bubbles.find(q => q.n === n) || bubbles.find(q => !q.n); if (!b) { if (bubbles.length >= 4) { b = bubbles.reduce((a, q) => q.t < a.t ? q : a); } else { b = { el: document.createElement('div') }; document.getElementById('says').append(b.el); bubbles.push(b); } }
+  let b = bubbles.find(q => q.n === n) || bubbles.find(q => !q.n); if (!b) { if (bubbles.length >= (alert.on ? 2 : 3)) { b = bubbles.reduce((a, q) => q.t < a.t ? q : a); } else { b = { el: document.createElement('div') }; document.getElementById('says').append(b.el); bubbles.push(b); } }
   b.n = n; b.t = sec + text.length * .05; b.el.className = 'say' + (big ? ' big' : ''); b.el.textContent = ''; if (n.label) { const s = document.createElement('i'); s.textContent = n.label; b.el.append(s); } b.el.append(text); b.el.hidden = false; b.w = b.el.offsetWidth / 2 + 8; b.h = b.el.offsetHeight + 10; n.talkT = big ? 0 : 1.6; if (!big) sfx('blip', n.pitch || 1, Math.hypot(n.pos.x - player.pos.x, n.pos.z - player.pos.z));
 }
 function updateSays(dt, camera) {
   for (const b of bubbles) {
     if (!b.n) continue; b.t -= dt; const n = b.n; tmp.set(n.pos.x, n.pos.y + (n.tall || 1.9), n.pos.z); const d = tmp.distanceTo(camera.position); tmp.project(camera);
     const off = tmp.z > 1 || d > (n.far || 45); if (b.t <= 0) { b.n = null; b.el.hidden = true; continue; } b.el.style.visibility = off ? 'hidden' : '';
-    const x = Math.min(view.w - b.w, Math.max(b.w, (tmp.x * .5 + .5) * view.w)), y = Math.min(view.h - 150, Math.max(b.h + (alert.on ? 50 : 8), (.5 - tmp.y * .5) * view.h)); b.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
+    b.el.style.opacity = d > 16 ? Math.max(.35, 1 - (d - 16) / 26) : 1; const x = Math.min(view.w - b.w, Math.max(b.w, (tmp.x * .5 + .5) * view.w)), y = Math.min(view.h - 110, Math.max(b.h + (alert.on ? 44 : 8), (.5 - tmp.y * .5) * view.h)); b.y = y; b.x = x; for (const o of bubbles) if (o !== b && o.n && Math.abs(o.x - x) < o.w + b.w && Math.abs(o.y - y) < b.h && o.t > b.t) { b.el.style.visibility = 'hidden'; } b.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
   }
 }
 export const hush = () => bubbles.forEach(b => { b.n = null; b.el.hidden = true; });
 
 /* ---------- 人 ---------- */
-const TOOL = { kuwa: 3.35, kusakari: 3.05, sasumata: 2.95, nozzle: 2.65, net: .75, megaphone: 1.75, onigiri: 0 };
+export const SIZE = { hook: .38, taru: .52, salt: .45 };          // 手に持つときの大きさ
+export const TOOL = { kuwa: 3.35, kusakari: 3.05, sasumata: 2.95, nozzle: 2.65, net: .75, megaphone: 1.75, onigiri: 0, lightstick: 1.5, ofuda: .5, chochin: 0, salt: 0, hook: 1.5, bachi: 1.4, raygun: 1.5, launcher: 1.2, taru: 0, rod: 1.35 };
 export class Npc {
   constructor(id, label, d) {
-    Object.assign(this, { id, label, pitch: 1, lines: [], stops: [], ...d }); this.rig = new Rig(d.body || id, { shadow: d.shadow ?? true }); this.root = this.rig.root; this.pos = new THREE.Vector3(...(d.at || [0, 0]), 0); const [x, z, f] = d.at || [0, 0, 0]; this.pos.set(x, surfaceAt(x, z, 60).y, z); this.face = f || 0; this.v = 0; this.path = []; this.pose = 'idle'; this.st = 0; this.wait = rr(3, 9); this.li = 0; this.t0 = rr(0, 9); this.item = null; this.items = {}; this.seat = null; this.lift = 0; this.stuck = 0; this.tall = this.rig.top + .42;
+    Object.assign(this, { id, label, pitch: 1, lines: [], stops: [], ...d }); this.rig = new Rig(d.body || id, { shadow: d.shadow ?? true }); this.root = this.rig.root; const w = at(...(d.at || [0, 0])), f = (d.at || [])[2] || 0; this.pos = new THREE.Vector3(w.x, surfaceAt(w.x, w.z, 90).y, w.z); this.face = f + w.r; this.stops = this.stops.map(s => { const q = at(s.x, s.z); return { ...s, x: q.x, z: q.z, f: s.f === undefined ? undefined : s.f + q.r }; }); this.v = 0; this.path = []; this.pose = 'idle'; this.st = 0; this.wait = rr(3, 9); this.li = 0; this.t0 = rr(0, 9); this.item = null; this.items = {}; this.seat = null; this.lift = 0; this.stuck = 0; this.tall = this.rig.top + .42;
     scene.add(this.root); this.apply(0);
   }
-  hold(k) { if (this.item === k) return; if (this.item) this.items[this.item].visible = false; this.item = k; if (!k) return; let m = this.items[k]; if (!m) { m = this.items[k] = model(k); m.rotation.x = TOOL[k] ?? 0; this.rig.handR.add(m); } m.visible = true; }
+  hold(k) { if (this.item === k) return; if (this.item) this.items[this.item].visible = false; this.item = k; if (!k) return; let m = this.items[k]; if (!m) { m = this.items[k] = model(k); m.rotation.x = TOOL[k] ?? 0; m.scale.setScalar(SIZE[k] || 1); this.rig.handR.add(m); } m.visible = true; }
   go(x, z, speed = 1.15, then) {       // 川はかならず橋を渡る
-    this.path = []; const side = (px, pz) => pz > riverZ(px); if (side(this.pos.x, this.pos.z) !== side(x, z)) { const a = [rr(-.8, .8), 30], b = [rr(-.8, .8), 50.5]; this.path.push(...(side(x, z) ? [a, b] : [b, a])); }
+    this.path = []; const side = (px, pz) => pz > riverZ(px); if (side(this.pos.x, this.pos.z) !== side(x, z)) { const b0 = Math.abs(this.pos.x) < 62 ? 0 : this.pos.x < 0 ? -120 : 140, bz = riverZ(b0), a = [b0 + rr(-.8, .8), bz - 10], b = [b0 + rr(-.8, .8), bz + 10.5]; this.path.push(...(side(x, z) ? [a, b] : [b, a])); }
     this.path.push([x, z]); this.speed = speed; this.then = then; this.seat = null; this.stuck = 0;
   }
   look(x, z) { this.want = Math.atan2(x - this.pos.x, z - this.pos.z); }
@@ -55,7 +56,7 @@ export class Npc {
       this.wait -= dt; if (this.wait < 0) { this.st = (this.st + 1) % this.stops.length; const s = this.stops[this.st]; this.pose = 'idle'; this.hold(s.carry ? s.item : null); this.go(s.x, s.z, 1.1, () => this.arrive(s)); this.wait = 1e9; }
     }
     if (this.want !== undefined) this.face += wrap(this.want - this.face) * (1 - Math.exp(-dt * 7)); this.v += (v - this.v) * (1 - Math.exp(-dt * 10));
-    if (!this.fly) { const s = surfaceAt(p.x, p.z, p.y); p.y += (Math.max(s.y, -.85) - p.y) * (1 - Math.exp(-dt * 14)); }
+    if (!this.fly) { const s = surfaceAt(p.x, p.z, p.y); p.y += (Math.max(s.y, s.kind === 'water' ? fall(p.x) - .85 : -99) - p.y) * (1 - Math.exp(-dt * 14)); }
     this.root.visible = far < 130 && this.root.position.distanceToSquared(camAt.set(cam.position.x, cam.position.y - 1, cam.position.z)) > 1.3; if (this.root.visible) this.apply(dt, now, v);
   }
   arrive(s) { this.pose = s.pose || 'idle'; this.want = s.f; this.hold(s.item || null); this.seat = s.seat ?? null; this.wait = s.sec || rr(9, 20); if (s.y) this.pos.y = s.y; }
@@ -102,22 +103,22 @@ function traffic() {
 function updateCars(dt) {
   const pl = player.pos, night = time.night; beamM.opacity = Math.max(night, time.evening * .5) * .5;
   for (const c of cars) {
-    const g = c.g; if (c.wait > 0) { c.wait -= dt; g.visible = false; if (c.wait <= 0) { c.x = -c.dir * 330; c.done = false; if (c.kind !== 'bus') c.g.userData.body.color.setRGB(...CAR[pick(COL)]); } continue; }
-    let gap = 1e9; const look = (x, z, w, l = 0) => { const d = (x - c.x) * c.dir - c.len / 2 - l; if (d > -c.len * .4 && Math.abs(z - c.z) < w) gap = Math.min(gap, d); };
-    look(pl.x, pl.z, c.kind === 'bus' ? 1.55 : 1.25); for (const n of npcs) if (Math.abs(n.pos.z + 10) < 3.4) look(n.pos.x, n.pos.z, 1.5); for (const o of cars) if (o !== c && o.dir === c.dir && !(o.wait > 0) && (o.x - c.x) * c.dir > 0) look(o.x, o.z, 1, o.len / 2);
+    const g = c.g, tg = tangent(c.x), cs = Math.cos(tg); c.z = roadZ(c.x) - c.dir * 1.2 / cs; if (c.wait > 0) { c.wait -= dt; g.visible = false; if (c.wait <= 0) { c.x = -c.dir * 330; c.done = false; if (c.kind !== 'bus') c.g.userData.body.color.setRGB(...CAR[pick(COL)]); } continue; }
+    let gap = 1e9; const look = (x, z, w, l = 0) => { const d = (x - c.x) * c.dir - c.len / 2 - l; if (d > -c.len * .4 && Math.abs(z - roadZ(x) + c.dir * 1.2 / cs) * cs < w) gap = Math.min(gap, d); };
+    look(pl.x, pl.z, c.kind === 'bus' ? 1.55 : 1.25); for (const n of npcs) if (Math.abs(n.pos.z - roadZ(n.pos.x)) < 4) look(n.pos.x, n.pos.z, 1.5); for (const o of cars) if (o !== c && o.dir === c.dir && !(o.wait > 0) && (o.x - c.x) * c.dir > 0) look(o.x, o.z, 1, o.len / 2);
     if (c.kind === 'bus' && !c.done) { const d = (-53.5 - c.x) * c.dir; if (d > -1) gap = Math.min(gap, d + 3.4); if (d < .8 && c.v < .4) { c.stop += dt; if (c.stop > 7) { c.done = true; c.stop = 0; } } }
-    const want = Math.min(alert.on ? c.max * .7 : c.max, Math.max(0, (gap - 3.2) * .9)); c.v += Math.max(-9 * dt, Math.min(2.4 * dt, want - c.v)); c.x += c.v * c.dir * dt; if (want < .3 && gap < 5 && c.kind !== 'bus') { c.honk = (c.honk || 0) + dt; if (c.honk > 5) { c.honk = -9; if (Math.abs(pl.x - c.x) < 9) sfx('horn'); } }
+    const want = Math.min(alert.on ? c.max * .7 : c.max, Math.max(0, (gap - 3.2) * .9)); c.v += Math.max(-9 * dt, Math.min(2.4 * dt, want - c.v)); c.x += c.v * c.dir * dt * cs; if (want < .3 && gap < 5 && c.kind !== 'bus') { c.honk = (c.honk || 0) + dt; if (c.honk > 5) { c.honk = -9; if (Math.abs(pl.x - c.x) < 9) sfx('horn'); } }
     if (c.x * c.dir > 330) { c.wait = rr(4, 16) * (night > .5 ? 3 : 1); g.visible = false; continue; }
-    const px = Math.abs(pl.x - c.x), pz = Math.abs(pl.z - c.z), hw = c.kind === 'bus' ? 1.2 : .85; if (px < c.len / 2 + .35 && pz < hw + .35 && !player.lock && pl.y < 1) { pl.z = c.z + Math.sign(pl.z - c.z || 1) * (hw + .36); }
-    g.visible = Math.abs(c.x - cam.position.x) < 300; g.position.set(c.x, .07 + Math.sin(c.x * 1.7) * .006 * Math.min(1, c.v), c.z); g.rotation.set(0, c.dir * Math.PI / 2, 0); g.userData.beam.visible = beamM.opacity > .02;
+    const ax = pl.x - c.x, az = pl.z - c.z, px = Math.abs(ax * cs - az * Math.sin(tg)), sz = ax * Math.sin(tg) + az * cs, pz = Math.abs(sz), hw = c.kind === 'bus' ? 1.2 : .85; if (px < c.len / 2 + .35 && pz < hw + .35 && !player.lock && Math.abs(pl.y - g.position.y) < 1.2) { const k = Math.sign(sz || 1) * (hw + .37) - sz; pl.x += Math.sin(tg) * k; pl.z += cs * k; }
+    g.visible = Math.abs(c.x - cam.position.x) < 300; { const L = c.len * .32, yf = heightAt(c.x + c.dir * L * cs, roadZ(c.x + c.dir * L * cs)), yb = heightAt(c.x - c.dir * L * cs, roadZ(c.x - c.dir * L * cs)); g.position.set(c.x, (yf + yb) / 2 + .08 + Math.sin(c.x * 1.7) * .006 * Math.min(1, c.v), c.z); g.rotation.set(-Math.atan2(yf - yb, L * 2), c.dir * Math.PI / 2 + tg, 0, 'YXZ'); } g.userData.beam.visible = beamM.opacity > .02;
   }
   const T = tractor, o = T.driver; if (o) {
-    const near = Math.abs(pl.x - T.x) < 5 && Math.abs(pl.z - 68.7) < 2; if (!near && !T.stop && weather.rain < .5 && time.night < .5) T.x += T.dir * 1.5 * dt; if (T.x > 120) T.dir = -1; if (T.x < -120) T.dir = 1; T.a += wrap(T.dir * Math.PI / 2 - T.a) * (1 - Math.exp(-dt * 1.2));
-    T.g.position.set(T.x, heightAt(T.x, 68.7) + .03 + Math.sin(T.x * 5) * .012, 68.7); T.g.rotation.y = T.a; o.pos.set(T.x - Math.sin(T.a) * .5, T.g.position.y, 68.7 - Math.cos(T.a) * .5); o.fly = true; o.pose = 'drive'; o.seat = .98; o.face = T.a; o.want = undefined; o.v = 0;
-    if (Math.abs(pl.x - T.x) < 1.6 && Math.abs(pl.z - 68.7) < 1.1 && !player.lock) pl.z = 68.7 + Math.sign(pl.z - 68.7 || 1) * 1.15;
-  } T.g.visible = Math.hypot(T.x - cam.position.x, 68.7 - cam.position.z) < 220;
+    const tz = laneZ(T.x) - .3, tt = tangent(T.x), near = Math.hypot(pl.x - T.x, pl.z - tz) < 5; if (!near && !T.stop && weather.rain < .5 && time.night < .5) T.x += T.dir * 1.5 * dt * Math.cos(tt); if (T.x > 120) T.dir = -1; if (T.x < -120) T.dir = 1; T.a += wrap(T.dir * Math.PI / 2 + tt - T.a) * (1 - Math.exp(-dt * 1.2));
+    T.z = tz; T.g.position.set(T.x, heightAt(T.x, tz) + .03 + Math.sin(T.x * 5) * .012, tz); T.g.rotation.y = T.a; o.pos.set(T.x - Math.sin(T.a) * .5, T.g.position.y, tz - Math.cos(T.a) * .5); o.fly = true; o.pose = 'drive'; o.seat = .98; o.face = T.a; o.want = undefined; o.v = 0;
+    if (Math.abs(pl.x - T.x) < 1.6 && Math.abs(pl.z - tz) < 1.1 && !player.lock) pl.z = tz + Math.sign(pl.z - tz || 1) * 1.15;
+  } T.g.visible = Math.hypot(T.x - cam.position.x, laneZ(T.x) - cam.position.z) < 220;
 }
-export const nearestCar = () => { let b = 1e9, v = 0; const p = player.pos; for (const c of cars) if (!(c.wait > 0)) { const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < b) { b = d; v = c.v / c.max; } } const t = Math.hypot(tractor.x - p.x, 68.7 - p.z); return t < b ? [t, .8, 1] : [b, v, 0]; };
+export const nearestCar = () => { let b = 1e9, v = 0; const p = player.pos; for (const c of cars) if (!(c.wait > 0)) { const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < b) { b = d; v = c.v / c.max; } } const t = Math.hypot(tractor.x - p.x, laneZ(tractor.x) - p.z); return t < b ? [t, .8, 1] : [b, v, 0]; };
 
 export function initVillagers(s, camera) { scene = s; cam = camera; cast(); traffic(); }
 let greet = 0;

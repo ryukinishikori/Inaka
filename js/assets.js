@@ -7,6 +7,7 @@ export const wind = { value: 1 };
 const loader = new THREE.TextureLoader(), jobs = [];
 export const TEX = {}, MAT = {}, GEO = {}, PEOPLE = {};
 export const CAST = ['boy', 'girl', 'jii', 'baa', 'obaa', 'ossan', 'obasan', 'gasu', 'cook', 'shobo', 'neesan', 'giant', 'alien'];
+export const DATA = {};
 let done = 0, onProgress = () => {};
 const track = p => { jobs.push(p.then(v => { done++; onProgress(done / jobs.length); return v; })); return p; };
 
@@ -23,8 +24,8 @@ let serial = 0;
 // 材質ごとに別の描画プログラムを使わせる（これがないと取り違える）
 export const unique = m => { const k = 'm' + serial++; m.customProgramCacheKey = () => k; return m; };
 // 葉っぱ用：裏も表と同じ明るさ、風のゆれ、遠くで消えすぎない透明処理
-export function foliage(m, { sway = 0, height = 'position.y', size = 512 } = {}) {
-  unique(m); m.side = THREE.DoubleSide; m.alphaTest = .42;
+export function foliage(m, { sway = 0, height = 'position.y', size = 512, fill = .22 } = {}) {
+  unique(m); m.side = THREE.DoubleSide; m.alphaTest = .42; m.alphaToCoverage = true;
   m.onBeforeCompile = s => {
     s.uniforms.uT = time; s.uniforms.uW = wind;
     s.vertexShader = 'uniform float uT, uW;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -34,7 +35,13 @@ export function foliage(m, { sway = 0, height = 'position.y', size = 512 } = {})
       #endif`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'))
-      .replace('#include <alphatest_fragment>', `{ vec2 d = fwidth(vMapUv)*${size.toFixed(1)}; diffuseColor.a *= 1. + max(0., .5*log2(max(dot(d,d),1.)))*.22; }\n#include <alphatest_fragment>`);
+      .replace('#include <alphatest_fragment>', `{ vec2 d = fwidth(vMapUv)*${size.toFixed(1)}; diffuseColor.a *= 1. + max(0., .5*log2(max(dot(d,d),1.)))*${fill.toFixed(2)}; }
+        #ifdef USE_ALPHATEST
+        { float aw = max(fwidth(diffuseColor.a), .004); diffuseColor.a = clamp((diffuseColor.a - alphaTest)/aw + .5, 0., 1.); if (diffuseColor.a < .02) discard; }
+        #endif`)
+      .replace('#include <opaque_fragment>', THREE.ShaderChunk.opaque_fragment.replace('diffuseColor.a = 1.0;', ''))
+      .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]+);/, 'directLight.color *= mix(.38, 1., $1);'))   // 葉どうしの影はやわらかく
+      .replace('#include <lights_lambert_pars_fragment>', THREE.ShaderChunk.lights_lambert_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', 'float dotNL = saturate( dot( geometryNormal, directLight.direction )*.72 + .28 ) + .6*pow(saturate(dot(-geometryViewDir, directLight.direction)), 3.);'));   // 葉の内側まで回りこむ光と、逆光の透け
   };
   return m;
 }
@@ -57,7 +64,7 @@ export function loadAssets(progress) {
     MAT[n] = L({ map: tex(n), normalMap: nrm(n), ...N(k) });
   MAT.wood.color.setScalar(1.45); MAT.boards.color.setScalar(1.6); MAT.plaster.color.setScalar(1.15);
   MAT.kawara = P({ map: tex('kawara'), normalMap: nrm('kawara'), ...N(1), specular: 0x4a4e55, shininess: 24 });
-  for (const n of ['grass', 'dirt', 'gravel', 'forest', 'asphalt', 'ricetop']) { tex(n); nrm(n); }
+  for (const n of ['grass', 'dirt', 'gravel', 'forest', 'asphalt', 'ricetop', 'canopy']) { tex(n); nrm(n); }
   nrm('water');
   MAT.asphalt = L({ map: TEX.asphalt, normalMap: TEX.asphalt_n, ...N(.8) });
   MAT.sign = L({ map: tex('sign') });
@@ -78,11 +85,14 @@ export function loadAssets(progress) {
   MAT.hull = P({ specular: 0x99aabb, shininess: 60, envMap: env, combine: THREE.MixOperation, reflectivity: .18 }); MAT.glassufo = P({ transparent: true, opacity: .45, depthWrite: false, specular: 0xffffff, shininess: 120, envMap: env, combine: THREE.MixOperation, reflectivity: .3 }); MAT.glow = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
   for (const n of ['carbody', 'glass2', 'hull', 'glassufo']) MAT[n].userData.r = MAT[n].reflectivity;
   const card = n => tex(n, { repeat: false });
-  MAT.leaf = foliage(L({ map: card('leaf') }), { sway: .008 }); MAT.leaf.color.setRGB(1.25, 1.2, .95); MAT.cedar = foliage(L({ map: card('cedar') }), { sway: .004 }); MAT.cedar.color.setRGB(1.7, 1.75, 1.35);
+  MAT.leaf = foliage(L({ map: card('leaf') }), { sway: .008, size: 1024, fill: .13 }); MAT.leaf.color.setRGB(1.12, 1.16, .92); MAT.cedar = foliage(L({ map: card('cedar') }), { sway: .004, size: 768, fill: .1 }); MAT.cedar.color.setRGB(1.25, 1.3, 1.05);
   MAT.bamboo = foliage(L({ map: card('bamboo') }), { sway: .012 }); MAT.sunflower = foliage(L({ map: card('sunflower') }), { sway: .03 });
   MAT.ajisai = foliage(L({ map: card('ajisai') }), { sway: .02, size: 256 });
   card('tuft'); tex('rice'); card('trees'); for (const i of [1, 2, 3]) card('cloud' + i);
-  for (const f of ['models', 'models2']) track(new GLTFLoader().loadAsync(`assets/${f}.glb`).then(g => {
+  MAT.scale = P({ map: tex('scale'), normalMap: nrm('scale'), ...N(1.4), specular: 0x3a4038, shininess: 26 }); MAT.skinwet = P({ map: tex('skinwet'), normalMap: nrm('skinwet'), ...N(.9), specular: 0x9a8a84, shininess: 60 });
+  MAT.bone = P({ map: TEX.plaster, normalMap: TEX.plaster_n, ...N(.8), specular: 0x222018, shininess: 12, emissive: 0x2c3040 }); MAT.spine = L({ emissive: 0x4ab8ff, emissiveIntensity: 0, side: THREE.DoubleSide }); MAT.kage = L({ side: THREE.DoubleSide }); MAT.meteor = new THREE.MeshBasicMaterial({ vertexColors: true, map: TEX.stone });
+  MAT.teatop = L({ map: TEX.canopy, normalMap: TEX.canopy_n, ...N(1.2) });
+  for (const f of ['models', 'models2', 'models3']) track(new GLTFLoader().loadAsync(`assets/${f}.glb`).then(g => {
     g.scene.updateMatrixWorld(true);
     g.scene.traverse(o => {
       if (!o.isMesh) return;
@@ -90,8 +100,9 @@ export function loadAssets(progress) {
       (GEO[r.name] ||= []).push({ geo: o.geometry, mat: o.material.name.replace(/[._]\d{3}$/, '') });
     });
   }));
+  track(fetch('assets/landform.json').then(r => r.json()).then(j => { DATA.land = j; }));
   for (const n of CAST) {
-    const m = MAT['p_' + n] = L({ map: tex('p_' + n, { repeat: false }), vertexColors: false }); m.color.setScalar(1.22); m.emissive.setScalar(n === 'giant' || n === 'alien' ? .34 : .16); m.emissiveMap = m.map;
+    const hero = n === 'boy', m = MAT['p_' + n] = (hero ? P : L)({ map: tex('p_' + n, { repeat: false }), vertexColors: false }); if (hero) { m.normalMap = tex('p_boy_n', { srgb: false, repeat: false }); m.normalScale.set(1, 1); m.specular.set(0x1a1816); m.shininess = 16; TEX.p_boy.anisotropy = 8; } m.color.setScalar(1.22); m.emissive.setScalar(n === 'giant' || n === 'alien' ? .34 : .16); m.emissiveMap = m.map;
     track(new GLTFLoader().loadAsync(`assets/people/${n}.glb`).then(g => { g.scene.traverse(o => { if (o.isMesh) o.material = m; }); PEOPLE[n] = g.scene; }));
   }
   return Promise.all(jobs);

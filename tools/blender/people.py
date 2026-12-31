@@ -107,6 +107,47 @@ def cloth(V, W, J, sel, kind, off, it=12, fold=.004, hem=.012, scale=1, seed=0, 
     for a, b in E:
         k = es.get((a, b)); a, b = (a, b) if k else (b, a); fi, i = es[(a, b)]; u, v = p.UV[fi][i], p.UV[fi][(i + 1) % len(p.UV[fi])]; p.F.append([b, a, m[a], m[b]]); p.UV.append([v, u, u, v]); p.uv0 = p.UV
     return p
+def split4(p):
+    """面を4つに割って細かくする"""
+    V, W = list(p.V), list(p.W); mid = {}; F, U, U0 = [], [], []
+    def md(a, b):
+        k = (min(a, b), max(a, b))
+        if k not in mid: mid[k] = len(V); V.append((V[a] + V[b]) / 2); W.append((W[a] + W[b]) / 2)
+        return mid[k]
+    for f, u in zip(p.F, p.UV):
+        n = len(f); u = [np.asarray(q, float) for q in u]; e = [md(f[i], f[(i + 1) % n]) for i in range(n)]; eu = [(u[i] + u[(i + 1) % n]) / 2 for i in range(n)]
+        if n == 4:
+            c = len(V); V.append(sum(V[i] for i in f) / 4); W.append(sum(W[i] for i in f) / 4); cu = sum(u) / 4
+            for i in range(4): F.append([f[i], e[i], c, e[i - 1]]); U.append([u[i], eu[i], cu, eu[i - 1]])
+        else:
+            for i in range(3): F.append([f[i], e[i], e[i - 1]]); U.append([u[i], eu[i], eu[i - 1]])
+            F.append(e); U.append(eu)
+    return Part(np.array(V), F, np.array(W), U, p.kind, p.scale)
+def drape(p, V, body, pin, slack=.05, frames=36, stiff=4):
+    """Blender の布シミュレーションで、体に着せて本物のしわを作る"""
+    s = bpy.context.scene; bm_ = bpy.data.meshes.new('col'); bm_.from_pydata(V.tolist(), [], body); bo = bpy.data.objects.new('col', bm_); s.collection.objects.link(bo); c = bo.modifiers.new('c', 'COLLISION'); bo.collision.thickness_outer = .003; bo.collision.cloth_friction = 12
+    me = bpy.data.meshes.new('cl'); me.from_pydata(p.V.tolist(), [], p.F); o = bpy.data.objects.new('cl', me); s.collection.objects.link(o); g = o.vertex_groups.new(name='pin')
+    for i in np.nonzero(pin > .01)[0]: g.add([int(i)], float(pin[i]), 'REPLACE')
+    m = o.modifiers.new('cloth', 'CLOTH'); q = m.settings; q.quality = 7; q.mass = .16; q.tension_stiffness = q.compression_stiffness = stiff; q.shear_stiffness = stiff * .6; q.bending_stiffness = .06; q.vertex_group_mass = 'pin'; q.pin_stiffness = 1; q.shrink_min = -slack; m.collision_settings.distance_min = .003; m.collision_settings.collision_quality = 3; m.collision_settings.use_self_collision = False; m.point_cache.frame_end = frames
+    for fr in range(1, frames + 1): s.frame_set(fr)
+    r = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); N = np.array([v.co[:] for v in r.vertices]); d = np.linalg.norm(N - p.V, axis=1); print('布', p.kind, 'さいだいの動き', d.max().round(3), flush=True); bpy.data.objects.remove(o); bpy.data.objects.remove(bo); s.frame_set(1); p.V = N if np.isfinite(N).all() else p.V; return p
+def iron(p, CV, cf, J, K):
+    """胸まわりの不自然なひだをのばし、体にめりこんだ所を外へ出す"""
+    E = {}; cnt = {}
+    for f in p.F:
+        for a, b in zip(f, list(f[1:]) + [f[0]]): E.setdefault(a, set()).add(b); E.setdefault(b, set()).add(a); k = (min(a, b), max(a, b)); cnt[k] = cnt.get(k, 0) + 1
+    edge = {i for k, c in cnt.items() if c == 1 for i in k}; n = len(p.V); z = p.V[:, 2]; top = J['neck_01'][0][2]; low = J['pelvis'][0][2] + .04 * K; w = np.clip((z - low) / (.05 * K), 0, 1) * np.clip((top - .05 * K - z) / (.04 * K), 0, 1) * (p.V[:, 1] < 0) * (np.abs(p.V[:, 0]) < .14 * K); w = .12 + .5 * w
+    T_ = BVHTree.FromPolygons(CV.tolist(), cf); idx = [i for i in range(n) if i in E and i not in edge]; nb = [list(E[i]) for i in idx]; W_ = w[idx][:, None]
+    for r in range(26):
+        A_ = np.array([p.V[q].mean(0) for q in nb]); p.V[idx] = p.V[idx] * (1 - W_ * (r < 26)) + A_ * W_ if r < 4 else np.where(W_ > .3, p.V[idx] * (1 - W_) + A_ * W_, p.V[idx])
+    for i in range(n):
+        h, nrm, _, d = T_.find_nearest(Vector(p.V[i])); s = (Vector(p.V[i]) - h).dot(nrm)
+        if s < .006 * K: p.V[i] = np.array(h + nrm * .006 * K)
+    for r in range(7): A_ = np.array([p.V[q].mean(0) for q in nb]); p.V[idx] = p.V[idx] * .5 + A_ * .5
+    return p
+def wrinkle(P, K):
+    """細かいしわの高さ（法線マップ用）"""
+    q = P / K; w = np.c_[noise3(q * 7, 31), noise3(q * 7, 32), noise3(q * 7, 33)] - .5; a = noise3((q + w * .16) * [17, 17, 8], 34); b = noise3((q + w * .1) * [34, 34, 19], 35); return (1 - np.abs(a * 2 - 1)) ** 2 * .0035 + (1 - np.abs(b * 2 - 1)) ** 2 * .0011
 def noise3(P, seed=0):
     """値ノイズ 0..1"""
     P = np.asarray(P, float) + 100.3 + seed * 17.1; i = np.floor(P).astype(np.int64); f = P - i; f = f * f * (3 - 2 * f); r = 0
@@ -140,13 +181,24 @@ def build(name, sp):
         L = {'shorts': .82, 'pants': 1.9 if sp.get('shoes') != 'boots' else 1.5, 'wrap': .3}[bot['t']]; m = (trunk & (V[:, 2] < wz + .03 * K)) | leg(L); loose = bot.get('loose', .018) * K
         def sh(q):                                       # 太ももの外へ広げてゆったりさせる
             o = q.copy(); k = np.clip((hipz - q[:, 2]) / (hipz * .5), 0, 1); s = np.sign(q[:, 0]); cx = s * abs(J['thigh_l'][0][0]) * .95; o[:, 0] = cx + (q[:, 0] - cx) * (1 + .16 * k * (bot['t'] == 'shorts')); o[:, 0] = np.where(np.abs(o[:, 0]) < .006, .006 * s, o[:, 0]); return o
-        parts.append(cloth(V, W, J, fsel(m), 'bottom', lambda q: loose * np.clip((wz + .05 * K - q[:, 2]) / (.2 * K), .3, 1), 14, .005 * K, .012 * K, 1, 3, sh)); hide |= (trunk & (V[:, 2] < wz)) | leg(L - .12)
+        parts.append(cloth(V, W, J, fsel(m), 'bottom', lambda q: loose * np.clip((wz + .05 * K - q[:, 2]) / (.2 * K), .3, 1), 14, .005 * K if not sp.get('drape') else 0, .012 * K, 1, 3, sh)); hide |= (trunk & (V[:, 2] < wz)) | leg(L - .12)
     if top:
         L = {'tank': .02, 'tee': .62, 'long': 1.86}[top['t']]; zb = hipz - (.02 if top['t'] != 'coat' else .1) * K - top.get('hem', -.05 if sp.get('apron') else 0) * K; m = (trunk & (V[:, 2] > zb)) | arm(L) | (leg(.3) & (V[:, 2] > zb)); loose = top.get('loose', .02) * K
         if top['t'] == 'tank': m &= ~(inb('clavicle_l', 'clavicle_r') & (np.abs(V[:, 0]) > abs(J['upperarm_l'][0][0]) * .82))
         def st(q):
             o = q.copy(); k = np.clip((J['spine_03'][0][2] - q[:, 2]) / (J['spine_03'][0][2] - zb), 0, 1) * (np.abs(q[:, 0]) < abs(J['upperarm_l'][0][0]) * 1.05); o[:, 0] *= 1 + .07 * k; o[:, 1] = q[:, 1] * (1 + .10 * k) - 0; return o
-        parts.append(cloth(V, W, J, fsel(m), 'top', loose + .008 * K, 16, .006 * K, .014 * K, 1, 7, st)); hide |= (trunk & (V[:, 2] > zb + .03 * K) & ~inb('clavicle_l', 'clavicle_r')) | arm(L - .15) | (inb('spine_03') & (V[:, 2] < J['neck_01'][0][2] - .17 * K))
+        parts.append(cloth(V, W, J, fsel(m), 'top', loose + .008 * K, 16, .006 * K if not sp.get('drape') else 0, .014 * K, 1, 7, st)); hide |= (trunk & (V[:, 2] > zb + .03 * K) & ~inb('clavicle_l', 'clavicle_r')) | arm(L - .15) | (inb('spine_03') & (V[:, 2] < J['neck_01'][0][2] - .17 * K))
+        if sp.get('drape'): hide &= V[:, 2] < J['neck_01'][0][2] - .125 * K
+    if sp.get('drape'):
+        full = [[p[0] for p in BF[i]] for i in BG['body']]
+        for i, p in enumerate(parts):
+            p = split4(p); z = p.V[:, 2]
+            if p.kind == 'top': nk = J['neck_01'][0]; pin = np.clip(1.45 - np.linalg.norm((p.V - nk) * [1, 1, .8], axis=1) / (.085 * K), 0, 1); CV = np.vstack([V] + [p2.V for p2 in parts[:i]]); o_ = len(V); cf = list(full)
+            if p.kind == 'top':
+                for p2 in parts[:i]: cf += [[a + o_ for a in g] for g in p2.F]; o_ += len(p2.V)
+                p = drape(p, CV, cf, pin, .035); p = iron(p, CV, cf, J, K)
+            else: pin = np.clip((z - (wz - .02 * K)) / (.03 * K), 0, 1); p = drape(p, V, full, pin, .045)
+            p.uv0 = p.UV; parts[i] = p
     if sp.get('apron'):
         zb = J['calf_l'][0][2] + .07 * K; zt = J['spine_03'][0][2] + .06 * K; CV = np.vstack([p.V for p in parts]); n, mrow = 17, 13; X = np.linspace(-1, 1, n); Z = np.linspace(zt, zb, mrow); Y = np.zeros((mrow, n)); half = lambda z: K * (.105 + .075 * np.clip((zt - z) / (.16 * K), 0, 1) + .03 * np.clip((hipz - z) / (.4 * K), 0, 1))
         for i, z in enumerate(Z):
@@ -174,7 +226,7 @@ def build(name, sp):
             def shoe(q, s=s):                            # 指の形を消し、底を平らに
                 o = q.copy(); c = q[q[:, 2] < .1 * K]; lo = q[:, 2] < .035 * K; o[lo, 2] = np.minimum(o[lo, 2], .004 * K); fr = q[:, 1].min(); k = np.clip((q[:, 2] - .035 * K) / (.05 * K), 0, 1); return o
             import bmesh; fq = V[inb('foot_' + s) & (V[:, 2] < .085 * K)]; fc = fq.mean(0); bm = bmesh.new(); [bm.verts.new(q) for q in np.vstack([(fq - fc) * [1.10, 1.06, 1.0] + fc, np.c_[(fq[:, :2] - fc[:2]) * [1.12, 1.07] + fc[:2], np.full(len(fq), -.004 * K)][::3]])]; h_ = bmesh.ops.convex_hull(bm, input=bm.verts); bmesh.ops.delete(bm, geom=list({g for g in h_['geom_interior'] + h_['geom_unused'] if isinstance(g, bmesh.types.BMVert)}), context='VERTS'); bmesh.ops.triangulate(bm, faces=bm.faces); bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if e.calc_length() > .02 * K], cuts=2, use_grid_fill=True); bmesh.ops.triangulate(bm, faces=bm.faces); bm.verts.index_update(); bm.faces.ensure_lookup_table()
-            hv = np.array([v.co[:] for v in bm.verts]); hf = [[v.index for v in g.verts] for g in bm.faces if g.is_valid]; bm.free(); hf = [g for g in hf if len(set(g)) == 3]; lo = hv[:, 2] < .012 * K; hv2 = relax(hv, hf, 6, .5, lo); hw = np.zeros((len(hv), len(KEEP))); hw[:, B['foot_' + s]] = 1; hu = [[(hv[i][1] / K * 1.2, (hv[i][0] * (1 if s == 'l' else -1) + (hv[i][2] * 1.3 if hv[i][2] > .012 * K else 0)) / K * 1.2 + (.6 if all(hv[j][2] < .012 * K for j in g) else 0)) for i in g] for g in hf]; parts.append(Part(hv2, hf, hw, hu, 'shoe', .8))
+            hv = np.array([v.co[:] for v in bm.verts]); hf = [[v.index for v in g.verts] for g in bm.faces if g.is_valid]; bm.free(); hf = [g for g in hf if len(set(g)) == 3]; lo = hv[:, 2] < .012 * K; hv2 = relax(hv, hf, 6, .5, lo); hw = np.zeros((len(hv), len(KEEP))); hw[:, B['foot_' + s]] = 1; hc_ = hv[:, :2].mean(0); hr = np.hypot(*(hv[:, :2] - hc_).T); ha = np.arctan2(hv[:, 0] - hc_[0], hv[:, 1] - hc_[1]) / 6.2832; un = lambda i, g: ha[i] + (1 if max(ha[j] for j in g) - ha[i] > .5 else 0); hu = [[(hv[i][1] / K * 1.2, hv[i][0] / K * 1.2 - 1) if all(hv[j][2] < .012 * K for j in g) else (un(i, g) * .5, (hv[i][2] + .7 * (hr.max() - hr[i])) / K * 1.2) for i in g] for g in hf]; parts.append(Part(hv2, hf, hw, hu, 'shoe', .8))
             parts.append(cloth(V, W, J, [i for i in f if min(V[p[0]][2] for p in BF[i]) > .035 * K], 'shoe', (.013 if sho == 'sneaker' else .020) * K, 20, 0, .01 * K, .8, 0, None)); hide |= inb('foot_' + s) | (inb('calf_' + s) & (T['calf_' + s] > lim + .1))
     if sho == 'sandal':
         for s in 'lr':
@@ -289,7 +341,7 @@ def paint(kind, P, N, uv, I, sp):
     if kind == 'bottom': return style(sp['bottom'])
     if kind == 'apron': return style(sp['apron'])
     if kind in ('shoe', 'sole'): c = np.tile(A(*sp.get('shoec', (.75, .74, .7))), (len(P), 1)) * (.9 + .2 * n1[:, None]); c[P[:, 2] < .014 * K] = A(.86, .85, .8) if sp.get('shoes', 'sneaker') == 'sneaker' else c[P[:, 2] < .014 * K] * .7; return c
-    if kind == 'straw': o = P - I['ctr']; r = np.hypot(o[:, 0], o[:, 1]) / K; a = np.arctan2(o[:, 0], o[:, 1]); w = .5 + .5 * np.sin(r * 900 + o[:, 2] / K * 900) * np.sign(np.sin(a * 60)); return A(.88, .74, .47)[None] * (.72 + .3 * w[:, None]) * (.9 + .2 * n2[:, None])
+    if kind == 'straw': o = P - I['ctr']; r = np.hypot(o[:, 0], o[:, 1]) / K; a = np.arctan2(o[:, 0], o[:, 1]); q_ = r * 260 + o[:, 2] / K * 260; w = np.abs(np.sin(q_)) ** .6 * (.8 + .2 * np.sin(a * 90 + np.floor(q_ / math.pi) * 1.6)); return A(.86, .73, .48)[None] * (.62 + .42 * w[:, None]) * (.9 + .2 * n2[:, None])
     if kind == 'band': return np.tile(A(*sp.get('bandc', (.66, .13, .11))), (len(P), 1)) * weave[:, None]
     if kind == 'cap': c = np.tile(A(*sp.get('hatc', (.2, .35, .3))), (len(P), 1)) * weave[:, None] * (.93 + .14 * n2[:, None]); o = P - I['ctr']; fr = (o[:, 1] < 0) & (np.abs(o[:, 0]) < .032 * K) & (np.abs(P[:, 2] - ez - .1 * K) < .017 * K); c[fr] = A(*sp.get('markc', sp.get('hatc', (.9, .9, .9)))); return c
     raise KeyError(kind)
@@ -332,6 +384,17 @@ def make(name, sp):
     for kd, p in enumerate(parts):
         m = kk == kd; r = raster(tr[m], at[m], S); ok = ~np.isnan(r[..., 0]); q = r[ok]; c = paint(p.kind, q[:, :3], q[:, 3:6], q[:, 6:8], I, sp); s = q[:, 8:9] ** (.55 if p.kind == 'eye' else 1); img[ok] = np.c_[np.clip(c, 0, 1) * (s * A(1, .97, .95) + (1 - s) * A(.12, .03, .0) if p.kind in ('skin', 'face') else s), np.ones(len(q))]
     img = bleed(img, 10)[::-1]; save('p_' + name, img[..., :3], 88)
+    if sp.get('nmap'):                                   # 布・髪・麦わら・肌のこまかい凹凸
+        H = np.zeros((S, S)); H[:] = np.nan; e3 = np.sqrt(np.median(np.linalg.norm(np.cross(at[:, 1, :3] - at[:, 0, :3], at[:, 2, :3] - at[:, 0, :3]), axis=1) / (np.abs((tr[:, 1, 0] - tr[:, 0, 0]) * (tr[:, 2, 1] - tr[:, 0, 1]) - (tr[:, 2, 0] - tr[:, 0, 0]) * (tr[:, 1, 1] - tr[:, 0, 1])) + 1e-12))); NM = np.zeros((S, S, 3)); NM[:] = (0, 0, 1)
+        for kd, p in enumerate(parts):
+            m = kk == kd; r = raster(tr[m], at[m], S); ok = ~np.isnan(r[..., 0]); q = r[ok][:, :3]; k_ = p.kind; o = q - I['ctr']; h = np.zeros(len(q))
+            if k_ in ('top', 'bottom'): h = wrinkle(q, K) * K + .00022 * np.sin(q[:, 2] / K * 2600) * np.sin((q[:, 0] + q[:, 1]) / K * 2600)
+            if k_ in ('hair', 'lock'): h = .0016 * noise3(np.c_[np.arctan2(o[:, 0], o[:, 1]) * 95, o[:, 2] / K * 24, o[:, 0] * 0], 4)
+            if k_ == 'straw': rr_ = np.hypot(o[:, 0], o[:, 1]) / K; an = np.arctan2(o[:, 0], o[:, 1]); h = .0011 * (np.abs(np.sin(rr_ * 260 + o[:, 2] / K * 260)) ** .5 + .35 * np.sin(an * 90 + np.floor(rr_ * 260 / math.pi) * 1.6))
+            if k_ in ('skin', 'face'): h = .00025 * noise3(q / K * 620, 9) + .0006 * noise3(q / K * 60, 10)
+            if k_ == 'shoe': h = .0004 * noise3(q / K * 500, 9)
+            g = np.full((S, S), np.nan); g[ok] = h; px = e3 / S * p.scale / p.scale; gx = (np.roll(g, -1, 1) - np.roll(g, 1, 1)) / (2 * px); gy = (np.roll(g, -1, 0) - np.roll(g, 1, 0)) / (2 * px); gx[np.isnan(gx)] = 0; gy[np.isnan(gy)] = 0; n_ = np.dstack([-gx, -gy, np.ones_like(gx)]); n_ /= np.linalg.norm(n_, axis=2, keepdims=True); NM[ok] = n_[ok]
+        NM = NM[::-1] * .5 + .5; T_ = S // 2; NM = NM.reshape(T_, 2, T_, 2, 3).mean((1, 3)); save('p_' + name + '_n', NM, 86)
     # 骨の重みと軽量化
     for j, b in enumerate(KEEP): 
         g = ob.vertex_groups.new(name=b); w = W[:, j]
@@ -367,7 +430,7 @@ def preview(names, path):
     n = 1; rows = [np.hstack(row[i:i + n] + [np.ones_like(row[0])] * (n - len(row[i:i + n]))) for i in range(0, len(row), n)]; Image.fromarray((np.clip(np.vstack(rows), 0, 1) * 255).astype(np.uint8)).save(path)
 BLK = (.055, .045, .04); GRY = (.55, .54, .52); WHT = (.86, .85, .82); child = {'child': .50, 'baby': .50}; EY = tuple((f'eyes/{q}-eye-scale-incr', .55) for q in 'lr')
 CAST = dict(
-    boy=dict(age=child, extra=EY, sex='male', height=1.27, skin=(.80, .59, .43), hair=dict(vol=.012, n=190, lock=.045), hat='straw', top=dict(t='tee', c=(.93, .93, .90), loose=.024), bottom=dict(t='shorts', c=(.20, .27, .40), loose=.022), shoes='sneaker', shoec=(.80, .20, .15), tex=1024, tris=8000, lip=.4),
+    boy=dict(age=child, extra=EY, sex='male', height=1.27, skin=(.80, .59, .43), hair=dict(vol=.012, n=520, lock=.046, w=.55), hat='straw', top=dict(t='tee', c=(.93, .93, .90), loose=.024), bottom=dict(t='shorts', c=(.20, .27, .40), loose=.022), shoes='sneaker', shoec=(.80, .20, .15), tex=2048, tris=17000, lip=.34, drape=1, nmap=1),
     girl=dict(age=child, extra=EY, sex='female', height=1.23, skin=(.84, .65, .50), hair=dict(vol=.014, n=230, lock=.05, long=.10, fringe=.018), hat='straw', bandc=(.95, .75, .25), top=dict(t='tee', c=(.98, .80, .25), p='dots', c2=(1, 1, .95), loose=.022), bottom=dict(t='shorts', c=(.45, .62, .78)), shoes='sneaker', shoec=(.95, .9, .85), tris=6000),
     jii=dict(age={'old': .85, 'young': .15}, sex='male', weight='min', height=1.60, skin=(.68, .47, .34), old=1, hair=dict(vol=.006, n=70, lock=.03), hairc=GRY, hat='cap', hatc=(.16, .36, .24), markc=(.92, .85, .4), beard=.35, top=dict(t='long', c=(.62, .68, .72), p='check', c2=(.36, .46, .56), c3=(.9, .9, .88), dirt=.3), bottom=dict(t='pants', c=(.40, .42, .36), loose=.026, dirt=.6), shoes='boots', shoec=(.10, .10, .11)),
     baa=dict(age={'old': 1}, sex='female', height=1.47, skin=(.74, .54, .41), old=1, hair=dict(vol=.01, n=60, lock=.03), hairc=(.62, .61, .59), hat='hood', hatc=(.80, .48, .56), top=dict(t='long', c=(.92, .90, .84), loose=.03), apron=dict(c=(.93, .92, .87)), bottom=dict(t='pants', c=(.22, .23, .36), p='kasuri', c2=(.80, .80, .82), loose=.032), shoes='boots', shoec=(.30, .20, .34)),

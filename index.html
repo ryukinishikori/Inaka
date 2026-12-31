@@ -7,43 +7,51 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>ぼくの夏の帰り道</title>
 <link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&family=Zen+Kaku+Gothic+New:wght@500;700&family=Shippori+Mincho+B1:wght@700;800&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
 <div id="app">
 <canvas id="c"></canvas>
+<div id="veil"></div><div id="flash"></div>
 <div id="fade"></div>
 <div id="stick"><div id="knob"></div></div>
+<div id="says"></div>
 <div id="hud">
   <div id="clock"></div>
   <div id="btns">
-    <button id="bookBtn" aria-label="手帳をひらく">手帳 <span id="count">0/10</span></button>
-    <button id="muteBtn" aria-label="音の切り替え">音 オン</button>
+    <button id="bookBtn" aria-label="絵日記をひらく"><span id="count" hidden></span></button>
+    <button id="muteBtn" aria-label="音の切り替え"></button>
   </div>
 </div>
-<div id="says"></div>
-<div id="boss" hidden><span id="bossName"></span><div><div id="bossIn"></div></div></div>
+<div id="toast" role="status"></div>
+<div id="stamp"><small>絵日記に かいた</small><b></b></div>
+<div id="boss" hidden><p><span id="bossName"></span><span id="bossNum"></span></p><div><div id="bossIn"></div></div></div>
 <div id="hint" hidden></div>
 <div id="gauge" hidden><div id="gaugeIn"></div><div id="gaugeMark" hidden></div></div>
-<button id="sub">ジャンプ</button>
-<button id="act">あみをふる</button>
-<div id="toast" role="status"></div>
+<button id="sub"></button>
+<button id="act"></button>
+<div class="bars"><i></i><i></i></div>
+<div id="cap"></div>
+<div id="alarm" hidden><b id="alarmBig"></b><div><span id="alarmSub"></span><small id="alarmNum"></small></div></div>
 <div id="book" hidden>
-  <div class="page">
-    <h2>ぼくの手帳</h2>
-    <div class="tabs"><button data-t="mem">思い出</button><button data-t="bug">虫</button><button data-t="fish">魚</button><button data-t="fun">あそび</button></div>
-    <ol id="list"></ol>
-    <div class="row">
-      <button id="homeBtn">バス停にもどる</button>
-      <button id="closeBtn">とじる</button>
+  <div class="note">
+    <header><h2>ぼくの絵日記</h2><div class="prog"><i id="totalIn"></i></div><span id="total"></span><button id="homeBtn">バス停へ もどる</button><button id="closeBtn" aria-label="とじる">とじる</button></header>
+    <nav id="tabs"></nav>
+    <div id="page"><p id="tip"></p><div id="cards"></div></div>
+    <div id="pg" hidden>
+      <div id="pgPic"></div>
+      <div class="pgr"><p id="pgDate"></p><h3 id="pgTitle"></h3><p id="pgText"></p><u id="pgMaru"></u></div>
+      <div class="pgb"><button id="pgPrev">まえ</button><button id="pgBack">もくじ</button><button id="pgNext">つぎ</button></div>
     </div>
   </div>
 </div>
 <div id="title">
-  <h1>ぼくの夏の<br>帰り道</h1>
+  <h1><span>ぼくの夏の</span><span>帰り道</span></h1>
   <p id="msg">よみこみ中…</p>
-  <p class="how">スマホは<b>よこむき</b>に持ってね<br>左がわで 歩く　／　右がわを なぞると まわりを見る　／　右下のボタンで いろんな遊び</p>
+  <p class="how">スマホは よこむきで。　左で歩く　・　右をなぞって見まわす　・　右下のボタンで遊ぶ</p>
 </div>
 </div>
 <script type="module">

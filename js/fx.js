@@ -3,6 +3,7 @@ import * as THREE from './three.js';
 import { time, weather } from './daynight.js';
 import { sky } from './ground.js';
 import { sfx } from './audio.js';
+import { waterAt } from './terrain.js';
 const N = 2200, P = new Float32Array(N * 3), V = new Float32Array(N * 3), C = new Float32Array(N * 3), L = new Float32Array(N * 2), K = new Float32Array(N * 3); let next = 0, pts, rings = [], rain, bow, scene;
 const PN = 420, pP = new Float32Array(PN * 3), pC = new Float32Array(PN * 3), pL = new Float32Array(PN * 3), pV = new Float32Array(PN * 3); let pi = 0, smoke;
 const col = new THREE.Color(), rr = (a, b) => a + Math.random() * (b - a);
@@ -25,8 +26,8 @@ export function spark(x, y, z, vx, vy, vz, c, life, size, grav = 9.8, drag = 0) 
   const i = next; next = (next + 1) % N; P.set([x, y, z], i * 3); V.set([vx, vy, vz], i * 3); col.set(c); C.set([col.r, col.g, col.b], i * 3); L.set([life, size], i * 2); K.set([grav, drag, 1 / life], i * 3);
 }
 export function puff(x, y, z, size, life, c) { const i = pi; pi = (pi + 1) % PN; pP.set([x, y, z], i * 3); col.set(c); pC.set([col.r, col.g, col.b], i * 3); pL.set([life, size, life], i * 3); pV.set([rr(-.6, .6) * size * .4, rr(.3, .9) * Math.min(1.5, size * .6), rr(-.6, .6) * size * .4], i * 3); }
-export function splash(x, z, k = 1, y = -.7) { for (let i = 0; i < 26 * k; i++) { const a = Math.random() * 6.28, r = rr(.3, 1.6) * Math.sqrt(k); spark(x, y, z, Math.cos(a) * r, rr(1, 3.4) * Math.sqrt(k), Math.sin(a) * r, 0x9ab4bc, rr(.3, .7), .06); } ring(x, z, k, y); }
-export function ring(x, z, k = 1, y = -.7) { let b = rings[0]; for (const r of rings) if (r.t > b.t) b = r; b.t = 0; b.k = k; b.m.position.set(x, y + .02, z); b.m.visible = true; }
+export function splash(x, z, k = 1, y = waterAt(x)) { for (let i = 0; i < 26 * k; i++) { const a = Math.random() * 6.28, r = rr(.3, 1.6) * Math.sqrt(k); spark(x, y, z, Math.cos(a) * r, rr(1, 3.4) * Math.sqrt(k), Math.sin(a) * r, 0x9ab4bc, rr(.3, .7), .06); } ring(x, z, k, y); }
+export function ring(x, z, k = 1, y = waterAt(x)) { let b = rings[0]; for (const r of rings) if (r.t > b.t) b = r; b.t = 0; b.k = k; b.m.position.set(x, y + .02, z); b.m.visible = true; }
 const shells = []; let fwT = 0, done = null;
 const HUE = [0xff5a4a, 0xffc04a, 0x7affa0, 0x6ab8ff, 0xd890ff, 0xfff0c0];
 export function burst(x, y, z, k = 1, n = 150, sz = 2.1) {
@@ -42,7 +43,7 @@ export function updateFx(dt, now, cam, h) {
   // 夕立：1日1回、60%の確率で 14:20 ごろ
   const hr = time.hour; if (hr < 14) weather.today = undefined; else if (weather.today === undefined) weather.today = Math.random() < .6;
   const want = weather.force ?? (weather.today && hr > 14.3 && hr < 15.5 ? 1 : 0); if (want && weather.rain < .05 && !weather.said) { weather.said = true; sfx('thunder'); } if (!want) weather.said = false;
-  weather.rain += (want - weather.rain) * (1 - Math.exp(-dt * .7)); weather.wet = Math.max(weather.rain, (weather.wet || 0) - dt * .02); weather.rainbow = Math.max(0, Math.min(1, weather.wet * 2.2)) * (1 - Math.min(1, weather.rain * 2)) * (hr > 15 && hr < 17.8 ? 1 : 0);
+  weather.rain += (want - weather.rain) * (1 - Math.exp(-dt * .7)); weather.wet = Math.max(weather.rain, (weather.wet || 0) - dt * .02); weather.rainbow = Math.max(0, Math.min(1, weather.wet * 2.2)) * (1 - Math.min(1, weather.rain * 2)) * (hr > 15 && hr < 17.8 ? 1 : 0); if (weather.bow) weather.rainbow = Math.max(weather.rainbow, .9);
   rain.visible = weather.rain > .03; rain.material.uniforms.t.value = now % 1000; rain.material.uniforms.c.value.copy(cam); rain.material.uniforms.a.value = weather.rain;
   bow.visible = weather.rainbow > .01; bow.material.uniforms.a.value = weather.rainbow; bow.position.set(cam.x + 560, -70, cam.z - 330); bow.lookAt(cam.x, -70, cam.z);
   // 夜の花火大会 19:50〜22:30

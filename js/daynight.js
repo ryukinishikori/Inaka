@@ -3,7 +3,7 @@ import * as THREE from './three.js';
 import { farMat, cloudMats, lights } from './world.js';
 import { MAT, CAST, wind } from './assets.js';
 import { sky } from './ground.js';
-import { riverZ, heightAt, clamp, smooth, rnd } from './terrain.js';
+import { riverZ, waterAt, warp, heightAt, clamp, smooth, rnd } from './terrain.js';
 
 export const DAY = 600;            // 1日の長さ（秒）
 // 経過秒 → ゲーム内の時刻。朝8時から始まり、昼が長く、夜は短め
@@ -27,21 +27,25 @@ const KEY = [
   [29,   0x4a86c8, 0xf6cfae, 0xffc89c, 1.9, 0xc0d0f0, 2.0, 0x86a2c8, 0xffdcc8]
 ].map(k => k.map((v, i) => [1, 2, 3, 5, 7, 8].includes(i) ? new THREE.Color(v) : v));
 
+// 襲来のときの空。k=0（ふだん）→1（その色に染まる）
+const MC = {}; export const mood = { k: 0, want: 0, flash: 0, s: null, set(s) { this.s = s; for (const n of ['top', 'low', 'sun', 'hem', 'far', 'cloud']) MC[n] = new THREE.Color(s[n]); }, off() { this.want = 0; } };
 let scene, sun, hemi, dome, stars, glow, flies, pools;
 export const uTime = { value: 0 };
-const dir = new THREE.Vector3(), cA = new THREE.Color(), cB = new THREE.Color();
+const dir = new THREE.Vector3(), cV = new THREE.Vector3(), cA = new THREE.Color(), cB = new THREE.Color();
 
 export function buildSky(s, sunLight, hemiLight) {
   scene = s; sun = sunLight; hemi = hemiLight;
   dome = new THREE.Mesh(new THREE.SphereGeometry(900, 24, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sd: { value: new THREE.Vector3() }, sc: { value: new THREE.Color() }, night: { value: 0 }, t: uTime, grey: { value: 0 } },
+    uniforms: { top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sd: { value: new THREE.Vector3() }, sc: { value: new THREE.Color() }, night: { value: 0 }, ecl: { value: 0 }, boil: { value: 0 }, t: uTime, grey: { value: 0 } },
     vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `uniform vec3 top,low,sd,sc; uniform float night,t,grey; varying vec3 d;
+    fragmentShader: `uniform vec3 top,low,sd,sc; uniform float night,t,grey,ecl,boil; varying vec3 d;
       float hs(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y); }
       void main(){ vec3 n=normalize(d); vec3 c=mix(low,top,pow(clamp(n.y*1.5,0.,1.),.6)); float a=max(dot(n,sd),0.);
       if(n.y>.02){ vec2 q=n.xz/(n.y+.12)*1.4+vec2(t*.004,0.); float w=ns(q*vec2(1.,2.6)+ns(q*2.)*1.5)*.5+ns(q*vec2(3.,7.))*.28+ns(q*vec2(8.,17.))*.14; w=smoothstep(.46,.86,w)*smoothstep(.02,.3,n.y)*(1.-night*.85); c=mix(c,mix(low,vec3(1.),.55)*(.75+.25*(1.-night)),w*.5); }
-      c=mix(c,vec3(dot(c,vec3(.33)))*.8,grey); c+=sc*(pow(a,14.)*.16*(1.-night)+pow(a,180.)*.35)*(1.-grey); c=mix(c,mix(vec3(1.,.96,.84),vec3(.95,.96,1.),night),smoothstep(.9988,.9991,a)*(1.-grey));
+      if(boil>.01&&n.y>0.){ vec2 q=n.xz/(n.y+.16)*1.1+vec2(t*.02,t*.045); float w=ns(q+ns(q*1.7+t*.03)*1.6)*.6+ns(q*3.1-t*.05)*.28+ns(q*7.)*.12; float e=smoothstep(.36,.72,w); c=mix(c,mix(top*.55,low*1.35,pow(1.-abs(w-.5)*2.,5.)),boil*smoothstep(0.,.14,n.y)*(.35+.6*e)); }
+      c=mix(c,vec3(dot(c,vec3(.33)))*.8,grey); c+=sc*(pow(a,14.)*.16*(1.-night)+pow(a,180.)*.35)*(1.-grey); c=mix(c,mix(mix(vec3(1.,.96,.84),vec3(.95,.96,1.),night),sc*1.5,boil),smoothstep(.9988,.9991,a)*(1.-grey)*(1.-boil*.6));
+      if(ecl>.01){ float r=acos(clamp(a,0.,1.)); c+=vec3(1.,.55,.4)*exp(-max(0.,r-.075)*16.)*.9*ecl*step(.075,r); c=mix(c,vec3(0.),ecl*(1.-smoothstep(.073,.077,r))); }
       gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -73,8 +77,8 @@ export function buildSky(s, sunLight, hemiLight) {
   // 蛍：川ぞいと田んぼ
   const f = [];
   for (let i = 0; i < 420; i++) {
-    const x = rnd(-215, 215), river = i % 4 !== 0, z = river ? riverZ(x) + rnd(-10, 10) : rnd(72, 185);
-    f.push({ x, y: Math.max(heightAt(x, z), -.7) + rnd(.5, 2.6), z, size: .85, color: 0xc8ff5a });
+    const u = rnd(-215, 215), river = i % 4 !== 0, [x, z] = river ? [u, riverZ(u) + rnd(-10, 10)] : warp(u, rnd(72, 185));
+    f.push({ x, y: Math.max(heightAt(x, z), river ? waterAt(x) : -99) + rnd(.5, 2.6), z, size: .85, color: 0xc8ff5a });
   }
   flies = points(f, true);
 
@@ -88,6 +92,7 @@ export function buildSky(s, sunLight, hemiLight) {
   pools.frustumCulled = false; scene.add(pools);
 }
 
+let lastN = 0; const dtReal = n => { const d = clamp(n - lastN, 0, .1); lastN = n; return d; };
 export function updateTime(dt, now, player, camera, height) {
   time.sec = (time.sec + dt) % DAY;
   const i = MAP.findIndex((m, k) => k && time.sec <= m[0]), [a, b] = MAP[i - 1], [c, d] = MAP[i];
@@ -108,17 +113,25 @@ export function updateTime(dt, now, player, camera, height) {
   scene.fog.color.copy(u.low.value).lerp(u.top.value, .22); const lum = (scene.fog.color.r + scene.fog.color.g + scene.fog.color.b) / 3; scene.fog.color.lerp(cA.setScalar(lum * .8), rain * .7); scene.fog.density = .0018 + rain * .004;
   sky.top.value.copy(u.top.value).lerp(cA, rain * .7); sky.low.value.copy(u.low.value).lerp(cA, rain * .7); sky.sunCol.value.copy(sun.color).multiplyScalar(1 - rain); sky.amb.value = Math.max(.12, 1 - night * .85) * (1 - rain * .35); wind.value = 1 + rain * 1.6;
 
+  const Z_ = mood; Z_.k += clamp(Z_.want - Z_.k, -.03, .012) * (dtReal(now) * 40); Z_.k = clamp(Z_.k); const K = Z_.s ? Z_.k : 0, ms = Z_.s || {}; Z_.flash = Math.max(0, Z_.flash - .06);
+  if (K > .001) {
+    u.top.value.lerp(MC.top, K); u.low.value.lerp(MC.low, K); u.sc.value.lerp(MC.sun, K); hemi.color.lerp(cA.copy(MC.hem).lerp(cB.setScalar((MC.hem.r + MC.hem.g + MC.hem.b) / 3), .45), K); hemi.groundColor.lerp(cA.multiplyScalar(.42), K); hemi.intensity += (ms.hemI - hemi.intensity) * K; farMat.color.lerp(MC.far, K); for (const m of cloudMats) { m.color.lerp(MC.cloud, K); m.opacity *= 1 - K * .75; }
+    scene.fog.color.lerp(cA.copy(MC.low).lerp(MC.top, .45), K); scene.fog.density += ((ms.fogD || .003) * .72 - scene.fog.density) * K; sky.top.value.lerp(MC.top, K); sky.low.value.lerp(MC.low, K); sky.sunCol.value.lerp(MC.sun, K); u.grey.value *= 1 - K;
+  }
+  u.boil.value = K; u.ecl.value = ms.eclipse ? K : 0; hemi.intensity += Z_.flash * 5 * (Math.random() > .3 ? 1 : .2);
   // 太陽（昼）と月（夜）。入れかわる瞬間は光を弱める
   const isDay = h < 19.3 && h >= 5, p = isDay ? (h - 4.6) / 14.9 : (h - 18.6) / 11;
   const ang = Math.PI * p, el = Math.sin(ang) * (isDay ? 1.05 : .75);
   dir.set(Math.cos(ang), Math.max(.03, el), .42).normalize();
+  if (K > .001) dir.lerp(cV.set(-.2, ms.eclipse ? .46 : .34, .92), K).normalize();      // 襲来のときは、敵の背に陽がある
   u.sd.value.copy(dir); sky.sunDir.value.copy(dir); u.night.value = isDay ? 0 : 1;
   sun.intensity = num(4) * (1 - weather.rain * .85) * clamp(Math.abs(h - 19.3) * 3) * clamp(Math.abs(h - 29) * 3 + .25);
+  if (K > .001) { sun.color.lerp(MC.sun, K); sun.intensity += (ms.sunI - sun.intensity) * K; }
   if (dir.y < .2) dir.setY(.2).normalize();
-  const q = 84 / sun.shadow.mapSize.x * 2, sx = Math.round(player.x / q) * q, sz = Math.round(player.z / q) * q;
+  const q = 110 / sun.shadow.mapSize.x * 2, ya = Math.atan2(player.x - camera.position.x, player.z - camera.position.z), sx = Math.round((player.x + Math.sin(ya) * 34) / q) * q, sz = Math.round((player.z + Math.cos(ya) * 34) / q) * q;   // 見ている方向へずらして、遠くまで影を出す
   sun.target.position.set(sx, player.y, sz); sun.position.copy(sun.target.position).addScaledVector(dir, 120); sun.target.updateMatrixWorld();
 
-  const lamp = smooth(17.8, 19, h) * (1 - smooth(28, 29, h));
+  const lamp = Math.max(smooth(17.8, 19, h) * (1 - smooth(28, 29, h)), K > .5 ? (K - .5) * 1.8 : 0);
   MAT.shoji.emissiveIntensity = lamp * 1.1; MAT.glass.emissiveIntensity = lamp * .75; MAT.glowbox.emissiveIntensity = lamp * 2.2; MAT.vending.emissiveIntensity = .2 + lamp * 1.1;
   for (const n of CAST) MAT['p_' + n].emissiveIntensity = Math.max(.25, sky.amb.value);
   for (const n of ['carbody', 'glass2', 'hull', 'glassufo']) MAT[n].reflectivity = MAT[n].userData.r * sky.amb.value;
@@ -126,7 +139,7 @@ export function updateTime(dt, now, player, camera, height) {
   pools.material.color.setScalar(lamp * .11);
   flies.material.uniforms.amt.value = night; flies.visible = night > .02;
   glow.material.uniforms.h.value = flies.material.uniforms.h.value = height;
-  stars.material.opacity = night * .9; stars.visible = night > .02;
+  const sn = Math.max(night * (1 - K), ms.night ? K : 0); stars.material.opacity = sn * .9; stars.visible = sn > .02;
   dome.position.copy(camera.position); stars.position.copy(camera.position);
 }
 export function clockText() {

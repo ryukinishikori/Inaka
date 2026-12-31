@@ -1,232 +1,195 @@
-// 巨人と宇宙人。村の人には、いつものこと
+// 襲来イベントの進行。前ぶれ → 警報 → 迎えうつ → 絶体絶命 → 決着 → 日常
 import * as THREE from './three.js';
-import { model, MAT } from './assets.js';
-import { Rig, POSE } from './rig.js';
+import { model } from './assets.js';
+import { quality } from './ground.js';
 import { player, cam } from './player.js';
-import { time, weather } from './daynight.js';
-import { heightAt, riverZ } from './terrain.js';
-import { surfaceAt } from './physics.js';
-import { Npc, npcs, who, say, hush, alert, tractor, makeCar } from './villagers.js';
+import { time, weather, mood } from './daynight.js';
+import { heightAt, at, laneZ } from './terrain.js';
+import { npcs, who, say, hush, alert, tractor, TOOL, SIZE } from './villagers.js';
 import { spark, splash, burst, puff } from './fx.js';
-import { sfx, jingle } from './audio.js';
+import { sfx, jingle, tension } from './audio.js';
 import { toast } from './memories.js';
+import { KIND, ORDER } from './kinds.js';
+import { FOES, ground } from './foes.js';
 
-const $ = id => document.getElementById(id), rr = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0], lerp = (a, b, t) => a + (b - a) * t, V = (x, y, z) => new THREE.Vector3(x, y, z), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-const FIELD = { x: -2, z: 60 }, inField = () => Math.hypot(player.pos.x - FIELD.x, player.pos.z - FIELD.z);
-export const ev = { kind: null, phase: '', t: 0, hp: 0, count: 0, day: {}, queue: null };
-let scene, api, tube, ropes = [], shots = [], later = [], cd = {}, dev = {}, giant, ship, ufos = [], aliens = [], beam, ray, laser, objective = '', goal = '', mash = 0, stats;
-const after = (s, f) => later.push([s, f]), team = (...a) => a.map(k => who[k]);
-const ground = (x, z) => surfaceAt(x, z, 60).y;
+const $ = id => document.getElementById(id), rr = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0], clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = t => t * t * (3 - 2 * t), V = (x, y, z) => new THREE.Vector3(x, y, z), buzz = ms => { try { navigator.vibrate?.(ms); } catch { /* 対応していない */ } };
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), P = (u, v, h = 0) => { const [x, y, z] = ground(u, v); return V(x, y + h, z); };
+export const ev = { kind: null, phase: '', t: 0, hp: 0, count: 0, day: {}, last: null };
+let scene, api, K, root, mob, boss, props = [], later = [], shots = [], lines = [], marks = [], items = {}, item = null, cone, cd = 0, mash = 0, hold = false, strikeT = 0, bat = null, film = null, clock = 0, chat = 0, flash = 0, ember, goT = 0, beatN = 0, taught = 0;
+export const busy = () => !!ev.kind;
+const after = (t, f) => later.push([clock + t, f]);
 
 export function initEvents(s, a) {
-  scene = s; api = a;
-  tube = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .62, 10), new THREE.MeshLambertMaterial({ color: 0x9aa84c })); tube.visible = false; player.bones.rf.add(tube);
-  const cyl = (r0, r1, c, o) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, 1, 24, 1, true).translate(0, .5, 0), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.visible = false; m.frustumCulled = false; m.renderOrder = 4; scene.add(m); return m; };
-  beam = cyl(.5, 1, 0x7affc8, .13); ray = cyl(.03, .03, 0xe080ff, .9); laser = cyl(.55, .8, 0xfff0a0, .95);
-  for (let i = 0; i < 2; i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, 1, 7).translate(0, .5, 0), new THREE.MeshLambertMaterial({ color: 0xd8c08a })); m.visible = false; m.frustumCulled = false; scene.add(m); ropes.push(m); }
-  const D = (name, by, x, z, how, parts) => { const g = new THREE.Group(); parts(g); g.visible = false; scene.add(g); dev[name] = { name, g, by, x, z, how, st: 'off', a: 0 }; };
-  D('mortarA', 'jii', -9, 61, 'carry', g => model('mortar', g)); D('mortarB', 'obasan', 9.5, 60, 'carry', g => model('mortar', g)); D('pump', 'shobo', -2.6, 56.5, 'push', g => model('pumpcar', g));
-  D('dish', 'gasu', -18, 60, 'push', g => { model('battery', g); const st = model('stand', g); st.position.set(1.25, 0, 0); const d = model('dish', g); d.position.set(1.25, 1.15, 0); g.userData.dish = d; });
-  const t = makeCar('keitora', 'white'); t.visible = false; const l = model('launcher', t); l.position.set(0, .74, -.75); l.rotation.x = -.5; dev.truck = { name: 'truck', g: t, by: 'cook', x: 18, z: 60.5, how: 'drive', st: 'off', a: 0, path: [] };
+  scene = s; api = a; root = new THREE.Group(); scene.add(root);
+  const g = new THREE.CylinderGeometry(1, 1, 1, 7, 1, true).translate(0, .5, 0);
+  for (let i = 0; i < 26; i++) { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide })); m.visible = false; m.frustumCulled = false; m.renderOrder = 4; scene.add(m); lines.push({ m, t: 0 }); }
+  for (let i = 0; i < 4; i++) { const o = new THREE.Group(), mk = (r0, r1, op) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff3018, transparent: true, opacity: op, depthWrite: false, depthTest: false, fog: false })); m.renderOrder = 3; o.add(m); return m; }; o.a = mk(.93, 1, .9); o.b = mk(.0, 1, .2); o.c = mk(.95, 1, .9); o.visible = false; scene.add(o); marks.push({ o, t: 0 }); }
+  cone = new THREE.Mesh(new THREE.CylinderGeometry(4.2, .12, 34, 24, 1, true).translate(0, 17, 0).rotateX(Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { a: { value: 0 } }, vertexShader: 'varying float k,e; void main(){ k=position.z/34.; vec3 n=normalize(normalMatrix*vec3(position.xy,0.)),v=normalize((modelViewMatrix*vec4(position,1.)).xyz); e=abs(dot(n,v)); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying float k,e; uniform float a; void main(){ gl_FragColor=vec4(vec3(1.,.9,.62)*pow(1.-k,1.6)*.42*e*e*a,1.); }' })); cone.visible = false; cone.frustumCulled = false; scene.add(cone);
 }
-const aim = (m, a, b, r = 1) => { m.visible = true; m.position.copy(a); const d = V(b.x - a.x, b.y - a.y, b.z - a.z), l = d.length(); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); m.scale.set(r, l, r); };
-const bar = (name, v) => { $('boss').hidden = name === null; if (name) { $('bossName').textContent = name; $('bossIn').style.width = Math.max(0, v * 100) + '%'; } };
-const quake = (k, x = player.pos.x, z = player.pos.z) => { const d = Math.hypot(player.pos.x - x, player.pos.z - z); player.shake = Math.max(player.shake, k * Math.min(1, 45 / Math.max(20, d))); };
-const everyone = (f, gap = .35) => npcs.forEach((n, i) => after(i * gap, () => f(n, i)));
+/* ---------- 小さな部品 ---------- */
+const quake = (k, p = player.pos) => { const d = Math.hypot(player.pos.x - p.x, player.pos.z - p.z); player.shake = Math.max(player.shake, k * Math.min(1, 42 / Math.max(20, d))); };
+// 2点をむすぶ光・ひも。b は関数でもよい（追いかける）
+function line(a, b, color, r, life, glow = true, op = 1) { const l = lines.find(q => !(q.t > 0)); if (!l) return null; l.a = a; l.b = b; l.t = l.T = life; l.r = r; l.o = op; l.m.material.color.set(color); l.m.material.blending = glow ? THREE.AdditiveBlending : THREE.NormalBlending; l.m.visible = true; return l; }
+function updateLines(dt) { for (const l of lines) { if (!(l.t > 0)) continue; l.t -= dt; if (l.t <= 0) { l.m.visible = false; continue; } const a = typeof l.a === 'function' ? l.a() : l.a, b = typeof l.b === 'function' ? l.b() : l.b, d = b.clone().sub(a), n = d.length() || 1; l.m.position.copy(a); l.m.quaternion.setFromUnitVectors(V(0, 1, 0), d.divideScalar(n)); l.m.scale.set(l.r, n, l.r); l.m.material.opacity = l.o * Math.min(1, l.t / Math.min(l.T, .35)); } }
+function volt(a, b, r = .09, c = 0xa8d0ff) { let p = a.clone(); const n = 4; for (let i = 1; i <= n; i++) { const q = a.clone().lerp(b, i / n); if (i < n) q.add(V(rr(-1, 1), rr(-1, 1), rr(-1, 1)).multiplyScalar(a.distanceTo(b) * .055)); line(p, q, c, r, .22); p = q; } }
+const caption = (who_, text) => { const c = $('cap'); c.textContent = ''; if (who_) { const i = document.createElement('i'); i.textContent = who_; c.append(i); } c.append(text || ''); c.classList.remove('in'); void c.offsetWidth; c.classList.add('in'); };
+const speak = pair => { const n = who[pair[0]]; caption(n?.label || '', pair[1]); sfx('blip', n?.pitch || 1); };
+const flashNow = (k, c = '#fff') => { flash = Math.max(flash, k); $('flash').style.background = c; };
 
-/* ---------- はじまりと終わり ---------- */
-export const busy = () => !!ev.kind;
-export function start(kind) {
-  if (ev.kind) return false; ev.kind = kind; ev.phase = 'call'; ev.t = 0; ev.count++; ev.day[kind] = true; alert.on = true; cd = {}; stats = { me: 0 }; mash = 0; weather.force = 0; later = []; shots = []; hush();
-  sfx('siren'); $('says').hidden = false;
-  if (kind === 'giant') { toast('防災ひなた村', 'こちらは、ひなた村です。\n巨人が 出ました。手のあいている人は、\nいつもどおり お集まりください。', 6.5); ev.hp = 100; }
-  else { toast('防災ひなた村', 'こちらは、ひなた村です。\n宇宙人が 征服に 来ました。\n順番に 対応しますので、お集まりください。', 6.5); }
-  const A = kind === 'giant' ? ['おっ、もう そんな時間か。', 'さあ、やるか。', 'はいはい、いま行くよ。', 'きょうは ちょっと早いねえ。', 'よっこらしょ、と。'] : ['おや、また征服かい。', 'さあ、やるか。', 'ＵＦＯだ。洗濯物 入れとこう。', '夕飯までに 終わらせよう。', 'よーし、出動。'];
-  npcs.forEach((n, i) => { n.path = []; n.then = null; n.hold(null); n.seat = null; n.pose = 'idle'; n.want = undefined; n.wait = 1e9; after(2.6 + i * .42, () => { say(n, i === 0 ? 'さあ、やるか。' : A[i % A.length], 2.4); if (n === who.ossan) { tractor.driver = null; n.held = n.fly = false; n.pos.x += 1.6; n.pos.z = 67.2; } }); });
-  after(4.6, () => deploy(kind)); return true;
+/* ---------- 弾・道具 ---------- */
+const STY = { rocket: { v: 55, up: 7, c: 0xffa050 }, bolt: { v: 130, up: 0, c: 0x80ffd8 }, water: { v: 40, up: 4, c: 0xb8dcf0 }, hook: { v: 60, up: 5, c: 0xb09060 }, smoke: { v: 34, up: 3, c: 0xe8e4dc }, volt: { v: 260, up: 0, c: 0xa8d0ff }, pulse: { v: 62, up: 0, c: 0xffe0a0 }, ofuda: { v: 46, up: 3, c: 0xfff0c0 }, ball: { v: 95, up: 9, c: 0xffd080 }, taru: { v: 38, up: 9, c: 0xc89060 }, salt: { v: 42, up: 5, c: 0xffffff }, light: { v: 300, up: 0, c: 0xffe8a8 } };
+function shoot(style, from, target, done, big = 1) {       // target() は狙う点
+  const S = STY[style] || STY.rocket, to = target(), T = Math.max(.05, from.distanceTo(to) / S.v); let m = null;
+  if (style === 'taru' || style === 'ofuda') { m = model(style); m.scale.setScalar(big * (style === 'taru' ? 1.4 : 2.2)); scene.add(m); }
+  if (style === 'volt') { volt(from, to, .1 * big); if (big === 1) sfx('zap'); }
+  if (style === 'light') line(from, to, 0xffe2a0, .22 * big, .4, true, .3);
+  if (style === 'bolt') line(from, to, S.c, .09 * big, .16);
+  if (style === 'hook') line(from, () => target(), 0x8a7048, .028 * big, 1.6 + T, false);
+  shots.push({ style, S, from, target, done, big, m, t: 0, T, p: from.clone() });
 }
-function deploy(kind) {
-  const run = (id, x, z, sp, f) => who[id].go(x, z, sp, f), use = n => { const d = dev[n], w = who[d.by]; d.st = 'move'; d.g.visible = true; w.pose = d.how; if (d.how !== 'drive') w.go(d.x, d.z - 1.6, d.how === 'carry' ? 5 : 4.6, () => settle(d)); };
-  use('mortarA'); use('mortarB'); kind === 'giant' ? use('pump') : use('dish');
-  const t = dev.truck; t.st = 'wait'; t.g.visible = true; t.p = V(-23, 0, -7.4); t.a = Math.PI / 2; t.g.position.copy(t.p); t.v = 0; who.cook.go(-23.6, -5.6, 4, () => { who.cook.root.visible = false; who.cook.fly = true; who.cook.pos.y = -60; t.st = 'drive'; t.path = [[-6, -8.8], [0, -1], [0, 30], [0, 52], [10, 57], [18, 57.5]]; sfx('horn'); });
-  if (kind === 'giant') { run('neesan', 3.4, 66, 5, n => { who.neesan.pose = 'aim'; who.neesan.hold('megaphone'); }); run('ossan', -13, 67, 5, () => { who.ossan.pose = 'waveBig'; }); run('girl', -4.4, 60.5, 5.2, () => { who.girl.pose = 'cheer'; }); run('gasu', 14.6, 60.4, 5.2, () => { who.gasu.pose = 'light'; }); run('baa', -12, 57.6, 4, () => { who.baa.pose = 'idle'; }); run('obaa', 6, 55, 4.6, () => { who.obaa.pose = 'cheer'; }); }
-  else for (const [id, x, z, item] of [['neesan', 4, 62, 'megaphone'], ['ossan', -13, 65, 'net'], ['girl', -4.4, 60.5, 'net'], ['shobo', 1, 64, 'sasumata'], ['baa', -24, 55, null], ['obaa', -22, 54, null]]) { if (item && item !== 'megaphone') who[id].hold(item); run(id, x, z, 5, () => { if (item === 'megaphone') { who[id].pose = 'aim'; who[id].hold(item); } }); }
-  ev.phase = 'come'; ev.t = 0; goal = 'みんなの所へ いこう（赤い橋の むこう）';
-  kind === 'giant' ? giantIn() : aliensIn();
-}
-function settle(d) { const w = who[d.by]; d.st = 'set'; d.g.position.set(d.x, heightAt(d.x, d.z), d.z); d.g.rotation.set(0, 0, 0); for (let i = 0; i < 8; i++) puff(d.x + rr(-.8, .8), d.g.position.y + .1, d.z + rr(-.6, .6), rr(.5, 1), .8, 0xb8a888); sfx('land'); w.pose = 'light'; w.want = 0; if (d.name === 'pump') { w.go(-4.2, 62.2, 4, () => { w.hold('nozzle'); w.pose = 'aim'; w.want = 0; }); } }
-function finish(title, text) {
-  ev.phase = 'end'; ev.t = 0; goal = ''; bar(null); api.hint(''); api.gauge(null); player.lock = false; player.pose = null; tube.visible = false; jingle(); api.fun(ev.kind); toast(title, text, 7);
-  const L = ['おつかれさん。', 'さ、仕事に もどるか。', 'また 来週なー。', '麦茶、のんでくかい？', 'きょうは 早かったねえ。', 'なべ、火に かけたままだった！']; everyone((n, i) => say(n, L[i % L.length], 2.4), .5); say(who.shobo, ev.kind === 'giant' ? '本日の 巨人、終了！' : '本日の 征服、終了！', 3);
-  for (const n of npcs) { n.after = ev.kind === 'giant' ? pick(['さっきの巨人、いい ふみっぷりだったな。', '巨人のあとの 麦茶は うまい。']) : pick(['宇宙人さん、すいか 気に入ってたねえ。', 'つぎの征服は、らいしゅうだって。']); }
-  after(6, () => {
-    for (const d of Object.values(dev)) { if (d.st === 'off') continue; if (d.how === 'drive') { d.st = 'home'; d.path = [[10, 57], [0, 52], [0, 30], [0, 0], [-6, -8.8], [-23, -7.4]]; continue; } d.st = 'back'; }
-    for (const n of npcs) { n.fly = false; n.hold(null); n.lift = 0; const s = n.stops[0], d = Object.values(dev).find(q => q.by === n.id && q.st === 'back'); if (n === who.cook) { if (n.pos.y < -20) { n.pos.set(17, 0, 58); n.fly = false; } } n.pose = d ? d.how : 'idle'; if (n === who.ossan) { n.go(tractor.x + 1.5, 67.2, 1.6, () => { n.held = true; tractor.driver = n; }); continue; } n.go(s.x, s.z, 1.7, () => { if (d) { d.st = 'off'; d.g.visible = false; } n.arrive(s); }); }
-    alert.on = false; ev.last = ev.kind; ev.kind = null; ev.phase = ''; weather.force = undefined;
-  });
-}
-function updateDevices(dt) {
-  for (const d of Object.values(dev)) {
-    const w = who[d.by]; if (d.st === 'move' || d.st === 'back') { const over = d.how === 'carry', f = over ? 0 : 1.15; d.g.position.set(w.pos.x + Math.sin(w.face) * f, w.pos.y + (over ? w.rig.top + .32 : 0), w.pos.z + Math.cos(w.face) * f); d.g.rotation.y = w.face; d.g.visible = w.root.visible || d.st === 'move'; }
-    if (d.st === 'drive' || d.st === 'home') {
-      const [x, z] = d.path[0] || [d.p.x, d.p.z], dx = x - d.p.x, dz = z - d.p.z, l = Math.hypot(dx, dz); if (l < 1.6) d.path.shift(); d.v += ((d.path.length > 1 ? 11 : 4.5) - d.v) * (1 - Math.exp(-dt * 1.4)); d.a += wrap(Math.atan2(dx, dz) - d.a) * (1 - Math.exp(-dt * 4)); d.p.x += Math.sin(d.a) * d.v * dt; d.p.z += Math.cos(d.a) * d.v * dt; if (Math.random() < dt * 14) puff(d.p.x - Math.sin(d.a) * 1.8, d.p.y + .2, d.p.z - Math.cos(d.a) * 1.8, rr(.4, .8), 1, 0xc0b090);
-      if (!d.path.length) { if (d.st === 'home') { d.st = 'off'; d.g.visible = false; } else { d.st = 'set'; d.p.set(d.x, 0, d.z); d.a = 0; const c = who.cook; c.fly = false; c.pos.set(16, ground(16, 59), 59); c.root.visible = true; c.pose = 'light'; c.want = 0; sfx('land'); } }
-      d.p.y += (surfaceAt(d.p.x, d.p.z, d.p.y + 1).y - d.p.y) * (1 - Math.exp(-dt * 12)); d.g.position.copy(d.p); d.g.rotation.y = d.a;
-    }
-    if (d.kick > 0) { d.kick -= dt * 3; d.g.position.y = heightAt(d.x, d.z) - Math.max(0, d.kick) * .08; }
-  }
-}
-
-/* ---------- 弾：打ち上げ花火・ロケット花火 ---------- */
-function fire(kind, a, target, hit, o = {}) { const T = target(); shots.push({ kind, a: a.clone(), p: a.clone(), target, hit, t: 0, dur: o.dur || Math.max(.45, a.distanceTo(T) / (kind === 'shell' ? 34 : 46)), arc: o.arc ?? (kind === 'shell' ? 14 : 4), c: o.c || pick([0xff6040, 0xffd040, 0x60c0ff, 0x80ff90]), m: o.m, off: o.off || 0 }); }
 function updateShots(dt) {
   for (let i = shots.length - 1; i >= 0; i--) {
-    const s = shots[i]; s.t += dt / s.dur; const k = Math.min(1, s.t), T = s.target(); s.p.set(lerp(s.a.x, T.x, k), lerp(s.a.y, T.y, k) + Math.sin(k * Math.PI) * s.arc, lerp(s.a.z, T.z, k)); if (s.off) s.p.x += Math.sin(k * 9 + s.off) * (1 - k) * 1.2;
-    if (s.m) { s.m.position.copy(s.p); s.m.rotation.x += dt * 5; } else for (let j = 0; j < 3; j++) spark(s.p.x, s.p.y, s.p.z, rr(-.8, .8), rr(-.8, .8), rr(-1, 1), j ? 0xffc070 : s.c, rr(.2, .5), s.kind === 'shell' ? .6 : .32, 1); if (!s.m && Math.random() < .5) puff(s.p.x, s.p.y, s.p.z, .5, .7, 0xd8d8d8);
-    if (k >= 1) { shots.splice(i, 1); if (s.m) scene.remove(s.m); s.hit?.(s.p); }
+    const s = shots[i], S = s.S, o = s.p.clone(); s.t += dt; const k = Math.min(1, s.t / s.T), b = s.target(); s.p.copy(s.from).lerp(b, k); s.p.y += Math.sin(k * Math.PI) * S.up * s.big ** .5; const p = s.p, z = s.big;
+    if (s.m) { s.m.position.copy(p); s.m.rotation.set(s.t * 7, s.t * 3, 0); }
+    if (s.style === 'rocket' || s.style === 'ball') for (let j = 0; j < 3; j++) { const q = o.clone().lerp(p, j / 3); spark(q.x, q.y, q.z, rr(-1, 1), rr(-1, 1), rr(-1, 1), j ? S.c : 0xfff0c0, rr(.25, .6), .5 * z, 2); }
+    else if (s.style === 'smoke') puff(p.x, p.y, p.z, rr(1.4, 2.6) * z, 1.3, S.c);
+    else if (s.style === 'water') for (let j = 0; j < 4; j++) spark(...o.clone().lerp(p, j / 4).add(V(rr(-.2, .2), rr(-.2, .2), 0)).toArray(), rr(-1, 1), rr(-2, 1), rr(0, 3), 0x90b8c8, rr(.3, .6), .22, 9);
+    else if (s.style === 'salt') for (let j = 0; j < 5; j++) spark(p.x + rr(-1, 1) * k * 2, p.y + rr(-1, 1) * k * 2, p.z, 0, rr(-2, 1), 4, 0xffffff, rr(.2, .5), .12, 9);
+    else if (s.style === 'pulse') for (let j = 0; j < 7; j++) { const a = rr(-.5, .5), d = (b.z - s.from.z) * k; spark(s.from.x + (b.x - s.from.x) * k + Math.sin(a) * d * .5, p.y + rr(-.4, 1), s.from.z + d * Math.cos(a), 0, rr(0, 2), 3, S.c, .4, .5 * z, 0); }
+    else if (s.style === 'bolt' || s.style === 'light' || s.style === 'ofuda') spark(p.x, p.y, p.z, 0, 0, 0, S.c, .25, .7 * z, 0);
+    if (k < 1) continue; shots.splice(i, 1); if (s.m) scene.remove(s.m); impact(s.style, b, z); s.done?.(b);
   }
 }
-const pop = (p, k) => { burst(p.x, p.y, p.z, k, k > .3 ? 90 : 34, k > .3 ? .95 : .6); for (let i = 0; i < 4; i++) puff(p.x + rr(-2, 2) * k, p.y + rr(-2, 2) * k, p.z, 3.4 * k * 1.6, 1.3, 0xe8e4e0); sfx('boom', k > .3 ? .5 : .28); };
-const muzzle = n => { const d = dev[n]; return n === 'truck' ? V(d.g.position.x, 1.6 + d.g.position.y, d.g.position.z + .2) : V(d.x + rr(-.45, .45), heightAt(d.x, d.z) + 1.5, d.z + .3); };
-function shootFrom(n, target, hit) {
-  const d = dev[n]; if (d.st !== 'set') return false; const a = muzzle(n); if (n === 'truck') { for (let i = 0; i < 6; i++) after(i * .11, () => { const b = a.clone(); b.x += rr(-.35, .35); fire('rocket', b, target, p => hit(p, 1 / 6), { off: rr(1, 6) }); sfx('launch'); }); }
-  else { fire('shell', a, target, p => hit(p, 1)); sfx('mortar'); d.kick = 1; for (let i = 0; i < 7; i++) puff(a.x + rr(-.2, .2), a.y, a.z + rr(0, .5), rr(.7, 1.5), 1.2, 0xd8d4cc); } return true;
+function impact(style, p, z = 1) {
+  if (style === 'rocket') { burst(p.x, p.y, p.z, .3 * z, 46, .7 * z); if (z > 1 || Math.random() < .4) sfx('boom', .35 * z); } else if (style === 'water') splash(p.x, p.z, .7, p.y); else if (style === 'smoke') for (let i = 0; i < 5; i++) puff(p.x + rr(-2, 2), p.y + rr(-1, 2), p.z + rr(-2, 2), rr(2, 4), 1.8, 0xe8e4dc);
+  else { const c = STY[style].c; for (let i = 0; i < 16; i++) spark(p.x, p.y, p.z, rr(-7, 7) * z, rr(-3, 8) * z, rr(-7, 7) * z, c, rr(.3, .8), .4 * z, 6); }
+  if (style === 'volt' && mob) { const q = mob.alive().find(o => { const d = mob.at(o).distanceTo(p); return d > .1 && d < 26; }); if (q) { volt(p, mob.at(q), .07); mob.hit(q); } }
 }
-const jetFrom = (p, to, n = 3) => { for (let i = 0; i < n; i++) { const T = 1.45 + rr(-.08, .08); spark(p.x, p.y, p.z, (to.x - p.x) / T + rr(-.6, .6), (to.y - p.y) / T + 4.9 * T + rr(-.6, .6), (to.z - p.z) / T + rr(-.6, .6), 0x7e9cac, T, .42, 9.8); } };
-
-/* ---------- 巨人 ---------- */
-const S = 22;
-function giantIn() { if (!giant) { giant = { rig: new Rig('giant'), label: '巨人', pos: V(0, 0, 0), tall: 1.98 * S, far: 260 }; giant.rig.root.scale.setScalar(S); scene.add(giant.rig.root); } Object.assign(giant, { z: 268, x: 0, face: Math.PI, act: 'walk', at: 0, next: 5, hitT: 0, seat: null, sit: 0, turn: 0, half: false, said: 0, act2: null, done: false, eat: false }); giant.rig.root.visible = true; }
-const gp = h => () => V(giant.x + rr(-1.5, 1.5), giant.pos.y + h * S * (giant.sit > .5 ? .55 : 1), giant.z - .14 * S);
-function hurt(k, by = 0) { if (ev.phase !== 'fight') return; ev.hp -= k; giant.hitT = .5; if (by) stats.me += k; if (Math.random() < .16) say(giant, pick(['いたた。', 'まぶしいのう！', 'ひやっこい！', 'こそばゆい！']), 1.6, true); if (Math.random() < .22) sfx('giant', 1.25); }
-function foot(z) { quake(.5, giant.x, z); sfx('stomp', Math.min(1, 60 / Math.max(30, Math.hypot(player.pos.x - giant.x, player.pos.z - z)))); for (let i = 0; i < 9; i++) puff(giant.x + rr(-5, 5), giant.pos.y + .5, z + rr(-5, 2), rr(3, 6), 1.8, 0xb8a684); }
-function stomp() { foot(giant.z - 3); quake(1.1, giant.x, giant.z); for (const n of npcs) n.hop = 1; if (inField() < 70) { if (!player.air && player.stun <= 0) { player.stun = 1.1; player.vy = 3.4; player.air = true; player.fell = player.pos.y; } else if (player.air) say({ pos: player.pos, tall: 1.6, label: '', pitch: 1.6 }, 'よけた！', 1); } }
-function updateGiant(dt, now) {
-  const g = giant, r = g.rig, t = now, ph = r.phase; g.at += dt; g.hitT = Math.max(0, g.hitT - dt); let v = 0;
-  if (ev.phase === 'come') { v = 9.5; g.z -= v * dt; if (g.z < 220 && !g.said) { g.said = 1; say(g, 'うおおおーい！', 3, true); sfx('giant', 1); } if (g.z < 176 && g.said === 1) { g.said = 2; say(who.ossan, '田んぼは 踏むなよーー！', 3); } if (g.z < 160 && g.said === 2) { g.said = 3; say(g, 'ふまん ふまん。道を あるく。', 3, true); } if (g.z <= 118) { g.said = 0; ev.phase = 'fight'; ev.t = 0; g.act = 'roar'; g.at = 0; say(g, 'ことしも きたぞー！', 3, true); sfx('giant', .9); say(who.neesan, 'まずは 花火から どうぞー！', 2.6); goal = 'ボタンで 攻撃！　筒や 軽トラの そばだと 大技'; } }
-  if (ev.phase === 'leave') { v = 10; g.z += v * dt; if (g.z > 285) { r.root.visible = false; ev.phase = 'gone'; } }
-  const want = ev.phase === 'leave' ? 0 : Math.PI; g.face += wrap(want - g.face) * (1 - Math.exp(-dt * 1.3)); g.sit += ((g.seat === null ? 0 : 1) - g.sit) * (1 - Math.exp(-dt * 3.4));
-  if (v) { r.walk(dt, v, S); if (Math.floor(ph / Math.PI) !== Math.floor(r.phase / Math.PI)) foot(g.z); if (ev.phase === 'leave') r.set({ ru: -2.7, rf: -.3 + Math.sin(t * 3) * .4, ro: .2 }, 5, dt); }
-  else if (ev.phase === 'fight') {
-    if (g.at > g.next && !g.act2) { g.act2 = pick(['stomp', 'stomp', 'swat', 'roar']); g.at = 0; if (g.act2 === 'stomp') { say(g, 'どすーん！', 1.4, true); objective = 'くるぞ！　ジャンプで よけろ！'; } if (g.act2 === 'roar') { say(g, 'がおーー！', 1.6, true); sfx('giant', .85); } }
-    let q = { ...POSE.idle(t * .5), lu: -.35 + Math.sin(t * .9) * .12, ru: -.35 - Math.sin(t * .9) * .12, lo: .32, ro: .32, lf: -.6, rf: -.6, tx: .1, hx: .16, lo2: .02, ro2: .02 }, k = 4;
-    if (g.hitT > 0) { q = { ...q, lu: -1.6, ru: -1.4, lf: -1.5, rf: -1.6, li: .5, ri: .5, tx: -.12, hx: -.2, hz: Math.sin(t * 9) * .12 }; k = 7; }
-    if (g.act2 === 'stomp') { if (g.at < 1.35) { q = { ...q, lt: -1.15, ls: 1.35, lo: .9, ro: .9, tz: -.1 }; k = 4; } else { q = { ...q, lt: 0, ls: .05 }; k = 18; if (!g.done) { g.done = true; after(.12, () => { stomp(); objective = ''; }); } if (g.at > 2.1) { g.act2 = null; g.done = false; g.next = rr(4.5, 7); g.at = 0; } } }
-    else if (g.act2 === 'swat') { const s = g.at / 1.6; q = { ...q, ru: -1.5, rf: -.3, ro: .9 - s * 1.7, ty: .5 - s * 1.1 }; k = 6; if (g.at > 1.6) { g.act2 = null; g.at = 0; g.next = rr(3, 6); quake(.15); } }
-    else if (g.act2 === 'roar') { q = { ...q, lu: -2.6, ru: -2.6, lo: .5, ro: .5, hx: -.35, tx: -.12 }; if (g.at > 1.9) { g.act2 = null; g.at = 0; g.next = rr(3, 6); } }
-    r.set(q, k, dt); r.set({ px: 0, y: 0 }, 4, dt);
-    if (ev.hp < 50 && !g.half) { g.half = true; say(g, 'ぐぬぬ……　はら へった！', 2.6, true); sfx('giant', .7); say(who.shobo, 'もうひと押し！　放水、強めー！', 2.6); }
-    if (ev.hp <= 16) ropeStart();
-  } else if (ev.phase === 'rope') { const m = mash; r.set({ ...POSE.idle(t), lu: -1.1 + Math.sin(t * 5) * .5, ru: -1.1 - Math.sin(t * 5) * .5, lo: .8, ro: .8, tz: Math.sin(t * 4) * .06 * (1 + m), tx: -.1 - m * .2, lt: -.55 * m, ls: .3, hx: -.1 }, 5, dt); }
-  else if (g.seat !== null) r.set({ ...POSE.idle(t), lt: -1.42, rt: -1.42, ls: .5, rs: .5, lo2: .16, ro2: .16, tx: .22, hx: .1, lu: g.eat ? -.7 : .25, ru: g.eat ? -.7 : .25, lf: g.eat ? -2.0 + Math.sin(t * 7) * .1 : -.1, rf: g.eat ? -2.0 + Math.sin(t * 7) * .1 : -.1, li: g.eat ? .6 : 0, ri: g.eat ? .6 : 0, lo: g.eat ? 0 : .3, ro: g.eat ? 0 : .3 }, 4, dt);
-  g.pos.set(g.x, Math.min(heightAt(g.x, g.z), 14), g.z); r.apply(g.seat === null ? null : lerp(.9, .1, Math.min(1, g.sit))); r.root.position.copy(g.pos); r.root.rotation.y = g.face; g.tall = g.seat === null ? 1.98 * S : 1.2 * S;
+/* ---------- 敵の攻撃：赤い円が合図 ---------- */
+const HITC = { giant: 0xc8a888, alien: 0x80ffc0, kaiju: 0x70c8ff, mecha: 0xff5030, dokuro: 0x5aa0ff, meteor: 0xff8030, orochi: 0xc0e0ff, tako: 0x80c8c8, shadow: 0x402040, hornet: 0xffc040 };
+const fighting = () => ev.phase === 'fight';
+function strike(q, onMe) {
+  if (!fighting() || strikeT > 0) return false; const m = marks.find(o => !(o.t > 0)); if (!m) return false; strikeT = boss?.want ? rr(1.6, 3) : rr(2.6, 4.6);
+  const me = onMe ?? Math.random() < .6, n = me ? null : pick(npcs), p = me ? player.pos : n.pos; m.t = m.T = 1.6; m.r = 2.3; m.q = q; m.n = n; m.x = p.x + (me ? rr(-.6, .6) : 0); m.z = p.z + (me ? rr(-.6, .6) : 1.5); m.y = heightAt(m.x, m.z); m.from = boss?.want && Math.random() < .5 ? boss.mouth?.() || boss.aim() : q && mob.U.includes(q) ? mob.at(q) : boss ? boss.aim() : V(m.x, m.y + 60, m.z + 30);
+  if (boss && 'ray' in boss) boss.charge = 1; return true;
 }
-function ropeStart() {
-  ev.phase = 'rope'; ev.t = 0; ev.hp = 16; mash = 0; giant.act2 = null; objective = ''; goal = 'れんだ！　みんなで ひっぱれ！'; api.gauge(0); say(who.jii, 'いまだ！　つなを かけろ！', 2.6); sfx('launch'); api.cancel();
-  ['ossan', 'girl', 'neesan', 'shobo', 'obasan', 'gasu', 'cook', 'obaa'].forEach((id, i) => { const n = who[id], s = i % 2 ? 1 : -1; n.hold(null); n.go(s * 2.1 + rr(-.1, .1), 65.6 - (i >> 1) * 1.6, 6, () => { n.pose = 'pull'; n.want = 0; }); });
-  if (inField() < 55) { player.pos.set(0, ground(0, 66), 66.4); player.face = 0; look(0, 118, 1.3); }
-}
-function ropeDone() {
-  ev.phase = 'down'; ev.t = 0; api.gauge(null); goal = ''; player.lock = false; player.pose = null; giant.seat = .1; ropes.forEach(m => m.visible = false); bar(null);
-  after(.45, () => { foot(giant.z); foot(giant.z - 8); quake(2.2, giant.x, giant.z); sfx('boom', .9); npcs.forEach(n => { n.hop = 1; n.pose = 'cheer'; }); say(who.ossan, '田んぼは セーフ！', 2.6); }); after(1.8, () => say(giant, 'まいった〜……　はらが へって ちからが でん。', 4, true));
-  after(4.8, () => { say(who.baa, 'ほれ、おむすび。ひとつ 食べていきな。', 3); }); after(6.6, () => { const m = model('onigiri', scene); m.scale.setScalar(4.2); say(who.jii, 'おむすび、発射！', 2); sfx('mortar'); dev.mortarA.kick = 1; fire('shell', muzzle('mortarA'), () => V(giant.x, giant.pos.y + .62 * S, giant.z - .34 * S), () => { giant.eat = true; const h = model('onigiri', giant.rig.root); h.scale.setScalar(.22); h.position.set(0, .6, .3); giant.oni = h; sfx('eat'); }, { m, dur: 1.8, arc: 16 }); });
-  after(9.6, () => say(giant, 'もぐもぐ……　うまい！！', 3, true)); after(11, () => sfx('eat')); after(13, () => { giant.eat = false; giant.rig.root.remove(giant.oni); say(giant, 'ごちそうさま。また くるわ。', 3.4, true); giant.seat = null; npcs.forEach(n => { n.pose = 'wave'; n.want = 0; n.hold(null); }); }); after(15.4, () => { ev.phase = 'leave'; say(who.baa, 'またおいでー。こんどは 歯をみがいて おいで。', 3.4); });
-  after(20, () => finish('巨人を おいはらった！', `みんなで食べた おむすびは、\nいつもより おいしかった。${stats.me > 45 ? '\n「きょうの一番は、おまえだ」と、げんさん。' : ''}`));
+function updateMarks(dt) {
+  strikeT -= dt; if (boss && 'ray' in boss) boss.ray += ((marks.some(m => m.t > 0) ? 1 : 0) - boss.ray) * dt * 3;
+  for (const m of marks) {
+    if (!(m.t > 0)) continue; m.t -= dt; const k = clamp(m.t / m.T), o = m.o; o.visible = !film; o.position.set(m.x, m.y + .12, m.z); o.a.scale.setScalar(m.r); o.b.scale.setScalar(m.r); o.c.scale.setScalar(m.r * (1 + k * 1.8)); o.b.material.opacity = .12 + (1 - k) * .3;
+    if (ev.kind === 'giant' || ev.kind === 'meteor') { const h = k * 46; for (let i = 0; i < 2; i++) spark(m.x + rr(-.4, .4), m.y + h + rr(0, 2), m.z + h * .6, 0, 4, 2, HITC[ev.kind], .4, 1.1, 0); if (Math.random() < .5) puff(m.x, m.y + h, m.z + h * .6, 1.5, .7, 0x8a7868); }
+    if (m.t > 0) continue; o.visible = false; const c = HITC[ev.kind], p = V(m.x, m.y + .3, m.z); if (['alien', 'kaiju', 'mecha'].includes(ev.kind)) { line(m.from, p, c, ev.kind === 'kaiju' ? .7 : .22, .5); sfx(ev.kind === 'kaiju' ? 'laser' : 'zap'); } if (ev.kind === 'orochi') { volt(p.clone().setY(m.y + 70), p, .3); flashNow(.5); sfx('thunder'); }
+    for (let i = 0; i < 24; i++) { const a = rr(0, 6.28); spark(m.x, m.y + .3, m.z, Math.cos(a) * rr(2, 9), rr(2, 9), Math.sin(a) * rr(2, 9), c, rr(.3, .9), .3, 12); } for (let i = 0; i < 6; i++) puff(m.x + rr(-1, 1), m.y + .4, m.z + rr(-1, 1), rr(1, 2), 1.3, ev.kind === 'shadow' ? 0x181018 : 0xa89878); quake(.34, p); sfx('stomp', .5);
+    if (m === bat) { bat = null; }
+    if (Math.hypot(player.pos.x - m.x, player.pos.z - m.z) < m.r && player.stun <= 0 && !film) { player.stun = 1.2; hold = false; buzz(120); flashNow(.4, '#c02010'); }
+    else if (m.n && Math.random() < .7) say(m.n, pick(['おっと。', 'ぬるいぬるい。', '……それだけか？', 'はい、よけた。', '畑、ふむなよ。']), 1.4);
+  }
 }
 
-/* ---------- 宇宙人 ---------- */
-const SHIP = V(0, 44, 130);
-function aliensIn() {
-  if (!ship) { ship = { g: model('mothership', scene), label: '母船', pos: V(0, 0, 0), tall: -9, far: 300 }; ship.g.scale.setScalar(.85); for (let i = 0; i < 4; i++) ufos.push({ g: model('ufo', scene) }); for (let i = 0; i < 8; i++) { const a = new Npc('alien' + i, '宇宙人', { body: 'alien', shadow: false, pitch: 2.1, ghost: true }); aliens.push(a); } }
-  ship.g.visible = true; ship.st = 'in'; ship.k = 0; ship.tilt = 0; ev.hp = 12; sfx('ufo', 3); after(3, () => say(ship, 'チキュウノ　ミナサン。セイフク　シマス。', 4, true)); after(6, () => say(who.neesan, 'では、こちらの番号札を 取って お待ちください。', 3.4));
-  aliens.forEach((a, i) => { a.root.visible = false; a.fly = true; a.pos.set(0, -80, 90); a.st2 = 'wait'; a.hold(null); a.seat = null; a.pose = 'float'; a.path = []; a.want = undefined; a.lift = 0; after(6.5 + i * .55, () => { a.st2 = 'drop'; a.root.visible = true; a.pos.set(rr(-22, 12), 26, rr(53, 66)); a.pose = 'float'; if (i % 3 === 0) say(a, pick(['チキュウハ　ワレワレノモノ', 'ワレワレハ　ウチュウジンダ', 'ナツヤスミモ　イタダク']), 3); }); });
-  ufos.forEach((u, i) => { u.hp = 2; u.st = 'in'; u.a = i * Math.PI / 2; u.r = 13 + i * 3.5; u.h = 11 + i * 1.6; u.k = 0; u.g.visible = false; after(4 + i * .7, () => { u.g.visible = true; u.st = 'fly'; }); u.p = SHIP.clone(); u.cool = rr(3, 8); });
+/* ---------- 演出カメラ ---------- */
+// shot: [秒, カメラ(u,v,高さ) 始→終, 注視点 始→終（関数でもよい）, 画角, 始まりにすること]
+function play(list, done) { film = { list, i: -1, t: 0, d: 0, done }; $('app').classList.add('film'); hold = false; next(); }
+function next() { film.i++; film.t = 0; const s = film.list[film.i]; if (!s) { const f = film.done; film = null; $('app').classList.remove('film'); caption('', ''); f?.(); return; } s[4]?.(); }
+export function cine(camera, dt) {                // 毎フレーム、ふだんのカメラのあとで上書きする
+  if (!film) { if (camera.fov !== 56) { camera.fov = 56; camera.updateProjectionMatrix(); } return false; } film.t += dt; if (film.t > film.list[film.i][0]) { next(); if (!film) return cine(camera, 0); }
+  const [T, A, L, fov] = film.list[film.i], k = ease(clamp(film.t / T)), g = (q, k) => { if (typeof q === 'function') return q(k); const a = P(...q[0]), b = P(...(q[1] || q[0])); return a.lerp(b, k); };
+  const a = g(A, k), l = g(L, k), h = heightAt(a.x, a.z) + .5; a.y = Math.max(a.y, h); const s = player.shake * .6, t = clock; camera.position.set(a.x + Math.sin(t * 41) * s + Math.sin(t * .9) * .03, a.y + Math.sin(t * 53) * s + Math.sin(t * 1.3) * .02, a.z); player.shake *= Math.exp(-dt * 3); camera.lookAt(l); if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(); return true;
 }
-function catchAlien(a, mine) {
-  if (a.st2 !== 'free') return; a.st2 = 'caught'; ev.hp--; if (mine) stats.me += 8; sfx('caught'); say(a, pick(['ツカマッタ', 'アミハ　ズルイ', 'コウサンデス']), 2); for (let i = 0; i < 10; i++) spark(a.pos.x, a.pos.y + 1, a.pos.z, rr(-2, 2), rr(1, 3), rr(-2, 2), 0x90ffd0, .5, .12, 4); const i = aliens.filter(q => q.st2 === 'caught').length - 1;
-  a.pose = 'idle'; a.lift = 0; a.go(-27 + i * 1.35, 52.4, 3.6, () => { a.want = 0; a.pose = 'eat'; a.seat = .12; if (i % 2 === 0) say(a, pick(['スイカ　ウマイ', 'アマイ　ナンダコレ', 'オカワリ']), 2.4); });
-}
-const ufoFree = () => ufos.filter(u => u.st === 'fly' && u.k > .8), ufoAt = u => () => u.p.clone();
-function hitUfo(u, k, mine) { if (u.st !== 'fly') return; u.hp -= k; u.jolt = 1; if (mine) stats.me += k * 5; if (u.hp <= .05) { u.st = 'fall'; u.v = 0; ev.hp--; sfx('fall'); say({ pos: u.p, tall: 1, label: 'ＵＦＯ', far: 90, pitch: 2 }, 'アーレー', 2); } }
-function floatUp(n) { n.floatT = 2.4; if (n !== player) { n.pose0 = n.pose; n.pose = 'float'; } sfx('zap'); }
-function updateAliens(dt, now) {
-  const s = ship; s.k = Math.min(1, s.k + dt / (s.st === 'out' ? 3.2 : 6)); const e = s.st === 'out' ? s.k ** 3 : 1 - (1 - s.k) ** 3; s.pos.copy(SHIP); if (s.st === 'out') { s.pos.y += e * 520; s.pos.z += e * 700; if (s.k >= 1) s.g.visible = false; } else { s.pos.y += (1 - e) * 170; s.pos.z += (1 - e) * 260; } s.pos.y += Math.sin(now * .6) * 1.2; s.g.position.copy(s.pos); s.tilt *= 1 - Math.min(1, dt * .8); s.g.rotation.set(Math.sin(now * .7) * .03 + s.tilt * Math.sin(now * 9) * .12, now * .12, s.tilt * .25);
-  for (const u of ufos) {
-    if (u.st === 'fly') { u.k = Math.min(1, u.k + dt / 2.4); u.a += dt * (.55 + u.r * .008); u.jolt = Math.max(0, (u.jolt || 0) - dt); const x = -4 + Math.cos(u.a) * u.r, z = 62 + Math.sin(u.a) * u.r * .55, y = u.h + Math.sin(now * 1.7 + u.r) * 1.1; u.p.set(lerp(SHIP.x, x, u.k), lerp(SHIP.y - 6, y, u.k), lerp(SHIP.z, z, u.k)); u.g.rotation.set(Math.sin(now * 2) * .12 + u.jolt * Math.sin(now * 40) * .5, now * 2, Math.cos(now * 1.6) * .12); }
-    else if (u.st === 'fall') { u.v += 9 * dt; u.p.y -= u.v * dt; u.p.z += (riverZ(u.p.x) - u.p.z) * dt * 1.4; u.g.rotation.x += dt * 7; u.g.rotation.z += dt * 4; if (Math.random() < dt * 30) puff(u.p.x, u.p.y, u.p.z, 1.8, 1.3, 0x504c4c); if (u.p.y < -.2) { u.st = 'off'; u.g.visible = false; splash(u.p.x, u.p.z, 4); sfx('bigsplash'); } }
-    u.g.position.copy(u.p);
-  }
-  for (const a of aliens) {
-    if (a.st2 === 'drop') { a.pos.y -= 7 * dt; const y = ground(a.pos.x, a.pos.z); aim(beam, V(a.pos.x, y, a.pos.z), s.pos, 1); beam.scale.x = beam.scale.z = 1.6; if (a.pos.y <= y) { a.pos.y = y; a.fly = false; a.st2 = 'free'; a.pose = 'idle'; a.cool = rr(2, 6); a.think = 0; } }
-    if (a.st2 === 'free') {
-      a.think -= dt; a.cool -= dt; if (a.think < 0 && !a.path.length) { a.think = rr(.6, 2); a.go(rr(-22, 14), rr(53, 66.5), 2.5); a.pose = 'tele'; }
-      if (a.cool < 0 && ev.phase === 'fight') { a.cool = rr(5, 10); const c = [...npcs.filter(n => !n.fly && !(n.floatT > 0)), player].filter(n => Math.hypot(n.pos.x - a.pos.x, n.pos.z - a.pos.z) < 13); if (c.length) { const n = pick(c); if (n !== player || !(player.lock || player.stun > 0)) { a.face = Math.atan2(n.pos.x - a.pos.x, n.pos.z - a.pos.z); aim(ray, V(a.pos.x, a.pos.y + .8, a.pos.z), V(n.pos.x, n.pos.y + .8, n.pos.z)); after(.25, () => { ray.visible = false; }); if (n === player) { floatUp(player); player.stun = 2.2; objective = 'ふわふわ光線だ〜'; after(2.2, () => { objective = ''; }); } else { floatUp(n); say(n, pick(['おお、腰が らくだ。', 'たかい たかーい。', 'またこれか。', '見晴らしが いいねえ。']), 2); } } } }
-    }
-    if (a.root.visible || a.st2 !== 'wait') { a.update(dt, now); a.root.visible = a.st2 !== 'gone' && a.st2 !== 'wait'; }
-  }
-  if (!aliens.some(a => a.st2 === 'drop' || a.st2 === 'lift')) beam.visible = false;
-  if (ev.phase === 'come' && aliens.every(a => a.st2 !== 'wait' && a.st2 !== 'drop')) { ev.phase = 'fight'; ev.t = 0; goal = 'あみで 宇宙人、花火で ＵＦＯ！'; say(who.jii, 'かかれー！', 2); }
-  if (ev.phase === 'fight') {
-    // 村の人もつかまえる
-    for (const id of ['shobo', 'ossan', 'girl']) { const n = who[id]; if (n.floatT > 0) continue; n.hunt = (n.hunt ?? rr(0, 4)) - dt; const f = aliens.filter(a => a.st2 === 'free'); if (!f.length) { n.path = []; n.pose = 'cheer'; continue; } let b = f[0], bd = 1e9; for (const a of f) { const d = Math.hypot(a.pos.x - n.pos.x, a.pos.z - n.pos.z); if (d < bd) { bd = d; b = a; } } if (n.hunt < 0) { n.path = [[b.pos.x, b.pos.z]]; n.speed = 3.1; if (bd < 1.1) { catchAlien(b); n.hunt = rr(10, 16); n.path = []; n.pose = 'cheer'; say(n, pick(['一匹！', 'はい、つぎー。', 'ごめんよー。']), 1.6); } } }
-    if (ev.hp <= 0) chargeStart();
-  }
-}
-function chargeStart() {
-  ev.phase = 'charge'; ev.t = 0; mash = 0; api.gauge(0); goal = 'れんだ！　みんなで じゅうでん！'; say(ship, 'ボセンガ　アイテダ！', 3, true); after(1.2, () => say(who.gasu, 'パラボラ砲、いくぞ！　みんな まわせー！', 3)); api.cancel(); const D = dev.dish; ['jii', 'girl', 'shobo', 'ossan', 'gasu', 'neesan'].forEach((id, i) => { const n = who[id], a = i / 6 * Math.PI * 2; n.hold(null); n.go(D.x - .1 + Math.cos(a) * 1.7, D.z + Math.sin(a) * 1.7 - .3, 5.5, () => { n.pose = 'pull'; n.look(D.x, D.z); }); });
-  if (inField() < 55) { player.pos.set(D.x + 4.6, ground(D.x + 4.6, 58), 58); player.face = -1.2; look(0, 130, 1.6); }
-}
-function chargeDone() {
-  ev.phase = 'win'; ev.t = 0; api.gauge(null); goal = ''; player.lock = false; player.pose = null; bar(null); say(who.gasu, '発射ーーー！', 1.6); sfx('laser'); after(.35, () => { ev.laser = 1.9; ship.tilt = 1.4; quake(1.2); }); for (let i = 0; i < 9; i++) after(.6 + i * .2, () => { const p = ship.pos; burst(p.x + rr(-26, 26), p.y + rr(-4, 4), p.z - rr(4, 28), .42, 90, 1.3); sfx('boom', .4); });
-  after(3.4, () => say(ship, 'マイリマシタ。キョウハ　カエリマス。', 3.4, true)); after(3.6, () => npcs.forEach(n => { n.pose = 'cheer'; n.path = []; })); after(6.2, () => say(who.obaa, 'ほれ、おみやげ。すいか 持ってきな。', 3)); after(8.6, () => { say(aliens[0], 'スイカ　アリガトウ', 2.6); npcs.forEach(n => { n.pose = 'wave'; n.want = 0; }); });
-  after(10, () => aliens.forEach((a, i) => after(i * .3, () => { a.st2 = 'lift'; a.fly = true; a.seat = null; a.pose = 'float'; a.path = []; sfx('ufo', .5); }))); after(15, () => { aliens.forEach(a => { a.st2 = 'gone'; a.root.visible = false; }); beam.visible = false; ship.st = 'out'; ship.k = 0; sfx('ufo', 2.4); say(ship, 'マタ　ライシュウ', 2.4, true); });
-  after(18.4, () => finish('地球は まもられた！', `宇宙人は すいかを もって 帰っていった。\n来週の 予約も していった。${stats.me > 40 ? '\n「あみの つかいかた、うまくなったねえ」' : ''}`));
-}
+export const canRush = () => !!film; export function rush() { if (!film) return; if (ev.phase === 'finish') { film.t = 1e9; return; } while (film) next(); }
 
-/* ---------- 主人公のボタン ---------- */
-function look(x, z, sec = 1) { ev.cam = { t: sec, yaw: Math.atan2(player.pos.x - x, player.pos.z - z) }; }
-const ready = k => !(cd[k] > 0), nearDev = r => { let b = null; for (const n of ['mortarA', 'mortarB', 'truck', 'pump']) { const d = dev[n]; if (d.st !== 'set') continue; const q = Math.hypot(d.x - player.pos.x, d.z - player.pos.z) - (n === 'truck' ? 1 : 0); if (q < r) { r = q; b = n; } } return b; };
-const handTip = () => player.bones.rf.localToWorld(V(0, -.05, .05));
-export function button() {               // いま押せること。null ならふだんの遊び
-  if (!ev.kind) return null; const f = inField();
-  if (ev.phase === 'rope') return f < 60 ? { label: 'ひっぱれ！', go: () => { mash += .052; sfx('creak'); buzz(); quake(.12); } } : null;
-  if (ev.phase === 'charge') return f < 60 ? { label: 'じゅうでん！', go: () => { mash += .05; sfx('plip', 1 + mash * 2); buzz(); const D = dev.dish; for (let i = 0; i < 6; i++) spark(D.x + rr(-.5, .5), D.g.position.y + .7, D.z, rr(-2, 2), rr(1, 4), rr(-2, 2), 0xffe070, .4, .1, 6); } } : null;
-  if (ev.phase !== 'fight' || f > 70) return null; const d = nearDev(2.7), G = ev.kind === 'giant';
-  if (!G) { const a = aliens.filter(q => q.st2 === 'free').map(q => [Math.hypot(q.pos.x - player.pos.x, q.pos.z - player.pos.z), q]).sort((p, q) => p[0] - q[0])[0]; if (a && a[0] < 2.5) return { label: 'つかまえる！', go: () => { if (player.swing > 0) return; player.face = Math.atan2(a[1].pos.x - player.pos.x, a[1].pos.z - player.pos.z); player.swing = 1; sfx('swish'); after(.16, () => { if (Math.hypot(a[1].pos.x - player.pos.x, a[1].pos.z - player.pos.z) < 2.7) catchAlien(a[1], true); }); } }; if (!ufoFree().length) return d ? null : { label: 'あみをふる', go: swingNet }; }
-  const tgt = () => { if (G) return gp(rr(1.05, 1.6)); const u = ufoFree().sort((a, b) => a.p.distanceTo(player.pos) - b.p.distanceTo(player.pos))[0]; return u ? Object.assign(ufoAt(u), { u }) : null; };
-  if (d === 'pump') return G ? { label: 'ほうすい！', wait: !ready('pump'), go: () => { cd.pump = 1.2; ev.jet = 1.1; hurt(3, 1); sfx('jet'); } } : null;
-  if (d) return { label: d === 'truck' ? 'ロケット はっしゃ！' : '点火！', wait: !ready(d), go: () => { const T = tgt(); if (!T) return; cd[d] = d === 'truck' ? 4.5 : 2.6; shootFrom(d, T, (p, k) => { pop(p, d === 'truck' ? .13 : .5); G ? hurt(6.5 * k, 1) : hitUfo(T.u, 2 * k, 1); }); if (d !== 'truck') { player.pose = 'light'; after(.35, () => { player.pose = 'ears'; }); after(1, () => { player.pose = null; }); } } };
-  return { label: 'ロケット花火', wait: !ready('hand'), go: () => { const T = tgt(); if (!T) return; cd.hand = .8; ev.aimT = 1.2; player.face = Math.atan2(T().x - player.pos.x, T().z - player.pos.z); fire('rocket', handTip(), T, p => { pop(p, .16); G ? hurt(1.7, 1) : hitUfo(T.u, .7, 1); }); sfx('launch'); } };
+/* ---------- はじまり ---------- */
+export const next_ = () => ORDER.find(k => !api.done(k) && k !== ev.last) || pick(ORDER.filter(k => k !== ev.last));
+export function start(kind) {
+  if (ev.kind || !KIND[kind]) return false; K = KIND[kind]; Object.assign(ev, { kind, last: kind, phase: 'omen', t: 0, hp: 100, crisis: false }); ev.count++; alert.on = true; later = []; mash = 0; cd = 0; strikeT = 3; hush(); weather.force = K.sky.rain ? 1 : 0; mood.set(K.sky); document.documentElement.style.setProperty('--dread', '#' + new THREE.Color(K.sky.low).multiplyScalar(.35).getHexString()); $('app').classList.add('omen'); ember = K.ember;
+  sfx('omen'); toast('', K.omen, 5); api.busyOff?.();
+  for (const n of npcs) { n.path = []; n.then = null; n.seat = null; n.wait = 1e9; if (n !== who.ossan || !tractor.driver) { n.pose = 'idle'; n.look(...at0(0, 160)); } }
+  const near = npcs.filter(n => Math.hypot(n.pos.x - player.pos.x, n.pos.z - player.pos.z) < 40).slice(0, 2); near.forEach((n, i) => after(2.6 + i * 1.7, () => say(n, i ? 'さ、行くか。' : '……来たな。', 2))); return true;
 }
-const swingNet = () => { if (player.swing <= 0) { player.swing = 1; sfx('swish'); } }, buzz = () => { try { navigator.vibrate?.(18); } catch { /* 非対応 */ } };
-export const canRush = () => ev.kind && ['come', 'fight', 'rope', 'charge'].includes(ev.phase) && inField() > 62;
-export function rush() { api.fade(() => { player.bike = false; player.pos.set(-3, ground(-3, 53), 53); player.face = 0; look(0, 120, .01); }); }
+const at0 = (u, v) => { const p = at(u, v); return [p.x, p.z]; };
+function muster() {                               // 村の人は、もう持ち場にいる
+  api.cancel(); if (player.bike) api.unbike(); const [F, B] = FOES[ev.kind], env = { root, lite: quality.grass < .5, refill: () => fighting() || ev.phase === 'film' || ev.phase === 'crisis', strike, quake: (k, p) => quake(k * (film ? .8 : 1), p), player: () => player.pos, sting: () => { if (player.stun <= 0 && fighting()) { player.stun = .9; buzz(80); flashNow(.3, '#c08010'); } }, tracer: p => { const q = P(rr(-20, 20), rr(62, 76), .3); line(p, q, 0xff4028, .1, .18); for (let i = 0; i < 5; i++) spark(q.x, q.y, q.z, rr(-3, 3), rr(1, 5), rr(-3, 3), 0xffa060, .4, .16); } };
+  mob = new F(env); boss = B ? new B(env) : null;
+  for (const [n, u, v, ry, s] of K.props) { let m; if (n === 'dishset') { m = new THREE.Group(); model('battery', m); const st = model('stand', m), d = model('dish', m); st.position.set(1.1, 0, 0); d.position.set(1.1, 1.15, 0); } else { m = model(n); if (n === 'spotlight') { const c = new THREE.Mesh(cone.geometry, cone.material.clone()); c.position.set(0, 1.2, .3); c.rotation.x = -.12; c.scale.set(1.1, 1.1, 1.9); c.material.uniforms.a.value = .7; m.add(c); } } const p = at(u, v); m.position.set(p.x, heightAt(p.x, p.z), p.z); m.rotation.y = p.r + ry; m.scale.setScalar(s); scene.add(m); m.userData.u = u; props.push(m); }
+  if (tractor.driver) { tractor.driver = null; who.ossan.fly = who.ossan.held = false; } const S = at(13, 48); player.pos.set(S.x, heightAt(S.x, S.z), S.z); player.face = S.r; cam.yaw = Math.PI + S.r - .05; cam.pitch = -.04; player.lock = true; player.hold = ''; player.pose = null; giveItem();
+  for (const [id, a] of Object.entries(K.arms)) { const n = who[id], p = at(a[0] * .72, a[1] - 11); n.arm = { u: a[0], v: a[1], pose: a[2], item: a[3], style: a[4], t: rr(1, 4) }; n.path = []; n.then = null; n.seat = null; n.fly = false; n.root.visible = true; n.pos.set(p.x, heightAt(p.x, p.z), p.z); n.face = n.want = p.r; n.pose = 'idle'; n.hold(a[3]); if (a[2] === 'drum') n.t0 = 0; n.v = 0; n.ghost = true; }
+}
+const HELD = { rocket: 'tube', bolt: 'raygun', hook: 'hook', volt: 'sasumata', pulse: 'bachi', ball: 'kuwa', taru: 'taru', salt: 'salt', light: 'lightstick', smoke: '' };
+function giveItem() { const k = HELD[K.me.style]; player.hold = K.me.type === 'net' ? 'net' : 'gun'; if (!k) return; item = items[k]; if (!item) { if (k === 'tube') { item = new THREE.Group(); const m = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .7, 10), new THREE.MeshLambertMaterial({ color: 0x9aa84c })); item.add(m); item.rotation.x = .1; } else { item = model(k); item.rotation.x = TOOL[k] ?? 0; item.scale.setScalar((SIZE[k] || 1) * .85); } items[k] = item; player.bones.rf.add(item); } item.visible = true; }
+const LINE = ['obaa', 'girl', 'gasu', 'ossan', 'jii', 'shobo', 'cook', 'neesan', 'obasan', 'baa'];       // 横一列。まん中が前
+function march() { for (const m of props) m.visible = false; LINE.forEach((id, i) => { const n = who[id], c = i - 4.5, u = c * 1.32, v = 46.5 - Math.abs(c) * .55, p = at(u, v), q = at(u, v + 14); n.pos.set(p.x, heightAt(p.x, p.z), p.z); n.face = p.r; n.go(q.x, q.z, 1.72); n.path = [[q.x, q.z]]; n.t0 = c; }); }
+const hideProps = h => { for (const m of props) m.visible = !h; };
+function post() { for (const m of props) m.visible = true; const S = at(7.8, 57.6); player.pos.set(S.x, heightAt(S.x, S.z), S.z); player.face = S.r; for (const id in K.arms) { const n = who[id], a = n.arm, p = at(a.u, a.v); n.path = []; n.then = null; n.pos.set(p.x, heightAt(p.x, p.z), p.z); n.face = n.want = p.r; n.pose = a.pose; } }
+function opening() {
+  ev.phase = 'film'; ev.t = 0; $('app').classList.remove('omen'); muster(); const J = who.jii;
+  play([
+    [5, [[-24, 70, 1.5], [-15, 67, 2.6]], [[14, 190, 13], [2, 190, 22]], 52, () => { sfx('alarm'); $('alarmBig').textContent = K.head; $('alarmSub').textContent = K.name; $('alarmNum').textContent = `確認された数　${K.count.toLocaleString()}${K.unit}`; $('alarm').hidden = false; after(1.2, () => caption('', K.despair[0])); }],
+    [4.2, [[17, 72, 1.1], [12, 70, 1.4]], [[-14, 170, 15], [-6, 170, 21]], 30, () => { $('alarm').hidden = true; quake(.5); sfx('roar', ev.kind); caption('', K.despair[1]); }],
+    [6.4, [[.9, 58.5, .45], [.4, 67, .95]], [[0, 44, 1.75], [0, 54, 1.35]], 29, () => { march(); sfx('march'); after(.9, () => speak(K.cool[0])); after(3.6, () => speak(K.cool[1])); }],
+    [2.6, () => { const f = J.face, p = J.pos; return V(p.x + Math.sin(f + .55) * 1.25, p.y + 1.42, p.z + Math.cos(f + .55) * 1.25); }, () => V(J.pos.x, J.pos.y + 1.5, J.pos.z), 34, () => { post(); hideProps(true); J.pose = J.arm.item ? 'shoulder' : 'fold'; caption(J.label, 'さあ、やるか。'); sfx('blip', .7); sfx('taiko', 1); }]
+  ], () => { $('alarm').hidden = true; post(); hideProps(false); player.lock = false; ev.phase = 'fight'; ev.t = 0; strikeT = 4; api.hint(K.tip); taught = 8; bar(); });
+}
+function crisis() {
+  ev.crisis = true; ev.phase = 'crisis'; ev.t = 0; clearMarks(); player.lock = true; if (boss) { boss.want = 1; boss.go = Math.max(boss.go, .35); } mob.rally?.(); const n = who[K.crisis[1][0]] || who.jii, look = () => boss ? boss.aim().lerp(P(0, 160, 10), .35) : P(0, 150, 30), f = n.arm ? at(n.arm.u, n.arm.v).r : n.face;
+  play([[5.6, [[-9, 63.5, .8], [-5, 62, 1.5]], look, 58, () => { sfx('roar', ev.kind); quake(.9); caption('', K.crisis[0]); flashNow(.25, '#000'); }], [3.4, () => V(n.pos.x + Math.sin(f + .4) * 1.45, n.pos.y + (n.tall - .55), n.pos.z + Math.cos(f + .4) * 1.45), () => V(n.pos.x, n.pos.y + n.tall - .5, n.pos.z), 38, () => { if (n.arm.pose !== 'waveBig' && n.arm.pose !== 'cheer') n.pose = n.arm.item && n.arm.item !== 'chochin' ? 'shoulder' : 'fold'; else n.pose = 'idle'; hideProps(true); speak(K.crisis[1]); }]],
+    () => { hideProps(false); if (n.arm) n.pose = n.arm.pose; player.lock = false; ev.phase = 'fight'; ev.t = 0; strikeT = 1.5; });
+}
+/* ---------- 決着 ---------- */
+function charge() { ev.phase = 'charge'; ev.t = 0; mash = 0; clearMarks(); player.lock = true; hold = false; player.stun = 0; caption('', ''); api.hint(''); say(who.shobo, K.end.go, 2.4, true); for (const id in K.arms) { const n = who[id]; if (n.arm.pose !== 'drum') n.pose = n.arm.style ? 'aim' : n.arm.pose; } sfx('gather'); }
+function final() {
+  ev.phase = 'finish'; ev.t = 0; api.gauge(null); bar(null); const st = K.end.style, tgt = () => boss ? boss.aim() : mob.at(mob.U[3]), mid = P(0, 62, 1.4); let once = false; api.photo?.(ev.kind, 1.6);
+  const hit = () => { if (once) return; once = true; const p = tgt(); flashNow(1); sfx('boom', 1.6); setTimeout(() => sfx('boom', 1), 350); quake(1.1); for (let i = 0; i < 3; i++) burst(p.x + rr(-14, 14) * i, p.y + rr(-6, 14) * i, p.z - 10, 1.4 - i * .25, 220, 3.4); mob.flee(); if (boss) boss.falling = true; if (ev.kind === 'meteor') for (let i = 0; i < 120; i++) spark(p.x + rr(-50, 50), p.y + rr(-40, 40), p.z, rr(-60, 60), rr(-10, 40), rr(-70, 10), i % 3 ? 0xffd890 : 0x9ad8ff, rr(2, 4), rr(2, 5), 5); };
+  play([[2.6, [[7, 53.5, 1.7], [4, 53, 2.6]], () => tgt().lerp(P(0, 120, 10), .4), 56, () => {
+    caption('みんな', 'せーのっ！'); sfx('mortar'); for (const id in K.arms) { const n = who[id], a = n.arm; if (a.style) after(rr(.2, 1), () => shoot(st, V(n.pos.x, n.pos.y + 1.4, n.pos.z + .5), tgt, null, 1.6)); } after(.7, () => { sfx(st === 'rocket' ? 'whistle' : 'laser'); shoot(st, mid, tgt, hit, 5); if (['bolt', 'light', 'volt'].includes(st)) for (let i = 0; i < 3; i++) line(mid, tgt, STY[st].c, .5 + i * .8, 1.7, true, .55 - i * .17); if (st === 'hook') for (let i = 0; i < 6; i++) line(P((i - 2.5) * 5, 61, 1.2), tgt, 0x8a7048, .06, 4.5, false); });
+  }], [5.4, [[10, 57, 1.4], [13, 54, 3.4]], () => tgt().lerp(P(0, 150, 14), .5), 60, () => { hit(); caption('', ''); after(1.6, () => { mood.off(); $('app').classList.add('dawn'); }); }],
+  [5, () => { const n = who[K.after[0]], f = n.face; return V(n.pos.x + Math.sin(f + .7 - ev.t * .015) * 2.1, n.pos.y + n.tall - .5, n.pos.z + Math.cos(f + .7 - ev.t * .015) * 2.1); }, () => { const n = who[K.after[0]]; return V(n.pos.x, n.pos.y + n.tall - .52, n.pos.z); }, 42, () => { for (const id in K.arms) { const n = who[id]; n.pose = n.arm.item && !['lightstick', 'chochin', 'salt', 'taru', 'ofuda'].includes(n.arm.item) ? 'shoulder' : n === who.girl ? 'idle' : 'fold'; } weather.force = 0; after(.6, () => speak(K.after)); }]], finish);
+}
+function finish() {
+  ev.phase = 'after'; ev.t = 0; jingle(); toast(K.win[0], K.win[1], 6); api.fun(ev.kind); player.lock = false; $('app').classList.remove('dawn'); if (ev.kind === 'orochi' || ev.kind === 'meteor') weather.bow = 1;
+  const L = ['おつかれさん。', 'さ、仕事に もどるか。', '麦茶、のんでくかい？', 'なべ、火に かけたままだった！']; Object.keys(K.arms).filter(id => id !== K.after[0]).slice(0, 4).forEach((id, i) => after(1 + i * 1.8, () => say(who[id], L[i], 1.8)));
+  after(3, () => { for (const id in K.arms) { const n = who[id]; n.hold(null); n.pose = 'idle'; n.ghost = false; if (n.stops.length) n.wait = rr(.2, 3); else if (n === who.ossan) n.go(tractor.x, laneZ(tractor.x) + 1.4, 1.6, () => { tractor.driver = n; n.wait = 1e9; }); } });
+  after(8, cleanup);
+}
+function clearMarks() { for (const m of marks) { m.t = 0; m.o.visible = false; } bat = null; }
+function cleanup() { mob?.free(); boss?.free(); mob = boss = null; for (const m of props) scene.remove(m); props = []; for (const s of shots) if (s.m) scene.remove(s.m); shots = []; for (const l of lines) { l.t = 0; l.m.visible = false; } clearMarks(); if (item) item.visible = false; item = null; cone.visible = false; player.hold = 'net'; player.lock = false; api.hint(''); api.gauge(null); bar(null); mood.off(); weather.force = null; setTimeout(() => { weather.bow = 0; }, 60000); alert.on = false; ev.kind = null; ev.phase = ''; later = []; $('app').classList.remove('film', 'omen', 'dawn'); }
+function bar(v) { const b = $('boss'); if (v === null || !K) { b.hidden = true; return; } b.hidden = false; $('bossName').textContent = boss?.want ? K.boss : K.name; const n = Math.max(1, Math.ceil(K.count * ev.hp / 100)); $('bossNum').textContent = `のこり ${n.toLocaleString()}${K.unit}`; $('bossIn').style.width = ev.hp + '%'; }
+
+/* ---------- ぼくの番 ---------- */
+const hurt = d => { if (fighting()) ev.hp = Math.max(0, ev.hp - d); };
+function aimAt() { const A = mob.alive(), f = cam.yaw + Math.PI; if (boss?.want && boss.go > .8 && Math.random() < .55) return [null, () => boss.aim()]; let b = null, bs = 1e9; for (const q of A) { const p = mob.at(q), dx = p.x - player.pos.x, dz = p.z - player.pos.z, s = Math.abs(wrap(Math.atan2(dx, dz) - f)) * 60 + Math.hypot(dx, dz) * .4; if (s < bs) { bs = s; b = q; } } return b ? [b, () => mob.at(b)] : boss ? [null, () => boss.aim()] : null; }
+function fire() {
+  if (cd > 0 || player.stun > 0) return; const M = K.me; cd = M.cd; if (M.type === 'beam') { hold = true; return; }
+  if (M.type === 'bat') { const m = marks.filter(o => o.t > 0 && Math.hypot(o.x - player.pos.x, o.z - player.pos.z) < 3.4).sort((a, b) => a.t - b.t)[0]; player.swing = 1; sfx('swish'); if (m && m.t < .62) { const good = m.t < .3; m.t = 0; m.o.visible = false; sfx('homerun'); buzz(60); flashNow(.35); const a = aimAt(); if (a) shoot('ball', V(player.pos.x, player.pos.y + 1.1, player.pos.z), a[1], () => { if (a[0]) mob.hit(a[0]); boss?.hit(); }, good ? 1.8 : 1.1); hurt(M.dmg * (good ? 1.5 : 1)); say({ pos: player.pos, tall: 1.75 }, good ? 'ど真ん中！' : 'カキーン！', .9); strikeT = Math.min(strikeT, rr(.6, 1.4)); } else if (m) say({ pos: player.pos, tall: 1.75 }, 'はやい！', .7); return; }
+  if (M.type === 'net') { player.swing = 1; sfx('swish'); const a = mob.near(player.pos.clone().setY(player.pos.y + 1.4), 6); a.slice(0, 5).forEach(q => mob.hit(q)); hurt(a.length ? M.dmg * (1 + a.length * .5) : .4); if (a.length) { sfx('caught'); buzz(30); say({ pos: player.pos, tall: 1.75 }, `${Math.min(5, a.length)}ひき！`, .8); } else { const t = aimAt(); if (t) shoot('smoke', V(player.pos.x, player.pos.y + 1.2, player.pos.z), t[1], () => t[0] && mob.hit(t[0]), .8); } return; }
+  if (M.type === 'drum') { const b = (performance.now() / 500) % 1, good = Math.min(b, 1 - b) < .24; sfx('taiko', good ? 1.1 : .5); buzz(good ? 35 : 10); player.swing = .7; const A = mob.alive(); for (let i = 0; i < (good ? 3 : 1); i++) { const q = pick(A); if (q) shoot('pulse', V(player.pos.x, player.pos.y + 1, player.pos.z), () => mob.at(q), () => mob.hit(q), good ? 1.4 : .8); } hurt(M.dmg * (good ? 1.7 : .7)); return; }
+  const a = aimAt(); if (!a) return; player.face = Math.atan2(a[1]().x - player.pos.x, a[1]().z - player.pos.z); const h = player.bones.rf.getWorldPosition(V()); sfx({ rocket: 'launch', bolt: 'zap', hook: 'swish', volt: 'zap', taru: 'swish', salt: 'swish' }[M.style] || 'launch'); shoot(M.style, h, a[1], () => { if (a[0]) mob?.hit(a[0]); else boss?.hit(); }, 1.25); hurt(M.dmg); for (let i = 0; i < 6; i++) spark(h.x, h.y, h.z, rr(-1, 1), rr(0, 2), rr(-1, 1), STY[M.style].c, .3, .12);
+}
+export function button() {
+  if (film) return { label: '…', wait: true, go() {} }; if (ev.phase === 'charge') return { label: '連打！', go() { mash = Math.min(1, mash + .075); sfx('taiko', .5 + mash * .6); buzz(12); player.shake = Math.max(player.shake, mash * .06); } };
+  if (fighting()) return { label: K.me.label, wait: player.stun > 0, go: fire }; return null;
+}
+export const release = () => { hold = false; };
 
 /* ---------- 毎フレーム ---------- */
 export function updateEvents(dt, now, idle) {
-  if (time.hour < 7) ev.day = {};
-  if (!ev.kind) {
-    const h = time.hour, want = h > 12.8 && h < 16 && !ev.day.giant ? 'giant' : h > 17.2 && h < 19 && !ev.day.alien ? 'alien' : null; ev.hold = want ? (ev.hold || 0) + dt : 0; if (want && (idle || ev.hold > 25)) { api.cancel(); start(want); }
-    updateDevices(dt); updateShots(dt); return;
-  }
-  ev.t += dt; for (const k in cd) cd[k] -= dt; for (let i = later.length - 1; i >= 0; i--) { later[i][0] -= dt; } const due = later.filter(l => l[0] <= 0); later = later.filter(l => l[0] > 0); due.forEach(l => l[1]());
-  if (!ev.kind) return; updateDevices(dt); updateShots(dt);
-  for (const n of npcs) { if (n.hop > 0) { n.hop -= dt * 2.2; n.lift = Math.sin(Math.max(0, n.hop) * Math.PI) * .45; } if (n.floatT > 0) { n.floatT -= dt; n.lift = Math.sin(Math.min(1, (2.4 - n.floatT) / 2.4) * Math.PI) * 2.1; n.path.length && (n.floatHold = true); if (n.floatT <= 0) { n.lift = 0; n.pose = n.pose0 || 'idle'; } } }
-  if (player.floatT > 0) { player.floatT -= dt; player.lift = Math.sin(Math.min(1, (2.4 - player.floatT) / 2.4) * Math.PI) * 1.9; if (player.floatT <= 0) player.lift = 0; }
-  const G = ev.kind === 'giant', near = inField();
-  if (G && giant?.rig.root.visible) updateGiant(dt, now); if (!G && ship && ev.phase !== 'call') updateAliens(dt, now);
-  if (ev.phase === 'fight') {
-    ev.ai = (ev.ai ?? 1) - dt; if (ev.ai < 0) { ev.ai = G ? rr(1.6, 2.6) : rr(2.4, 4); const n = pick(['mortarA', 'mortarB', 'truck']); if (dev[n].st === 'set') { if (G) shootFrom(n, gp(rr(1.05, 1.6)), (p, k) => { pop(p, n === 'truck' ? .13 : .45); hurt(3 * k); }); else { const u = pick(ufoFree()); if (u) { const miss = Math.random() < .55; shootFrom(n, miss ? () => u.p.clone().add(V(4, 3, 2)) : ufoAt(u), (p, k) => { pop(p, n === 'truck' ? .13 : .4); if (!miss) hitUfo(u, 1.2 * k); }); } } if (Math.random() < .3) say(who[dev[n].by], pick(['たーまやー！', 'かーぎやー！', 'つぎ、いくぞー！', 'よーく ねらえー。']), 1.8); } }
-    if (G && dev.pump.st === 'set' && who.shobo.item === 'nozzle') { const p = who.shobo.rig.handR.getWorldPosition(V(0, 0, 0)); jetFrom(p, gp(1.35)(), 2); ev.hp -= dt * .55; }
-    bar(G ? '巨人' : 'ちきゅう征服', G ? ev.hp / 100 : ev.hp / 12);
-  }
-  if (ev.jet > 0) { ev.jet -= dt; const d = dev.pump; jetFrom(V(player.pos.x, player.pos.y + 1, player.pos.z), gp(1.5)(), 5); if (d) player.face = Math.atan2(giant.x - player.pos.x, giant.z - player.pos.z); }
-  if (ev.phase === 'rope' || ev.phase === 'charge') { mash = Math.max(0, mash - dt * .045 + dt * (near > 60 ? .075 : ev.t > 14 ? .1 : .035)); api.gauge(Math.min(1, mash)); if (near < 60) { player.lock = true; player.pose = 'pull'; } if (ev.phase === 'rope') { const b = giant.rig.b, q = V(0, 0, 0); ropes.forEach((m, i) => { b[i ? 'calf_r' : 'calf_l'].o.getWorldPosition(q); aim(m, V(i ? 2.1 : -2.1, ground(0, 66) + .95, 60.5), V(q.x, q.y - 4, q.z)); }); } if (mash >= 1) ev.phase === 'rope' ? ropeDone() : chargeDone(); }
-  if (dev.dish.st === 'set' && ship) { const d = dev.dish.g.userData.dish, w = V(0, 0, 0); d.getWorldPosition(w); const t = ship.pos; d.rotation.order = 'YXZ'; d.rotation.y = Math.atan2(t.x - w.x, t.z - w.z); d.rotation.x = -Math.atan2(t.y - w.y, Math.hypot(t.x - w.x, t.z - w.z)); if (ev.laser > 0) { ev.laser -= dt; aim(laser, w, t, 1 + Math.sin(now * 50) * .2); laser.visible = ev.laser > 0; } }
-  for (const a of aliens) if (a.st2 === 'lift') { a.lift += dt * 9; aim(beam, V(-22, ground(-22, 52), 52.4), ship.pos, 1); beam.scale.x = beam.scale.z = 7; if (a.lift > 40) a.root.visible = false; }
-  ev.aimT = (ev.aimT || 0) - dt; const hand = ev.kind && ['fight', 'come'].includes(ev.phase) && near < 70 && !player.lock && !player.bike && (G || ev.aimT > 0); tube.visible = !!hand; if (!player.lock && !player.bike) player.hold = hand ? 'gun' : ev.phase === 'end' ? 'net' : player.hold === 'gun' ? 'net' : player.hold;
-  if (ev.cam) { const c = ev.cam; c.t -= dt; cam.yaw += wrap(c.yaw - cam.yaw) * (1 - Math.exp(-dt * 5)); cam.pitch += (-.24 - cam.pitch) * (1 - Math.exp(-dt * 4)); if (c.t <= 0) ev.cam = null; }
-  if (ev.phase === 'fight' && !ev.seen && near < 40) { ev.seen = true; look(0, 120, 1.4); } if (ev.phase === 'call') ev.seen = false;
-  const far = near > 62 && ev.phase !== 'end' && ev.phase !== 'call'; api.hint(objective || (goal ? goal + (far ? `　あと ${Math.round(near)}m` : '') : ''));
+  clock += dt; tension.v += ((ev.kind && ev.phase !== 'after' && !(ev.phase === 'finish' && film?.i > 0) ? 1 : 0) - tension.v) * dt * .8; tension.buzz = ev.kind === 'hornet' && mob ? tension.v : 0; flash = Math.max(0, flash - dt * 1.9); $('flash').style.opacity = Math.min(1, flash).toFixed(2); updateLines(dt); const veil = mood.k > .02 && ev.phase !== 'after' ? mood.k * (ev.crisis ? 1 : .7) : 0; $('veil').style.opacity = veil.toFixed(2);
+  if (time.hour < 7) ev.day = {}; if (!ev.kind) { const h = time.hour, slot = h > 12.6 && h < 16 ? 'a' : h > 17 && h < 19 ? 'b' : null; ev.hold = slot && !ev.day[slot] ? (ev.hold || 0) + dt : 0; if (ev.hold > 0 && (idle || ev.hold > 25)) { ev.day[slot] = true; start(next_()); } return; }
+  ev.t += dt; for (let i = later.length - 1; i >= 0; i--) if (later[i][0] <= clock) { const f = later.splice(i, 1)[0][1]; f(); if (!ev.kind) return; }
+  // 火の粉・灰が、風に舞う
+  if (mood.k > .1 && Math.random() < dt * 34 * mood.k) { const c = film ? film.eye || player.pos : player.pos; spark(c.x + rr(-16, 16), player.pos.y + rr(0, 9), c.z + rr(-10, 22), rr(-1.5, 1.5), rr(.4, 1.8), rr(-2, 0), ember, rr(1.5, 3.5), rr(.03, .1), -.15); }
+  if (ev.phase === 'omen') { mood.want = Math.min(.6, ev.t / 9); if (ev.t > 7.2) opening(); return; } if (ev.phase !== 'finish' && ev.phase !== 'after') mood.want = ev.crisis ? 1 : .94;
+  if (K.sky.rain && Math.random() < dt * .16 && mood.want > .5) { mood.flash = 1; after(rr(.3, 1.2), () => sfx('thunder')); }
+  mob?.update(dt, now); if (boss) { if (boss.falling) boss.down = Math.min(1, boss.down + dt / 4.2); if (boss.want) boss.update(dt, now); boss.g.visible = boss.want > 0 && (boss.down < 1); } updateShots(dt); updateMarks(dt); cd -= dt;
+  if (ev.kind === 'meteor' && ev.phase === 'film' && boss) { boss.want = .3; }
+  // 戦いのあいだ鳴りつづける太鼓
+  const b = Math.floor(now * 2); if (b !== beatN) { beatN = b; if (fighting() || ev.phase === 'charge') { const s = b % 8; if ([0, 3, 4, 6].includes(s) || (ev.crisis && s % 2)) sfx('taiko', s === 0 ? .55 : .3); } }
+  if (fighting()) {
+    if (taught > 0 && (taught -= dt) <= 0) api.hint(''); hurt(dt * (ev.crisis ? .95 : 1.05)); bar();
+    for (const id in K.arms) { const n = who[id], a = n.arm; if (!a.style) continue; a.t -= dt; if (a.t > 0) continue; a.t = a.style === 'water' ? .5 : a.style === 'light' ? .8 : rr(1.6, 3.4); const A = mob.alive(), q = pick(A), big = boss?.want && boss.go > .7 && Math.random() < .5; if (!q && !big) continue; const p = at(a.u, a.v + (a.pose === 'light' ? 1.2 : .5)), y = n.pos.y + 1.35, k = q; if (a.style === 'water') { const t = mob.at(k); if (Math.hypot(t.x - p.x, t.z - p.z) > 70) t.lerp(V(p.x, t.y, p.z), .45); shoot('water', V(p.x, y, p.z), () => t, null); continue; } if (a.style === 'rocket') sfx('launch'); shoot(a.style, V(p.x, y, p.z), big ? () => boss ? boss.aim() : p : () => mob.at(k), () => { if (big) boss?.hit(); else if (a.style !== 'light' || Math.random() < .8) mob?.hit(k); }); }
+    if (ev.kind === 'meteor' && strikeT <= 0) strike(null, true); else if (strikeT < -3 && ev.kind !== 'hornet') strike(null);
+    chat -= dt; if (chat < 0) { chat = rr(5, 8); const id = pick(Object.keys(K.arms)); say(who[id], pick(['よし、つぎ。', '右、手うすだ。', '落ちついて いこう。', '腰、いれろよ。', '水分とれよー。', 'まだまだ来るぞ。', '日暮れまでには おわる。', '焦らんでいい。']), 1.5); }
+    if (K.me.type === 'beam') { const on = hold && player.stun <= 0; cone.visible = on; if (on) { player.bones.rf.getWorldPosition(cone.position); player.face = cam.yaw + Math.PI; cone.rotation.set(cam.pitch * .4, player.face, 0, 'YXZ'); cone.material.uniforms.a.value = .85 + Math.sin(now * 30) * .1; let n = 0; for (const q of mob.alive()) { const p = mob.at(q), d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z); if (d < 46 && Math.abs(wrap(Math.atan2(p.x - player.pos.x, p.z - player.pos.z) - player.face)) < .16 && Math.random() < dt * 5) { mob.hit(q); n++; } } hurt(dt * K.me.dmg); } }
+    if (!ev.crisis && ev.hp <= 52) crisis(); else if (ev.crisis && ev.hp <= 6) { cone.visible = false; charge(); }
+  } else cone.visible = false;
+  if (ev.phase === 'charge') { mash = clamp(mash + dt * .045); api.gauge(mash); if (mash >= 1) final(); }
 }
-export const debug = { get giant() { return giant; }, get aliens() { return aliens; }, get ufos() { return ufos; }, dev, set mash(v) { mash = v; } };
+export const debug = { get mob() { return mob; }, get boss() { return boss; }, get film() { return film; }, set mash(v) { mash = v; } };

@@ -1,6 +1,6 @@
 # ぼくの夏の帰り道
 
-スマホのブラウザで、日本の夏の田舎を歩いて遊ぶ3Dゲームです。ときどき巨人や宇宙人が来ますが、村の人には いつものことです。負けはありません。
+スマホのブラウザで、日本の夏の田舎を歩いて遊ぶ3Dゲームです。昼すぎと夕方に 巨人や怪獣の大群が襲ってきますが、村の人には いつものことです。負けはありません。
 
 https://ryukinishikori.github.io/Inaka/
 
@@ -28,12 +28,19 @@ https://ryukinishikori.github.io/Inaka/
 | 駄菓子屋のくじ、自販機、神社、お地蔵さん、バス停のベンチ | それぞれの場所で |
 | 食堂の冷やし中華、直売所のトマト、スタンドのソフトクリーム、公衆電話、ポスト | それぞれの場所で |
 | 村の人との会話（10人） | 近づいて「はなす」 |
-| **巨人の襲来** | 13時ごろ。花火の筒、放水、軽トラのロケット花火で追い返し、最後は つなの引っぱり合い |
-| **宇宙人の征服** | 17時すぎ。あみで宇宙人をつかまえ、花火でＵＦＯを落とし、みんなで パラボラ砲を充電 |
-| 半鐘 | 火の見やぐらの下で鳴らすと、巨人か宇宙人が すぐに来る（交互） |
+| 丘の上の東屋 | 神社の東の山道を登りきった所。谷ぜんたいが見える |
+| **襲来（10種）** | 13時ごろと17時すぎに1回ずつ。下の表 |
+| 半鐘 | 火の見やぐらの下で鳴らすと、すぐに襲来が来る |
 | 夕立と虹、花火大会 | 14時すぎ（降らない日もある）、20時ごろ |
 
-思い出の場所が10か所あります。見つけたもの、記録は「手帳」に残ります（その端末のブラウザの中だけに保存）。約10分で1日が一巡します。
+### 襲来（10種）
+巨人の大群、宇宙人の征服、大怪獣、巨大スズメバチ、機械兵団、百鬼夜行、巨大隕石、ヤマタノオロチ、大ダコ、影の軍勢。
+空の色が変わり、村の人が道具を持って出てきます。光っている場所でボタンを押して手伝い、最後は連打です。はじめの映像は「とばす」で飛ばせます。
+
+### ぼくの絵日記
+右上の本のボタンで開きます。襲来10・あそび23・思い出10・虫12・魚8の、ぜんぶで63ページ。まだのページには ヒントが出ます。写真は、その場面を自動で撮ったものです（その端末のブラウザの中だけに保存）。
+
+約10分で1日が一巡します。
 
 ## 公開（GitHub Pages）
 Settings → Pages → Source「Deploy from a branch」→ Branch「main」「/(root)」→ Save
@@ -45,11 +52,13 @@ Settings → Pages → Source「Deploy from a branch」→ Branch「main」「/(
 | ファイル | 役割 |
 |---|---|
 | `index.html` / `style.css` | 画面とボタン |
-| `js/main.js` | 全体の流れ、手帳、自動で軽くするしくみ |
+| `js/main.js` | 全体の流れ、自動で軽くするしくみ |
 | `js/play.js` | 遊びの本体（魚の種類や、おみくじの文章もここ） |
-| `js/events.js` | 巨人と宇宙人のイベント（せりふもここ） |
+| `js/kinds.js` | 襲来10種の名前・せりふ・空の色・道具（文章を変えるならここ） |
+| `js/events.js` / `js/foes.js` | 襲来の流れと映像／敵の群れとボスの動き |
+| `js/diary.js` / `js/ui.js` | 絵日記／ボタンの絵 |
 | `js/villagers.js` | 村の人（せりふ・行動）、車、バス、トラクター |
-| `js/rig.js` | 人の体の動き |
+| `js/rig.js` / `js/bike.js` | 人の体の動き／自転車 |
 | `js/view.js` | 横画面にするしくみ |
 | `js/bugs.js` | 虫の種類と動き |
 | `js/fx.js` | 花火、水しぶき、雨、虹 |
@@ -61,10 +70,14 @@ Settings → Pages → Source「Deploy from a branch」→ Branch「main」「/(
 | `js/memories.js` | 思い出の場所と文章 |
 | `assets/` | 3Dモデルと画像 |
 | `tools/blender/` | `assets/` を作った Blender 用 Python |
+| `tools/reference/` | 実際の標高データから山の形を作る Python |
 
 ## 素材について
 - 建物・車・木・装置などの3Dモデルと画像は、このゲーム用に Blender（Python の `bpy`）で作ったものです。
 - 人物の体と顔の形は、[MakeHuman / MPFB2](https://github.com/makehumancommunity/mpfb2) の公開データ（CC0 1.0）をもとに、服・髪・色をつけて作りました（データは Python パッケージ `anny` に同こんのもの）。
+- 村の地形は、京都府南丹市美山町「かやぶきの里」周辺の標高データと衛星画像を参考にしました。遊びやすいように縮め、道や家の配置は作り直しています（実在の村の正確な再現ではありません）。
+- 標高：[Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/)（Mapzen。SRTM などの公開データをまとめたもの）。衛星画像は配置の参考に見ただけで、ゲームには入れていません（Copernicus Sentinel-2）。
+- 文字は Google Fonts の Klee One、Zen Kaku Gothic New、Shippori Mincho B1（SIL Open Font License）。
 - 店名・地名・人物は架空です。
-- 作り直すときは `pip install bpy pillow numpy` のあと、`python tools/blender/models.py`、`models2.py`、`people.py`（`MPFB_DATA` に上のデータの場所を指定）を実行し、最後に `python tools/blender/slim.py assets/*.glb assets/people/*.glb` で軽くします。
+- 作り直すときは `pip install bpy pillow numpy` のあと、`python tools/blender/models.py`、`models2.py`、`models3.py`、`textures.py`、`people.py`（`MPFB_DATA` に上のデータの場所を指定）を実行し、最後に `python tools/blender/slim.py assets/*.glb assets/people/*.glb` で軽くします。
 - Three.js r160 を CDN（jsDelivr）から読み込みます。

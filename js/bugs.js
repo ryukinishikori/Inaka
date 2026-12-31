@@ -3,9 +3,9 @@ import * as THREE from './three.js';
 import { model } from './assets.js';
 import { time, weather } from './daynight.js';
 import { trunks } from './world.js';
-import { heightAt, riverZ, edgeDist } from './terrain.js';
+import { heightAt, riverZ, uv, edgeDist } from './terrain.js';
 
-const R = Math.random, rr = (a, b) => a + R() * (b - a), day = () => time.hour > 6.5 && time.hour < 17.5, night = () => time.hour > 19.2 || time.hour < 5.5, inPaddy = (x, z) => z > 74 && z < 184 && Math.abs(x) < 150;
+const R = Math.random, rr = (a, b) => a + R() * (b - a), day = () => time.hour > 6.5 && time.hour < 17.5, night = () => time.hour > 19.2 || time.hour < 5.5, inPaddy = (x, z) => { const [u, v] = uv(x, z); return v > 74 && v < 184 && Math.abs(u) < 150; };
 // where: tree=木の幹 / air=飛ぶ / ground=草むら
 export const BUGS = {
   minmin: { name: 'ミンミンゼミ', m: 'cicada', where: 'tree', when: () => time.hour > 6.5 && time.hour < 15, w: 3, note: '近づくと、ぴたっと鳴きやむ。' },

@@ -16,7 +16,7 @@ export class Rig {
       if (o.isBone) { const w = o.getWorldQuaternion(new Q()), pw = o.parent.getWorldQuaternion(new Q()); this.b[o.name] = { o, w, pi: pw.invert() }; P[o.name] = o.getWorldPosition(new V()); }
       if (o.isMesh) { o.castShadow = shadow; o.receiveShadow = true; o.boundingSphere = new THREE.Sphere(new V(0, .9, 0), 1.6); this.mesh = o; }
     });
-    this.arm = {};
+    this.rest = P; this.poles = {}; this.arm = {};
     for (const [s, g] of [['l', 1], ['r', -1]]) {
       const du = P['lowerarm_' + s].clone().sub(P['upperarm_' + s]).normalize(), dl = P['hand_' + s].clone().sub(P['lowerarm_' + s]).normalize();
       const A = new Q().setFromUnitVectors(du, new V(g * .13, -1, 0).normalize()), R = new Q().setFromUnitVectors(dl.applyQuaternion(A), new V(g * .03, -1, .16).normalize());
@@ -41,6 +41,20 @@ export class Rig {
     const ext = (t, s) => this.L1 * Math.cos(t + c.px) + this.L2 * Math.cos(t + s + c.px), y = seat !== null ? seat - this.hip.y + .09 : Math.max(ext(c.lt, c.ls), ext(c.rt, c.rs)) - this.L1 - this.L2;
     this.b.pelvis.o.position.copy(this.hip).add(new V(0, y + c.y, 0).applyQuaternion(this.hipP));
   }
+  /* 手足の先を決めた場所に届かせる（座標は、この人の足もとが原点・前が +z）
+     relax: 肩や腰の向きは apply() で決めたものを使う */
+  reach(up, low, end, target, pole, off = 0) {
+    const W = n => { const o = this.b[n].o; o.updateWorldMatrix(true, false); return this.root.worldToLocal(o.getWorldPosition(new V())); };
+    const A = W(up), R0 = this.rest, a = R0[up].distanceTo(R0[low]), b = R0[low].distanceTo(R0[end]) + off, d = target.clone().sub(A), L = Math.min(d.length(), (a + b) * .998); d.normalize();
+    const n = pole.clone().addScaledVector(d, -pole.dot(d)).normalize(), ca = (a * a + L * L - b * b) / (2 * a * L), mid = A.clone().addScaledVector(d, a * ca).addScaledVector(n, a * Math.sqrt(Math.max(0, 1 - ca * ca)));
+    const frame = (dir, p) => { const y = dir.clone().normalize(), x = new V().crossVectors(y, p).normalize(), z = new V().crossVectors(x, y); return new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); };
+    const rp = this.poles[up] ||= (() => { const m = R0[low].clone().sub(R0[up]); return pole.clone().addScaledVector(m.clone().normalize(), -pole.dot(m.clone().normalize())); })();
+    const turn = (n0, n1, dir, p) => frame(dir, p).multiply(frame(R0[n1].clone().sub(R0[n0]), rp).invert());
+    const D1 = turn(up, low, mid.clone().sub(A), n), D2 = turn(low, end, A.clone().addScaledVector(d, L).sub(mid), n), root = this.root.getWorldQuaternion(new Q()).invert();
+    const par = this.b[up].o.parent.getWorldQuaternion(new Q()).premultiply(root);                          // 親のいまの向き
+    this.b[up].o.quaternion.copy(par.invert()).multiply(D1).multiply(this.b[up].w); this.b[low].o.quaternion.copy(D1.clone().multiply(this.b[up].w).invert().multiply(this.b[low].o.parent === this.b[up].o ? new Q() : new Q())).multiply(D2).multiply(this.b[low].w); return D2.multiply(this.b[low].w);
+  }
+  setAbs(n, parentWorld, d) { this.b[n].o.quaternion.copy(parentWorld).invert().multiply(d).multiply(this.b[n].w); }   // 足首などを、世界に対して決まった向きに
   // 歩き・走り。v は秒速、sz は体の大きさ
   walk(dt, v, sz = 1, arms = true) {
     const step = Math.min(1, v / 1.5), run = Math.min(1, Math.max(0, (v - 2.6) / 2.6)); this.phase += dt * v * (3.7 - run * 1.5) / sz; const a = Math.sin(this.phase), b = Math.cos(this.phase), A = step * (.42 + .34 * run);
@@ -71,5 +85,12 @@ export const POSE = {
   float: t => ({ ...POSE.idle(t), lu: -1.4 + Math.sin(t * 7) * .5, ru: -1.4 - Math.sin(t * 6) * .5, lo: .7, ro: .7, lt: -.5 + Math.sin(t * 6) * .4, rt: -.5 - Math.sin(t * 6) * .4, ls: .9, rs: .9, y: .1 }),
   tele: t => ({ ...POSE.idle(t), lu: -1.45 + Math.sin(t * 2) * .05, ru: -1.45, lf: -.15, rf: -.15, lo: .1, ro: .1, hx: -.05 }),
   eat: t => ({ ...POSE.idle(t), ru: -1.0 + Math.sin(t * 5) * .08, rf: -1.9 + Math.sin(t * 5) * .15, ri: .5, lu: -.8, lf: -1.2, li: .4 }),
+  fold: t => ({ ...POSE.idle(t), lu: -.5, ru: -.42, lf: -1.72, rf: -1.82, li: 1.05, ri: 1.05, lo: .1, ro: .1, hx: -.06, lo2: -.12, ro2: -.12 }),
+  shoulder: t => ({ ...POSE.idle(t), ru: -.75, rf: -2.15, ri: .25, hx: -.04 }),
+  pray: t => ({ ...POSE.idle(t), ru: -.75, lu: -.75, rf: -1.35, lf: -1.35, ri: .62, li: .62, tx: .12, hx: .15 }),
+  drum: t => { const a = Math.sin(t * 12.566), b = Math.cos(t * 12.566); return { ...POSE.idle(t), lu: -1.5 - Math.max(0, a) * 1.1, ru: -1.5 - Math.max(0, -a) * 1.1, lf: -.6, rf: -.6, lt: -.35, rt: .25, ls: .45, rs: .15, tx: .06, ty: a * .22, hx: -.1, y: -Math.abs(b) * .02 }; },
+  bat: t => { const k = (t * .5) % 1, s = k < .7 ? -1 : k < .8 ? -1 + (k - .7) * 20 : 1 - (k - .8) * 10; return { ...POSE.idle(t), lu: -1.35, ru: -1.35, lf: -.7, rf: -.7, li: .5, ri: .5, ty: s * .95, tx: .1, lt: -.3, rt: .25, ls: .4, rs: .2, hy: -s * .5 }; },
+  toss: t => { const k = (t * .7) % 1, s = k < .6 ? k / .6 : 1 - (k - .6) / .4; return { ...POSE.idle(t), ru: -.6 - s * 2.1, rf: -1.1 + (k > .6 ? 1 : 0), lu: -.7, lf: -1.2, li: .5, ty: s * .35, tx: .12 - s * .2, lt: -.3, ls: .3, rt: .2, rs: .1 }; },
+  fishing: t => ({ ...POSE.idle(t), ru: -1.0 + Math.sin(t * 3) * .12, rf: -.55, lu: -.9, lf: -.85, li: .5, ri: .1, tx: -.18, lt: -.45, ls: .5, rt: .1, rs: .3 }),
   dead: () => ({ lu: -.2, ru: -.2 })
 };
