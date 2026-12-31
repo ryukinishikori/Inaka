@@ -1,5 +1,5 @@
 // すべての音をその場で作る（Web Audio）
-import { time } from './daynight.js';
+import { time, weather } from './daynight.js';
 import { riverZ, clamp, edgeDist } from './terrain.js';
 
 let ctx, master, noiseBuf, beds = {}, muted = false, next = {}, chimeDone = false;
@@ -19,6 +19,7 @@ export function startAudio() {
     beds.river = bed('lowpass', 850, .6); beds.river2 = bed('bandpass', 2300, .7); beds.wind = bed('lowpass', 260, .5);
     beds.cicada = bed('bandpass', 5200, 5, 62, .5);          // アブラゼミ（ジー）
     beds.minmin = bed('bandpass', 3900, 9, 105, .6);         // ミンミンゼミ（ふくらみは後で付ける）
+    beds.rain = bed('bandpass', 3000, .35); beds.rain2 = bed('lowpass', 700, .5);
     beds.cricket = bed('bandpass', 4600, 26, 17, .5);        // 夜の虫
   }
   resumeAudio();
@@ -90,18 +91,49 @@ function eveningChime() {         // 夕方5時のチャイム（オリジナル
   }
 }
 
+/* ---------- 遊びの音 ---------- */
+const now = () => ctx.currentTime, ready = () => ctx && ctx.state === 'running';
+function hiss(type, f, q, vol, len, f2, at = 0, attack = .004) {
+  const s = noiseSrc(), fl = filter(type, f, q), g = ctx.createGain(), t = now() + at; if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + len);
+  g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + len); s.connect(fl).connect(g).connect(master); s.start(t, Math.random() * 2); s.stop(t + len + .02);
+}
+const SFX = {
+  splash: () => { hiss('bandpass', 700, .8, .5, .5, 2600); hiss('lowpass', 500, 1, .5, .3); },
+  bigsplash: () => { hiss('lowpass', 900, .7, .9, .9, 300); hiss('bandpass', 1500, .6, .5, 1.3, 4000, .05); },
+  plip: (k = 1) => { const o = tone('sine', 500 * k, now(), .12, .16, master); o.frequency.exponentialRampToValueAtTime(1300 * k, now() + .1); hiss('bandpass', 2400, 1, .12, .12); },
+  swish: () => hiss('bandpass', 700, 1.2, .22, .22, 2600, 0, .06),
+  caught: () => [784, 988, 1319].forEach((f, i) => tone('triangle', f, now() + i * .08, .35, .1, master)),
+  miss: () => [330, 262].forEach((f, i) => tone('triangle', f, now() + i * .14, .25, .07, master)),
+  bite: () => { tone('square', 880, now(), .08, .05, master); tone('square', 1175, now() + .09, .12, .05, master); },
+  bell: () => { for (let i = 0; i < 9; i++) for (const f of [1850, 2470, 3300, 4120]) tone('sine', f * (1 + Math.random() * .03), now() + i * .09 + Math.random() * .03, .3, .045 * (1 - i * .08), master); hiss('bandpass', 3200, 2, .1, .8); },
+  clap: () => { for (const t of [0, .5]) { hiss('bandpass', 1300, 1.3, .8, .12, null, t); hiss('highpass', 2600, .7, .25, .05, null, t); } },
+  can: () => { hiss('lowpass', 300, 2, .8, .15); hiss('bandpass', 1500, 3, .3, .12, null, .12); tone('square', 210, now() + .1, .1, .06, master); },
+  pop: () => { tone('sine', 900, now(), .06, .2, master); hiss('highpass', 5000, .7, .12, .7, null, .05); },
+  coin: () => [2100, 2800].forEach((f, i) => tone('sine', f, now() + i * .07, .25, .07, master)),
+  pump: () => { tone('sawtooth', 95, now(), .16, .05, master); hiss('bandpass', 420, 4, .3, .3); hiss('bandpass', 1700, .8, .3, .9, 900, .22, .1); },
+  creak: () => { const o = tone('sawtooth', 260, now(), .3, .018, master, .08); o.frequency.linearRampToValueAtTime(330, now() + .3); },
+  bikebell: () => { for (let i = 0; i < 6; i++) tone('sine', i % 2 ? 2350 : 2790, now() + i * .055, .3, .07, master); },
+  spit: () => { hiss('bandpass', 1900, 2, .4, .07); tone('sine', 420, now(), .05, .1, master); },
+  spark: () => hiss('highpass', 3500 + Math.random() * 3000, 1, .08 + Math.random() * .07, .03 + Math.random() * .03),
+  whistle: () => { const o = tone('sine', 700, now(), 1.4, .025, master, .2); o.frequency.linearRampToValueAtTime(2100, now() + 1.3); },
+  boom: (d = 1) => { hiss('lowpass', 160, 1.2, 1.3 * d, 1.5, 45); hiss('lowpass', 600, .7, .35 * d, .5, 100); hiss('bandpass', 3800, .8, .05 * d, 1.6, null, .5, .3); },
+  thunder: () => hiss('lowpass', 130, .8, .8, 3, 40, 0, .3),
+  land: () => hiss('lowpass', 240, 1, .4, .12), hop: () => hiss('bandpass', 500, 1, .1, .09)
+};
+export const sfx = (n, ...a) => { if (ready()) SFX[n](...a); };
+
 let clock = 0;
 export function updateAudio(dt, p) {
   if (!ctx || ctx.state !== 'running') return;
   clock += dt;
-  const due = (k, a, b) => { if (next[k] === undefined) next[k] = clock + Math.random() * a; if (clock < next[k]) return false; next[k] = clock + a + Math.random() * (b - a); return true; };
+  const dry = 1 - weather.rain; const due = (k, a, b) => { if (next[k] === undefined) next[k] = clock + Math.random() * a; if (clock < next[k]) return false; next[k] = clock + a + Math.random() * (b - a); return true; };
   const river = clamp(1 - Math.abs(p.z - riverZ(p.x)) / 48), wood = .45 + .55 * clamp((edgeDist(p.x, p.z) - 100) / 110), field = p.z > 60 && p.z < 200 ? 1 : .35;
   if (due('bed', .25, .25)) {
-    setBed(beds.river, river * river * .26); setBed(beds.river2, river * river * .07); setBed(beds.wind, .07 + .04 * Math.sin(clock * .3));
-    setBed(beds.cicada, time.noon * wood * .26 * (.75 + .25 * Math.sin(clock * .23))); setBed(beds.cricket, time.night * .4 * (.55 + .45 * Math.sin(clock * 2.1)));
+    setBed(beds.rain, weather.rain * .2); setBed(beds.rain2, weather.rain * .25); setBed(beds.river, river * river * .26); setBed(beds.river2, river * river * .07); setBed(beds.wind, .07 + .04 * Math.sin(clock * .3));
+    setBed(beds.cicada, dry * time.noon * wood * .26 * (.75 + .25 * Math.sin(clock * .23))); setBed(beds.cricket, time.night * .4 * (.55 + .45 * Math.sin(clock * 2.1)));
   }
-  if (time.noon > .4 && due('min', 9, 17)) minmin(.6 * wood);
-  if (Math.max(time.evening, time.morning * .5) > .3 && due('hig', 2.5, 7)) higurashi(.055 * Math.max(time.evening, .5) * (.5 + wood * .5));
+  if (dry > .5 && time.noon > .4 && due('min', 9, 17)) minmin(.6 * wood);
+  if (dry > .5 && Math.max(time.evening, time.morning * .5) > .3 && due('hig', 2.5, 7)) higurashi(.055 * Math.max(time.evening, .5) * (.5 + wood * .5));
   if (time.night + time.evening * .4 > .3 && due('frog', .25, 1.3)) frog(.13 * field * Math.max(time.night, .4));
   if (Math.hypot(p.x + 30, p.z + 70) < 22 && due('furin', 2, 6)) furin();
   if (time.hour > 17 && time.hour < 17.3) { if (!chimeDone) { chimeDone = true; eveningChime(); } } else chimeDone = false;

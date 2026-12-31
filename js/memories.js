@@ -9,7 +9,7 @@ import { jingle } from './audio.js';
 export const SPOTS = [
   { id: 'bus', x: -58, z: -14.4, r: 1.7, name: 'バス停のベンチ', hint: '旅のはじまり。屋根の下でひと休み', text: '次のバスは、あと2時間こない。\nそれが、なんだかうれしかった。' },
   { id: 'dagashi', x: 10, z: -17.6, r: 2.2, name: '駄菓子屋の軒先', hint: '赤と白の日よけの下', text: '10円玉をにぎりしめて、\nいちばん長く悩んだ場所。' },
-  { id: 'tree', x: 14.5, z: -199, r: 2.8, name: '御神木のうら', hint: '石段の上の、いちばん大きな木', text: 'かくれんぼで、ここだけは\n最後まで見つからなかった。' },
+  { id: 'tree', x: 14.5, z: -199.2, r: 3, name: '御神木のうら', hint: '石段の上の、いちばん大きな木', text: 'かくれんぼで、ここだけは\n最後まで見つからなかった。' },
   { id: 'river', x: 0, z: riverZ(0) + 1.2, r: 2.2, under: true, name: '赤い橋の下', hint: '橋は渡るだけのものじゃない', text: '水がつめたくて、声がひびいて、\nぼくだけの部屋みたいだった。' },
   { id: 'sun', x: 115.5, z: -62, r: 2.6, name: 'ひまわりの部屋', hint: '背の高い黄色い花の、奥のほう', text: 'まわりはぜんぶ、ひまわり。\n空だけが、まるく見えた。' },
   { id: 'kakashi', x: 51, z: 129, r: 2.2, name: '田んぼのかかし', hint: '田んぼの中で、ずっと立っている人', text: '「きょうも暑いね」と言ったら、\n風で、うなずいてくれた。' },
@@ -29,9 +29,10 @@ export function buildMemories(scene) {
     s.y = surfaceAt(s.x, s.z, s.under ? -2 : 20).y;
     m.position.set(s.x, s.y + 1.1, s.z); m.visible = false; scene.add(m); marks.push(m);
   }
-  render();
+  onFound();
 }
-function toast(title, text, sec = 6.5) {
+let onFound = () => {}; export const setOnFound = f => { onFound = f; }; export const isFound = id => found.has(id);
+export function toast(title, text, sec = 6.5) {
   const t = $('toast'); t.textContent = '';
   const b = document.createElement('b'); b.textContent = title; t.append(b, text);
   t.classList.add('on'); clearTimeout(timer); timer = setTimeout(() => t.classList.remove('on'), sec * 1000);
@@ -45,16 +46,7 @@ export function updateMemories(now) {
     if (done || d > s.r || Math.abs(p.y - s.y) > .9) return;
     found.add(s.id);
     try { localStorage.setItem(KEY, JSON.stringify([...found])); } catch { /* 保存できなくても遊べる */ }
-    render(); jingle(); toast('思い出：' + s.name, s.text);
+    onFound(); jingle(); toast('思い出：' + s.name, s.text);
     if (found.size === SPOTS.length) setTimeout(() => toast('手帳がいっぱいになった', 'ぜんぶ、ちゃんと覚えていた。\nさあ、もうすこし遠まわりして帰ろう。', 9), 7500);
   });
-}
-function render() {
-  $('count').textContent = `${found.size}/${SPOTS.length}`;
-  $('list').replaceChildren(...SPOTS.map(s => {
-    const li = document.createElement('li'), ok = found.has(s.id);
-    if (ok) { const b = document.createElement('b'); b.textContent = s.name; li.append(b, document.createElement('br'), s.text.replace('\n', '')); }
-    else { li.className = 'no'; li.textContent = '？？？　' + s.hint; }
-    return li;
-  }));
 }

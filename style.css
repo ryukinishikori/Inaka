@@ -17,7 +17,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8cc8e8;overscroll-beh
 button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:#fff8e6e6;color:#4a3b2a;
  pointer-events:auto;touch-action:manipulation;cursor:pointer}
 button:active{background:#ffe3a0}
-#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24%);transform:translate(-50%,12px);
+#toast{z-index:3;position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 66px);transform:translate(-50%,-12px);
  width:min(86vw,440px);padding:16px 20px;border-radius:14px;background:#fff8e6f2;text-align:center;line-height:1.8;font-size:16px;
  opacity:0;transition:.6s;pointer-events:none;white-space:pre-line}
 #toast.on{opacity:1;transform:translate(-50%,0)}
@@ -38,3 +38,16 @@ button:active{background:#ffe3a0}
 #title h1{font-size:clamp(36px,11vmin,72px);margin:0 0 .5em;letter-spacing:.1em;line-height:1.35}
 #msg{font-size:18px;margin:0 20px}
 .how{font-size:14px;line-height:1.9;margin-top:2em}
+
+#act,#sub{position:fixed;border-radius:50%;padding:6px;line-height:1.25;touch-action:none;background:#fff8e6d9;border:3px solid #ffffffb0}
+#act{width:98px;height:98px;right:calc(env(safe-area-inset-right) + 20px);bottom:calc(env(safe-area-inset-bottom) + 28px);font-size:14px;font-weight:bold;word-break:keep-all;line-break:strict}
+#sub{width:66px;height:66px;right:calc(env(safe-area-inset-right) + 126px);bottom:calc(env(safe-area-inset-bottom) + 20px);font-size:11px;white-space:nowrap}
+#act.hot{background:#ffd977f2;border-color:#fff}
+#act:active,#sub:active{transform:scale(.94)}
+#hint{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 168px);transform:translateX(-50%);color:#fff;font-weight:bold;font-size:16px;text-shadow:0 1px 5px #000c,0 0 2px #000;pointer-events:none;width:92vw;text-align:center}
+#gauge{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 142px);transform:translateX(-50%);width:min(56vw,300px);height:16px;border-radius:9px;background:#0007;border:2px solid #fff;pointer-events:none;overflow:hidden}
+#gaugeIn{height:100%;width:0;background:linear-gradient(90deg,#8fd08a,#ffd05a 70%,#ff8a4a)}
+#gaugeMark{position:absolute;top:0;bottom:0;width:5px;margin-left:-2px;background:#fff}
+@media (orientation:landscape){#hint{bottom:calc(env(safe-area-inset-bottom) + 58px)}#gauge{bottom:calc(env(safe-area-inset-bottom) + 30px);width:34vw}#toast{top:calc(env(safe-area-inset-top) + 58px);padding:10px 18px;line-height:1.6}}
+.tabs{display:flex;gap:6px;padding-bottom:8px}.tabs button{flex:1;padding:0 4px;background:#efe3c4}.tabs button.on{background:#ffd977;font-weight:bold}
+#book,#title{z-index:5}

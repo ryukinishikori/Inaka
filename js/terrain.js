@@ -22,7 +22,7 @@ function shape(x, z) {
   const rz = riverZ(x);
   const gap = Math.max(0, -15 - z, z - (rz + 8)); // 道と川が通る谷
   const m = smooth(205, 370, d) * smooth(4, 90, gap);
-  let h = m * (72 + 20 * noise(x, z)) + smooth(200, 230, d) * smooth(4, 40, gap) * (1.2 + noise(x * 2, z * 2));
+  let h = m * (74 + 22 * noise(x, z) + 9 * noise(x * 2.7 + 40, z * 2.7)) + smooth(200, 230, d) * smooth(4, 40, gap) * (1.2 + noise(x * 2, z * 2));
   const r = Math.hypot(x - SHRINE.x, z - SHRINE.z);
   h = Math.max(h * smooth(20, 40, r), SHRINE.h * clamp((SHRINE.r1 - r) / (SHRINE.r1 - SHRINE.r0)));
   h -= 1.5 * (1 - smooth(3, 6.5, Math.abs(z - rz)));
@@ -54,28 +54,11 @@ export function heightAt(x, z) {
   return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
 }
 
-export function buildTerrain(scene) {
-  const pos = [], col = [], idx = [], c = new THREE.Color(), c2 = new THREE.Color();
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const x = xs[i], z = zs[j], h = H[j * nx + i];
-    pos.push(x, h, z);
-    c.set(0x8fbf5f).lerp(c2.set(0x73a94e), clamp(.5 + noise(x * 3, z * 3) * .4));
-    c.lerp(c2.set(0x4f8446), smooth(208, 250, edgeDist(x, z)) * .9);
-    c.lerp(c2.set(0xb9ad88), 1 - smooth(3.5, 6, Math.abs(z - riverZ(x))));
-    if (Math.hypot(x, z - SHRINE.z) < 20) c.set(0xcbbf98);
-    c.offsetHSL(0, 0, rnd(-.015, .015));
-    col.push(c.r, c.g, c.b);
-  }
-  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
-    const a = j * nx + i, b = a + 1, e = a + nx, d = e + 1;
-    idx.push(a, e, b, b, e, d);
-  }
+export function buildTerrain(scene, material) {
+  const pos = [], idx = [];
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) pos.push(xs[i], H[j * nx + i], zs[j]);
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, e = a + nx, d = e + 1; idx.push(a, e, b, b, e, d); }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  const mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
-  mesh.receiveShadow = true;
-  scene.add(mesh);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const mesh = new THREE.Mesh(g, material); mesh.receiveShadow = true; scene.add(mesh);
 }

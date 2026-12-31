@@ -8,6 +8,7 @@
 <title>ぼくの夏の帰り道</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -20,10 +21,15 @@
     <button id="muteBtn" aria-label="音の切り替え">音 オン</button>
   </div>
 </div>
+<div id="hint" hidden></div>
+<div id="gauge" hidden><div id="gaugeIn"></div><div id="gaugeMark" hidden></div></div>
+<button id="sub">ジャンプ</button>
+<button id="act">あみをふる</button>
 <div id="toast" role="status"></div>
 <div id="book" hidden>
   <div class="page">
     <h2>ぼくの手帳</h2>
+    <div class="tabs"><button data-t="mem">思い出</button><button data-t="bug">虫</button><button data-t="fish">魚</button><button data-t="fun">あそび</button></div>
     <ol id="list"></ol>
     <div class="row">
       <button id="homeBtn">バス停にもどる</button>
@@ -34,7 +40,7 @@
 <div id="title">
   <h1>ぼくの夏の<br>帰り道</h1>
   <p id="msg">よみこみ中…</p>
-  <p class="how">左がわをさわって うごかすと 歩く<br>右がわを なぞると まわりを見る</p>
+  <p class="how">左がわをさわって うごかすと 歩く<br>右がわを なぞると まわりを見る<br>右下のボタンで 虫とり・釣り・いろんな遊び</p>
 </div>
 <script type="module">
   const msg = document.getElementById('msg');
