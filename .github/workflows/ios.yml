@@ -52,6 +52,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: ios/archive.sh
+      - name: 送信に使う命令が この Xcode に あるか
+        run: |
+          xcodebuild -help | grep -E 'authenticationKey(Path|ID|IssuerID)' | head -3
+          xcodebuild -help | grep -E 'app-store-connect|destination : ' | head -3
+          xcrun altool --help 2>&1 | grep -E 'upload-app|upload-package|API_PRIVATE_KEYS_DIR' | head -4 || true
 
   testflight:
     name: TestFlight に送る
@@ -93,8 +98,13 @@ jobs:
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict></plist>
           PLIST
-          xcodebuild -exportArchive -archivePath build/Natsu.xcarchive -exportPath build/out -exportOptionsPlist build/export.plist \
-            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID")
+          if xcodebuild -exportArchive -archivePath build/Natsu.xcarchive -exportPath build/out -exportOptionsPlist build/export.plist "${AUTH[@]}"; then echo '✓ 送りました'; exit 0; fi
+          echo '::warning::1つ目の送り方が だめだったので、いちど ファイルにしてから 送りなおします'
+          /usr/libexec/PlistBuddy -c 'Set :destination export' build/export.plist
+          xcodebuild -exportArchive -archivePath build/Natsu.xcarchive -exportPath build/ipa -exportOptionsPlist build/export.plist "${AUTH[@]}"
+          mkdir -p "$RUNNER_TEMP/keys"; cp "$RUNNER_TEMP/key.p8" "$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8"
+          API_PRIVATE_KEYS_DIR="$RUNNER_TEMP/keys" xcrun altool --upload-app -t ios -f build/ipa/*.ipa --apiKey "$KEY_ID" --apiIssuer "$ISSUER_ID"
       - name: 鍵を消す
         if: always()
-        run: rm -f "$RUNNER_TEMP/key.p8"
+        run: rm -rf "$RUNNER_TEMP/key.p8" "$RUNNER_TEMP/keys"
