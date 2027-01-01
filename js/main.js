@@ -2,7 +2,7 @@
 import * as THREE from './three.js';
 import { loadAssets, DATA, captureEnv } from './assets.js';
 import { quality } from './ground.js';
-import { buildWorld, updateWorld } from './world.js';
+import { buildWorld, updateWorld, thin } from './world.js';
 import { buildPlayer, updatePlayer, goHome, player, cam } from './player.js';
 import { resetInput } from './input.js';
 import { view, onLayout, goLandscape } from './view.js';
@@ -103,8 +103,8 @@ addEventListener('pointerup', audio.resumeAudio);   // iPhoneで音が止まっ�
 function tick(dt, real, now) {
   const go = playing && !bookOpen && !winOpen(); if (winOpen()) dt = 0;
   updatePlayer(dt, camera, go);
-  const film = events.cine(camera, dt); updateTime(go && !events.busy() && !play.inGame() ? Math.min(real, .25) : 0, now / 1000, player.pos, camera, renderer.domElement.height); updateOmen(dt, now / 1000, camera, player.pos.x > 900);
-  updateWorld(now / 1000, camera, film ? camera.position : player.pos);
+  const film = events.cine(camera, dt); const h0 = time.hour; updateTime(go && !events.busy() && !play.inGame() ? Math.min(real, .25) : 0, now / 1000, player.pos, camera, renderer.domElement.height); if (h0 >= 28 && time.hour < 6) { events.newDay(); diary.newDay(); life.day++; saveLife(); } updateOmen(dt, now / 1000, camera, player.pos.x > 900);
+  thin.raid = events.busy(); updateWorld(now / 1000, camera, film ? camera.position : player.pos);
   if (go) updateMemories(now / 1000);
   play.updatePlay(dt, now / 1000, camera, renderer.domElement.height, go); camera.updateMatrixWorld(); events.updateHud(dt, now / 1000, camera);
   if (playing) { audio.updateAudio(dt, player.pos); watchSpeed(real); }
@@ -127,7 +127,7 @@ function tune() {
 function frame(now) {
   requestAnimationFrame(frame); if (now - last < 1000 / cap() - 5) return;
   const real = (now - last) / 1000, dt = Math.min(.05, Math.max(0, real)); last = now;
-  const h0 = time.hour; tick(dt * pace.step(real), real, now); if (h0 >= 28 && time.hour < 6) { diary.newDay(); life.day++; saveLife(); }
+  tick(dt * pace.step(real), real, now);
   const c = clockText(); if (c !== clock) $('clock').textContent = clock = c;
   const shot = diary.due(); if (shot) { try { if (shot.kind === 'asis') paintFrame(now); else { const boy = player.bones.body, v = boy.visible; portrait(shot); if (shot.kind === 'zoo') boy.visible = false; look.inside = player.pos.x > 900; draw(scene, lens, now / 1000); boy.visible = v; } diary.take(shot, renderer.domElement); } catch (e) { console.warn(e); } } pumpSketch(shot ? 1 : bookOpen ? 40 : Math.min(25, Math.max(4, real * 180)));
   // 影は、じっとしているときと 戦いの ときは 1コマおきに 描きなおす
