@@ -1,6 +1,7 @@
 // 時間の流れ：約10分で朝→昼→夕方→夜（夏の昼が長い）
 import * as THREE from './three.js';
 import { farMat, cloudMats, lights } from './world.js';
+import { cityNight } from './citytex.js';
 import { MAT, CAST, wind } from './assets.js';
 import { sky } from './ground.js';
 import { look } from './post.js';
@@ -77,7 +78,7 @@ export function buildSky(s, sunLight, hemiLight) {
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('size', new THREE.Float32BufferAttribute(z, 1));
     const m = new THREE.Points(g, spot(blink)); m.frustumCulled = false; scene.add(m); return m;
   };
-  glow = points(lights, false);
+  glow = points(lights, false); lit = L => { if (more) { scene.remove(more); more.geometry.dispose(); more.material.dispose(); } more = L.length ? points(L, false) : null; };
   // 蛍：川ぞいと田んぼ
   const f = [];
   for (let i = 0; i < 420; i++) {
@@ -96,6 +97,7 @@ export function buildSky(s, sunLight, hemiLight) {
   pools.frustumCulled = false; scene.add(pools);
 }
 
+let more = null, lit = () => {}; export const cityLights = L => lit(L);        // 町づくりで ふえた 明かり
 const DARK = new THREE.Color(0x14110d); let lastN = 0; const dtReal = n => { const d = clamp(n - lastN, 0, .1); lastN = n; return d; };
 export function updateTime(dt, now, player, camera, height) {
   time.sec = (time.sec + dt) % DAY;
@@ -144,7 +146,7 @@ export function updateTime(dt, now, player, camera, height) {
   MAT.shoji.emissiveIntensity = lamp * 1.1; MAT.glass.emissiveIntensity = lamp * .75; MAT.glowbox.emissiveIntensity = lamp * 2.2; MAT.vending.emissiveIntensity = .2 + lamp * 1.1;
   for (const n of CAST) MAT['p_' + n].emissiveIntensity = Math.max(.25, sky.amb.value);
   for (const n of ['carbody', 'glass2', 'hull', 'glassufo', 'glass']) MAT[n].reflectivity = MAT[n].userData.r * sky.amb.value;
-  glow.material.uniforms.amt.value = lamp; glow.visible = pools.visible = lamp > .01 && !inn;
+  if (more) { more.material.uniforms.amt.value = lamp; more.material.uniforms.h.value = height; more.visible = lamp > .01 && !inn; } cityNight(lamp, sky.amb.value); glow.material.uniforms.amt.value = lamp; glow.visible = pools.visible = lamp > .01 && !inn;
   pools.material.color.setScalar(lamp * .11);
   flies.material.uniforms.amt.value = night * (1 - firefly.off) * (1 + firefly.k * .5); flies.material.uniforms.odd.value = firefly.k; flies.visible = night > .02 && !inn;
   glow.material.uniforms.h.value = flies.material.uniforms.h.value = height;

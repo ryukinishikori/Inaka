@@ -5,7 +5,7 @@ export const LS = {
 };
 export const MAXHP = 100;
 const s = LS.get('natsu-life', {}), num = (v, d, a, b) => Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d, list = v => Array.isArray(v) ? v : [];
-export const life = { yen: num(s.yen, 300, 0, 9999999), hp: num(s.hp, MAXHP, 20, MAXHP), food: num(s.food, 70, 0, 100), cars: list(s.cars).filter(k => typeof k === 'string'), car: typeof s.car === 'string' ? s.car : null, graves: list(s.graves).filter(g => g && typeof g.t === 'string').slice(-24), wins: num(s.wins, 0, 0, 9999), loses: num(s.loses, 0, 0, 9999), day: num(s.day, 1, 1, 9999) };
+export const life = { yen: num(s.yen, 300, 0, 9999999), hp: num(s.hp, MAXHP, 20, MAXHP), food: num(s.food, 70, 0, 100), cars: list(s.cars).filter(k => typeof k === 'string'), car: typeof s.car === 'string' ? s.car : null, graves: list(s.graves).filter(g => g && typeof g.t === 'string').slice(-24), wins: num(s.wins, 0, 0, 9999), loses: num(s.loses, 0, 0, 9999), day: num(s.day, 1, 1, 9999), city: (c => ({ done: list(c.done).filter(k => typeof k === 'string'), broken: list(c.broken).filter(k => typeof k === 'string'), rob: c.rob && typeof c.rob === 'object' && !Array.isArray(c.rob) ? c.rob : {}, paid: num(c.paid, 0, 0, 9999), put: num(c.put, 0, 0, 1e9) }))(s.city && typeof s.city === 'object' ? s.city : {}) };
 let dirty = false; const subs = [];
 export const onLife = f => { subs.push(f); f(); };
 export const saveLife = () => { for (const f of subs) f(); if (dirty) return; dirty = true; setTimeout(() => { dirty = false; LS.set('natsu-life', life); }, 400); };

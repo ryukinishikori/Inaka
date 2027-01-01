@@ -54,6 +54,8 @@ let R = []; const on = (r, d) => { let i = r.hint || 1; while (i < r.length - 1 
 function buildCars() {
   R = routes(); for (const [kind, color, r, d, v, len] of [['bus', null, 2, 120, 9, 8], ['sedan', 'silver', 0, 60, 12, 4.2], ['keicar', 'pink', 3, 90, 10.5, 3.4], ['keitora', 'white', 4, 30, 9, 3.4], ['van', 'green', 1, 200, 11, 4.4], ['delivery', 'white', 6, 160, 10, 6]]) { const c = { kind, g: makeCar(kind, color), r, d, v, max: v, len, stop: 0, wait: 0, done: false, x: 0, z: 0, a: 0 }; c.a = undefined; cars.push(c); }
 }
+// 町が 大きくなると、車が ふえる
+export function moreCars(n) { const K = [['sedan', 4.2, 12], ['van', 4.4, 11], ['keicar', 3.4, 10.5], ['delivery', 6, 10]]; for (let i = 0; i < n; i++) { const [kind, len, v] = K[(cars.length + i) % 4], r = [0, 2, 3, 5, 1, 4][(cars.length + i) % 6], c = { kind, g: makeCar(kind, pick(COL)), r, d: 40 + (cars.length * 73) % 260, v, max: v, len, stop: 0, wait: 0, done: false, x: 0, z: 0 }; c.a = undefined; cars.push(c); } }
 const busStop = props => props.bus;
 function updateCars(dt, people, alarm) {
   const pl = player.pos, night = time.night; beamM.opacity = Math.max(night, time.evening * .5) * .5;

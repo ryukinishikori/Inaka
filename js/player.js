@@ -104,6 +104,7 @@ function animate(dt) {
   else if (player.car) { g.set(POSE.drive(t), 20, dt); seat = .98; }
   else if (player.pose === 'sit') { g.set(POSE.sit(t), 14, dt); seat = .43; }
   else if (player.pose === 'floor') { g.set({ ...POSE.sit(t), lt: -1.75, rt: -1.75, ls: 2.3, rs: 2.3, lo2: .55, ro2: .55 }, 14, dt); seat = .1; }
+  else if (player.pose === 'seiza') { g.set(POSE.seiza(t), 14, dt); seat = .13; }
   else if (player.pose === 'lie') { g.set({ ...POSE.idle(t), lt: 0, rt: 0 }, 14, dt); roll = -1.53; piv = 0; }
   else if (player.bike) { g.set({ ...POSE.sit(t), lt: -1, rt: -1, tx: .34 + Math.min(.12, v * .012), px: .12, hx: -.3, hy: ride.steer * .6, tz: Math.sin(props.bike.userData.c || 0) * .02 }, 20, dt); seat = seatY - .055; }
   else if (player.air) { g.set({ lt: -.9, rt: .1, ls: 1.1, rs: .7, lu: -2.2, ru: -1.7, lf: -.4, rf: -.5, lo: .5, ro: .4, tx: .1, y: .06 }, 14, dt); if (player.flip > 0) { player.flip = Math.max(0, player.flip - dt * 2.4); roll = (1 - player.flip) * 6.283; } }

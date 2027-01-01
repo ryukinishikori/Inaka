@@ -18,7 +18,7 @@ const ROOF = { k: [.62, .64, .68], g: [1.25, 1.28, 1.3], n: [.5, .68, 1.2], b: [
 function bake(geo, mat, m, tint, x = m.elements[12], z = m.elements[14]) {
   let t = ONE; if (wallMat && mat === 'clean') { mat = wallMat; if (wallTint) t = wallTint; } if (mat === 'roof') { mat = 'kawara'; t = ROOF[tint] || (Array.isArray(tint) ? ONE : ROOF.k); } else if (mat === 'carbody' && Array.isArray(tint)) t = tint; else if (Array.isArray(tint) && tint.all) t = tint;
   const S = tiny ? 48 : 125, k = mat + (tiny ? 't|' : '|') + Math.floor(x / S) + ',' + Math.floor(z / S); if (!bins.has(k)) bins.set(k, { mat, tiny, p: [], n: [], u: [], c: [], i: [], k: 0 });
-  const b = bins.get(k), { position: P, normal: N, uv: U, color: C } = geo.attributes; nm.getNormalMatrix(m);
+  const b = bins.get(k), { position: P, normal: N, uv: U, color: C } = geo.attributes; nm.getNormalMatrix(m); rec?.push({ b, a: b.k, n: P.count });
   for (let i = 0; i < P.count; i++) {
     v.fromBufferAttribute(P, i).applyMatrix4(m); b.p.push(v.x, v.y, v.z); v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); b.n.push(v.x, v.y, v.z);
     b.u.push(U ? U.getX(i) : 0, U ? U.getY(i) : 0); C ? b.c.push(C.getX(i) * t[0], C.getY(i) * t[1], C.getZ(i) * t[2]) : b.c.push(t[0], t[1], t[2]);
@@ -28,7 +28,9 @@ function bake(geo, mat, m, tint, x = m.elements[12], z = m.elements[14]) {
 }
 const UP = new THREE.Vector3(0, 1, 0), mtx = (x, y, z, ry = 0, s = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, ry), Array.isArray(s) ? new THREE.Vector3(...s) : new THREE.Vector3(s, s, s));
 function lamp(...l) { for (const o of l) { const g = H(o.x, o.z); lights.push({ ...o, y: g + o.y, py: g }); } }   // y は地面からの高さ
-export function place(name, x, z, ry = 0, y, s = 1, tint) { const m = mtx(x, y ?? H(x, z), z, ry, s); for (const g of GEO[name]) bake(g.geo, g.mat, m, tint); shadeOf(name, x, z, ry, Array.isArray(s) ? s[0] : s); }
+// 置いた物が、まとめた形の どこからどこまでか を おぼえておく（町づくりで 消す・こわす・なおす ため）
+let rec = null; export const placed = [], homes = [], inst = [];
+export function place(name, x, z, ry = 0, y, s = 1, tint) { const m = mtx(x, y ?? H(x, z), z, ry, s); rec = []; for (const g of GEO[name]) bake(g.geo, g.mat, m, tint); placed.push({ name, x, z, parts: rec }); rec = null; shadeOf(name, x, z, ry, Array.isArray(s) ? s[0] : s); }
 const foot = {}, shades = [];
 function shadeOf(name, x, z, r, s) {                                // 置いた物の床の広さから、足もとの暗がりを決める
   const b = foot[name] ||= GEO[name].reduce((b, g) => { g.geo.computeBoundingBox(); return b.union(g.geo.boundingBox); }, new THREE.Box3()), w = b.max.x - b.min.x, d = b.max.z - b.min.z, h = b.max.y; if (w * d < .5 || h < .4 || name === 'truss' || name === 'tower' || name === 'track') return;
@@ -40,9 +42,9 @@ function shade(g) {
 }
 const FLAT = ['asphalt', 'vinyl', 'line', 'ring', 'sand', 'net', 'yline', 'walk'];
 function flush() {
-  for (const { mat, tiny, p, n, u, c, i } of bins.values()) {
+  for (const B of bins.values()) { const { mat, tiny, p, n, u, c, i } = B;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(i);
-    const m = new THREE.Mesh(g, MAT[mat]); m.castShadow = !FLAT.includes(mat); m.receiveShadow = true; scene.add(m); if (tiny) { g.computeBoundingSphere(); details.push(m); }
+    const m = new THREE.Mesh(g, MAT[mat]); m.castShadow = !FLAT.includes(mat); m.receiveShadow = true; scene.add(m); B.mesh = m; B.p = B.n = B.u = B.c = B.i = null; if (tiny) { g.computeBoundingSphere(); details.push(m); }
   }
   bins.clear();
 }
@@ -53,7 +55,7 @@ function slab(mat, w, h, d, x, y, z, rx = 0, k = 1.6, ry = 0, tint) {      // �
 }
 function instanced(name, list, cell = 60, shadow = true) {
   const items = list.map(t => ({ ...t, y: t.y ?? H(t.x, t.z) })), groups = new Map(); for (const t of items) { const k = Math.floor(t.x / cell) + ',' + Math.floor(t.z / cell); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); }
-  for (const g of groups.values()) for (const { geo, mat } of GEO[name]) { const m = new THREE.InstancedMesh(geo, MAT[mat], g.length); g.forEach((t, i) => m.setMatrixAt(i, mtx(t.x, t.y, t.z, t.ry, t.s))); m.computeBoundingSphere(); m.castShadow = shadow; m.receiveShadow = true; scene.add(m); }
+  for (const g of groups.values()) for (const { geo, mat } of GEO[name]) { const m = new THREE.InstancedMesh(geo, MAT[mat], g.length); g.forEach((t, i) => m.setMatrixAt(i, mtx(t.x, t.y, t.z, t.ry, t.s))); m.computeBoundingSphere(); m.castShadow = shadow; m.receiveShadow = true; scene.add(m); inst.push({ m, g }); }
 }
 
 /* ---------- 線と面 ---------- */
@@ -195,8 +197,8 @@ const SIDE = [[.92, .92, .9], [.9, .80, .64], [.60, .63, .66], [.66, .74, .80], 
 const PICK = { 1: [['h7a', 7, 8], ['h9c', 9, 8], ['h15b', 15, 8.5]], 2: [['h7b', 7.5, 8.5], ['h9a', 9, 8.5], ['h9b', 9.5, 8.5], ['h11a', 11, 8.5], ['h11b', 11.5, 8.5], ['h13a', 13, 8.5], ['h15a', 15, 8.5]] };
 function houses() {
   const taken = (x, z, e) => HOUSES.some(h => Math.abs(x - h.x) < h.w / 2 + e && Math.abs(z - h.z) < h.d / 2 + e), clear = (x, z, e = 1.4) => !taken(x, z, e) && roadDist(x, z) > e && !inField(x, z, .5) && !inLot(x, z, .5) && !parked.some(p => Math.hypot(p[0] - x, p[1] - z) < 2.6);
-  for (const h of HOUSES) {
-    const isHome = Math.hypot(h.x - HO.x, h.z - HO.z) < 2, L = PICK[h.fl], [n, w, d] = isHome ? ['h11a', 11, 8.5] : L.reduce((a, b) => Math.abs(b[1] - h.w) + rnd(.8) < Math.abs(a[1] - h.w) ? b : a), g = H(h.x, h.z); { const q = rnd(); wallMat = isHome || q < .34 ? null : q < .86 ? 'siding' : 'boards'; wallTint = wallMat === 'siding' ? SIDE[Math.floor(rnd(SIDE.length))] : null; } place(n, h.x, h.z, 0, g - .05, [h.w / w, 1, h.d / d], h.roof); wallMat = null; around(h, h.w / w * (w - 1.1) / 2, h.d / d * (d - 1.3) / 2, g, isHome); addBox(h.x, h.z, h.w - 1, h.d - 1.2, h.fl > 1 ? 7 : 4.5); keepOut.push([h.x, h.z, Math.max(h.w, h.d) / 2 + 1.2]);
+  for (const h of HOUSES) { const first = placed.length;
+    const isHome = Math.hypot(h.x - HO.x, h.z - HO.z) < 2, L = PICK[h.fl], [n, w, d] = isHome ? ['h11a', 11, 8.5] : L.reduce((a, b) => Math.abs(b[1] - h.w) + rnd(.8) < Math.abs(a[1] - h.w) ? b : a), g = H(h.x, h.z); { const q = rnd(); wallMat = isHome || q < .34 ? null : q < .86 ? 'siding' : 'boards'; wallTint = wallMat === 'siding' ? SIDE[Math.floor(rnd(SIDE.length))] : null; } place(n, h.x, h.z, 0, g - .05, [h.w / w, 1, h.d / d], h.roof); wallMat = null; around(h, h.w / w * (w - 1.1) / 2, h.d / d * (d - 1.3) / 2, g, isHome); homes.push({ h, g, isHome, L: placed.slice(first), box: addBox(h.x, h.z, h.w - 1, h.d - 1.2, h.fl > 1 ? 7 : 4.5) }); keepOut.push([h.x, h.z, Math.max(h.w, h.d) / 2 + 1.2]);
     lamp({ x: h.x + (rnd() < .5 ? -1 : 1) * h.w * .2, y: 1.5, z: h.z + h.d / 2, size: 5.5, color: 0xffa550, pool: 5 }); if (h.fl > 1 && rnd() < .6) lamp({ x: h.x + h.w * .2, y: 4.6, z: h.z + h.d / 2 - .4, size: 4, color: 0xffc070, pool: 0 }); if (isHome) continue;
     // 庭先：車・塀・生けがき・物干し
     const s = rnd() < .5 ? -1 : 1, cz = h.z + h.d / 2 + 2.6; if (rnd() < .5 && clear(h.x + s * h.w * .3, cz) && clear(h.x + s * h.w * .3, cz + 1.6, .6)) parkCar(h.x + s * h.w * .3, cz, rnd(-.06, .06) + (rnd() < .5 ? N : 0)); else if (rnd() < .6 && clear(h.x + s * (h.w / 2 + 1.7), h.z, 1)) parkCar(h.x + s * (h.w / 2 + 1.7), h.z + 1, rnd() < .5 ? N : 0);

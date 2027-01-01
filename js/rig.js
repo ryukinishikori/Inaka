@@ -67,6 +67,7 @@ export class Rig {
 export const POSE = {
   idle: t => ({ lt: 0, rt: 0, ls: .03, rs: .03, lu: Math.sin(t * 1.4) * .03, ru: -Math.sin(t * 1.3) * .03, lf: -.18, rf: -.18, lo: .03, ro: .03, li: 0, ri: 0, tx: Math.sin(t * 1.4) * .012, ty: Math.sin(t * .4) * .05, tz: 0, hx: 0, px: 0, py: 0, pz: 0, y: 0, lo2: -.07, ro2: -.07 }),
   talk: t => ({ ...POSE.idle(t), ru: -.55 + Math.sin(t * 3.1) * .18, rf: -1.15 + Math.sin(t * 4.3) * .25, ro: .12, hx: Math.sin(t * 3.3) * .06, hz: Math.sin(t * 1.7) * .05 }),
+  seiza: t => ({ ...POSE.idle(t), lt: -1.5, rt: -1.5, ls: 2.98, rs: 2.98, lu: -.5, ru: -.5, lf: -.55, rf: -.55, li: .3, ri: .3, tx: .22, hx: .5 }),
   sit: t => ({ ...POSE.idle(t), lt: -1.5, rt: -1.5, ls: 1.45, rs: 1.45, lu: -.45, ru: -.45, lf: -.75, rf: -.75, li: .35, ri: .35, tx: .05 }),
   drive: t => ({ ...POSE.sit(t), lu: -.95, ru: -.95, lf: -.5, rf: -.5, li: .2, ri: .2, tx: .1 }),
   crouch: t => ({ ...POSE.idle(t), lt: -1.95, rt: -1.95, ls: 2.35, rs: 2.35, lu: -.9, ru: -1.0, lf: -.6, rf: -.4 + Math.sin(t * 2) * .05, tx: .35, hx: -.1, px: .15 }),

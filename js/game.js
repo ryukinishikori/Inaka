@@ -37,7 +37,7 @@ export class Game {
     if (this.over) return; this.over = true; if (v !== null && v !== undefined) this.score = v; else if (v === null) this.score = null; this.st = 'end'; this.ct = this.def.wait ?? 1.3; player.auto = 0; player.lock = true; show('gmAsk', false); show('gmLane', false); this.env.gauge(null); this.env.mark(null); this.env.hint(''); this.pop(v === null ? 'ざんねん！' : 'おわり！'); sfx('whistle2');
   }
   result() {
-    const d = this.def, v = this.score, m = medalOf(d, v), old = this.env.rec(d.id), best = v !== null && (!old.n || (d.low ? v < old.b : v > old.b)), yen = PAY[m] + (best && old.n ? 50 : 0); this.st = 'result'; show('gm', false); this.env.save(d.id, v, m); earn(yen); sfx(m ? 'medal' : 'lose');
+    const d = this.def, v = this.score, m = medalOf(d, v), old = this.env.rec(d.id), best = v !== null && (!old.n || (d.low ? v < old.b : v > old.b)), yen = Math.round((PAY[m] + (best && old.n ? 50 : 0)) * (this.env.boost?.() || 1) / 10) * 10; this.st = 'result'; show('gm', false); this.env.save(d.id, v, m); earn(yen); sfx(m ? 'medal' : 'lose');
     this.card(`<small>けっか</small><div class="res"><div class="medal m${m}"><b>${m ? MED[m] : '−'}</b></div><div><h3></h3><strong>${v === null ? 'きろく なし' : fmt(d, v)}</strong><p></p></div></div><em>${best ? '<u>じこベスト！</u>　' : ''}おこづかい ＋${yen}円</em>`, 'もういちど', 'おわる', () => this.begin(), () => this.env.quit());
     $('cardIn').querySelector('h3').textContent = d.name; $('cardIn').querySelector('p').textContent = (d.say && d.say[m]) || ['おしい！　もういちど やってみよう。', 'なかなか やるね。', 'すごい！　あと ちょっとで 金だ。', 'かんぺき！　村の でんせつに なった。'][m]; if (d.after) d.after(this, m);
   }

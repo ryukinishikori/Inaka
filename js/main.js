@@ -2,6 +2,7 @@
 import * as THREE from './three.js';
 import { loadAssets, DATA, captureEnv } from './assets.js';
 import { quality } from './ground.js';
+import { buildCityTex } from './citytex.js';
 import { buildWorld, updateWorld, thin } from './world.js';
 import { buildPlayer, updatePlayer, goHome, player, cam } from './player.js';
 import { resetInput } from './input.js';
@@ -54,7 +55,7 @@ function resize() {
 onLayout(resize);
 
 await loadAssets(k => { $('msg').textContent = `よみこみ中… ${Math.round(k * 100)}%`; });
-buildWorld(scene, DATA.land);
+buildCityTex(); buildWorld(scene, DATA.land);
 buildSky(scene, sun, hemi); initOmen(scene);
 buildPlayer(scene); goHome(); initHud();
 play.initPlay(scene, camera);
@@ -100,13 +101,15 @@ $('gmQuit').addEventListener('click', () => play.cancelMode());
 document.addEventListener('visibilitychange', () => { resetInput(); document.hidden ? audio.pauseAudio() : audio.resumeAudio(); });
 addEventListener('pointerup', audio.resumeAudio);   // iPhoneで音が止まったとき、触れば戻る
 
+const filmCam = new THREE.Vector3(); let fcOn = false;
 function tick(dt, real, now) {
   const go = playing && !bookOpen && !winOpen(); if (winOpen()) dt = 0;
   updatePlayer(dt, camera, go);
+  const mv = play.filming(); if (mv && fcOn) camera.position.copy(filmCam); fcOn = mv;         // 映像の あいだは、空や 遠くの 山も 映像の カメラに あわせる
   const film = events.cine(camera, dt); const h0 = time.hour; updateTime(go && !events.busy() && !play.inGame() ? Math.min(real, .25) : 0, now / 1000, player.pos, camera, renderer.domElement.height); if (h0 >= 28 && time.hour < 6) { events.newDay(); diary.newDay(); life.day++; saveLife(); } updateOmen(dt, now / 1000, camera, player.pos.x > 900);
-  thin.raid = events.busy(); updateWorld(now / 1000, camera, film ? camera.position : player.pos);
+  thin.raid = events.busy(); updateWorld(now / 1000, camera, film || mv ? camera.position : player.pos);
   if (go) updateMemories(now / 1000);
-  play.updatePlay(dt, now / 1000, camera, renderer.domElement.height, go); camera.updateMatrixWorld(); events.updateHud(dt, now / 1000, camera);
+  play.updatePlay(dt, now / 1000, camera, renderer.domElement.height, go); if (mv) filmCam.copy(camera.position); camera.updateMatrixWorld(); events.updateHud(dt, now / 1000, camera);
   if (playing) { audio.updateAudio(dt, player.pos); watchSpeed(real); }
 }
 function paintFrame(now = 0) { look.inside = player.pos.x > 900; draw(scene, camera, now / 1000); }

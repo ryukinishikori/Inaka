@@ -47,7 +47,7 @@ export function foliage(m, { sway = 0, height = 'position.y', size = 512, fill =
 }
 THREE.ShaderChunk.envmap_fragment = THREE.ShaderChunk.envmap_fragment.replaceAll('specularStrength * reflectivity', 'specularStrength * reflectivity * (.55 + 2.2 * pow(1. - saturate(dot(-normalize(vWorldPosition - cameraPosition), inverseTransformDirection(normal, viewMatrix))), 3.))');   // 浅い角度で見るほど、強く映る
 export function captureEnv(renderer, scene, x, y, z) {      // 町の景色を写しておき、窓や車に映す
-  const rt = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), c = new THREE.CubeCamera(1, 950, rt); c.position.set(x, y, z); scene.add(c); c.update(renderer, scene); scene.remove(c); for (const n of ['carbody', 'glass2', 'hull', 'glassufo', 'glass']) MAT[n].envMap = rt.texture;
+  const rt = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), c = new THREE.CubeCamera(1, 950, rt); c.position.set(x, y, z); scene.add(c); c.update(renderer, scene); scene.remove(c); for (const n of ['carbody', 'glass2', 'hull', 'glassufo', 'glass', 'cityG']) MAT[n].envMap = rt.texture;
 }
 const L = o => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
 const P = o => new THREE.MeshPhongMaterial({ vertexColors: true, ...o });
@@ -103,7 +103,7 @@ export function loadAssets(progress) {
   MAT.scale = P({ map: tex('scale'), normalMap: nrm('scale'), ...N(1.4), specular: 0x3a4038, shininess: 26 }); MAT.skinwet = P({ map: tex('skinwet'), normalMap: nrm('skinwet'), ...N(.9), specular: 0x9a8a84, shininess: 60 });
   MAT.bone = P({ map: TEX.plaster, normalMap: TEX.plaster_n, ...N(.8), specular: 0x222018, shininess: 12, emissive: 0x2c3040 }); MAT.spine = L({ emissive: 0x4ab8ff, emissiveIntensity: 0, side: THREE.DoubleSide });
   MAT.teatop = L({ map: TEX.canopy, normalMap: TEX.canopy_n, ...N(1.2) });
-  for (const f of ['models', 'models2', 'models3', 'models4', 'models5', 'models6', 'models7']) track(new GLTFLoader().loadAsync(`assets/${f}.glb`).then(g => {
+  for (const f of ['models', 'models2', 'models3', 'models4', 'models5', 'models6', 'models7', 'models8']) track(new GLTFLoader().loadAsync(`assets/${f}.glb`).then(g => {
     g.scene.updateMatrixWorld(true);
     g.scene.traverse(o => {
       if (!o.isMesh) return;

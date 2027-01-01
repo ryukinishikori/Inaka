@@ -10,6 +10,8 @@ export const addBox = (x, z, w, d, top = 5, minY = -99, maxY = 99, ry = 0) => { 
 export const addPlatform = (x, z, w, d, y, kind = 'wood', ry = 0) => { const [o, a, b, c, e] = box(x, z, w, d, ry); put(plats, Object.assign(o, { y, kind }), a, b, c, e); return o; };
 export const addRoad = (ax, az, bx, bz, w) => { const x = (ax + bx) / 2, z = (az + bz) / 2, [o, a, b, c, e] = box(x, z, Math.hypot(bx - ax, bz - az), w, -Math.atan2(bz - az, bx - ax)); put(roads, o, a, b, c, e); };
 const near = (map, x, z) => map.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || [], within = (p, x, z, e = 0) => { const a = x - p.x, b = z - p.z; return Math.abs(a * p.c - b * p.s) <= p.w + e && Math.abs(a * p.s + b * p.c) <= p.d + e; };
+// 新しい 建物を 建てる 場所の、古い 当たり判定を なくす
+export function freeArea(x, z, w, d) { const s = new Set(); for (let i = Math.floor((x - w / 2) / CELL); i <= Math.floor((x + w / 2) / CELL); i++) for (let j = Math.floor((z - d / 2) / CELL); j <= Math.floor((z + d / 2) / CELL); j++) for (const o of grid.get(key(i, j)) || []) s.add(o); for (const o of s) if (Math.abs(o.x - x) < w / 2 && Math.abs(o.z - z) < d / 2) o.top = -99; }
 const out = { y: 0, kind: 'grass' };
 export function surfaceAt(x, z, curY) {
   out.y = heightAt(x, z); out.kind = 'grass'; if (x > 900) out.kind = 'stone'; else if (riverDist(x, z) < 16 && out.y < waterAt(200, z) - .2) out.kind = 'water'; else if (pondR(x, z) < 1.1 && out.y < waterAt(-60, 90) - .2) out.kind = 'water'; else if (onRoad(x, z)) { out.y += .06; out.kind = 'stone'; }

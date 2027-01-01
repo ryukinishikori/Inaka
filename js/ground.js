@@ -25,6 +25,10 @@ export function buildMaps(paint) {
   const t3 = maps.ao = new THREE.DataTexture(new Uint8Array(PX * PX), PX, PX, THREE.RedFormat); t3.magFilter = t3.minFilter = THREE.LinearFilter;
 }
 
+// 建物が たつ 場所から、草と 稲を なくして 砂利に する
+export function pave(L) { const m = maps.mask.image.data, h = maps.height.image.data, K = PX / SIZE; for (const [x, z, w, d] of L) for (let j = Math.max(0, Math.floor((z - d / 2 + SIZE / 2 - CZ) * K)); j <= Math.min(PX - 1, (z + d / 2 + SIZE / 2 - CZ) * K); j++) for (let i = Math.max(0, Math.floor((x - w / 2 + SIZE / 2) * K)); i <= Math.min(PX - 1, (x + w / 2 + SIZE / 2) * K); i++) { const k = j * PX + i; m[k * 4] = 0; m[k * 4 + 1] = 255; m[k * 4 + 2] = m[k * 4 + 3] = 0; h[k * 2 + 1] = 0; } if (L.length) maps.mask.needsUpdate = maps.height.needsUpdate = true; }
+// 木を 切る。f(木) が true の ものを かかない
+export function fell(f) { let n = 0; all.forEach((t, i) => { if (t.s > 0 && f(t)) { t.s = 0; farG.attributes.tp.setW(i, 0); n++; } }); if (n) { farG.attributes.tp.needsUpdate = true; last.set(1e9, 0, 0); } return n; }
 // 木の下や建物のきわの、やわらかい暗がり
 export function buildShade(draw) {
   const c = document.createElement('canvas'), n = c.width = c.height = PX, g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#000'; g.fillRect(0, 0, n, n); g.setTransform(PX / SIZE, 0, 0, PX / SIZE, PX / 2, PX / 2 - CZ * PX / SIZE); draw(g);
@@ -150,7 +154,7 @@ export function mist(x, z, y) {                                                 
 }
 
 /* ---------- 木：近くは立体、遠くはBlenderで撮った写真 ---------- */
-const MAXN = 44, NEAR = 42, uNear = { value: new THREE.Vector4(NEAR, NEAR, NEAR, NEAR) }, uEye = { value: new THREE.Vector2() }; let lastQ = 0; export const treeList = () => all; let near = [], all = [], last = new THREE.Vector3(1e9, 0, 0);
+const MAXN = 44, NEAR = 42, uNear = { value: new THREE.Vector4(NEAR, NEAR, NEAR, NEAR) }, uEye = { value: new THREE.Vector2() }; let lastQ = 0; export const treeList = () => all; let farG = null, near = [], all = [], last = new THREE.Vector3(1e9, 0, 0);
 // list: {x,y,z,s,ry,type}  type 0,1=杉 2,3=広葉樹
 export function buildTrees(scene, list, GEO, MAT) {
   all = list; const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1).translate(0, .5, 0); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.setAttribute('normal', q.attributes.normal);
@@ -164,7 +168,7 @@ export function buildTrees(scene, list, GEO, MAT) {
       .replace('#include <begin_vertex>', `float sz=tp.w*(tq.x<1.5?14.6:9.6); vec3 transformed=tp.xyz+sd*position.x*sz+vec3(0.,position.y*sz-.1,0.); int ti=int(tq.x+.5); float rn=ti<2?uNear.x:ti<3?uNear.z:uNear.w; if(distance(uEye,tp.xz)<rn) transformed=vec3(0.,-99.,0.);`);
     s.fragmentShader = 'varying float vt; varying float vh;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb*=(vMapUv.x<.5?1.15:.82)*(.45+.6*vh)*mix(vec3(.6,.72,.6),vec3(1.,.95,.66),vt);');
   };
-  const far = new THREE.Mesh(g, m); far.frustumCulled = false; scene.add(far);
+  farG = g; const far = new THREE.Mesh(g, m); far.frustumCulled = false; scene.add(far);
   near = ['cedar_a', 'cedar_a', 'tree_a', 'tree_b'].map((n, i) => i === 1 ? null : GEO[n].map(({ geo, mat }) => { const o = new THREE.InstancedMesh(geo, MAT[mat], MAXN); o.count = 0; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; scene.add(o); return o; }));
   near[1] = near[0];
 }
@@ -172,7 +176,7 @@ const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector
 export function updateTrees(cam) {
   if (last.distanceToSquared(cam) < 1.2 && lastQ === quality.tree) return; last.copy(cam); lastQ = quality.tree;
   const R = NEAR * quality.tree, pick = [[], [], [], []];
-  for (const t of all) { const d = (t.x - cam.x) ** 2 + (t.z - cam.z) ** 2; if (d < R * R) pick[t.type === 1 ? 0 : t.type].push([d, t]); }
+  for (const t of all) { if (!t.s) continue; const d = (t.x - cam.x) ** 2 + (t.z - cam.z) ** 2; if (d < R * R) pick[t.type === 1 ? 0 : t.type].push([d, t]); }
   // 近い順に MAXN 本までを立体に。あふれた分は、切り替え距離を縮めて遠景用の写真で描く
   [0, 2, 3].forEach(k => {
     const l = pick[k].sort((a, b) => a[0] - b[0]), n = Math.min(l.length, MAXN), r = l.length > MAXN ? Math.sqrt(l[MAXN][0]) - 1e-3 : R;

@@ -33,6 +33,7 @@ export const hush = () => bubbles.forEach(b => { b.n = null; b.el.hidden = true;
 /* ---------- 人 ---------- */
 export const SIZE = { hook: .38, taru: .52, salt: .45, onigiri: 1 };          // 手に持つときの大きさ
 export const TOOL = { kuwa: 3.35, kusakari: 3.05, sasumata: 2.95, nozzle: 2.65, net: .75, megaphone: 1.75, onigiri: 0, lightstick: 1.5, ofuda: .5, chochin: 0, salt: 0, hook: 1.5, bachi: 1.4, raygun: 1.5, launcher: 1.2, taru: 0, rod: 1.35 };
+export const hear = { f: null };                  // 町の ようすで かわる ひとこと
 export class Npc {
   constructor(id, label, d) {
     Object.assign(this, { id, label, pitch: 1, lines: [], stops: [], ...d }); this.rig = new Rig(d.body || id, { shadow: d.shadow ?? true }); this.root = this.rig.root; if (d.tint) { const m = this.rig.mesh.material = this.rig.mesh.material.clone(); m.color.multiply(new THREE.Color(...d.tint)); }
@@ -75,7 +76,7 @@ export class Npc {
   talk() {
     const l = this.linesNow(); this.look(player.pos.x, player.pos.z); if (this.seat !== null || ['hoe', 'mow'].includes(this.pose)) this.want = undefined; this.wait = Math.max(this.wait === 1e9 ? 1e9 : this.wait, 5); say(this, l[this.li++ % l.length], 3.2);
   }
-  linesNow() { const h = time.hour; if (this.news && Math.random() < .6) return [this.news]; if (weather.rain > .4 && !this.staff) return ['ひと雨きたねえ。すぐやむよ。']; if ((h > 18.8 || h < 5.5) && !this.staff) return this.night || ['もう おそいよ。気をつけて帰りなさいね。']; return this.lines; }
+  linesNow() { const c = Math.random() < .4 ? hear.f?.(this) : null; if (c) return [c]; const h = time.hour; if (this.news && Math.random() < .6) return [this.news]; if (weather.rain > .4 && !this.staff) return ['ひと雨きたねえ。すぐやむよ。']; if ((h > 18.8 || h < 5.5) && !this.staff) return this.night || ['もう おそいよ。気をつけて帰りなさいね。']; return this.lines; }
 }
 const Q = new THREE.Quaternion(), E = new THREE.Euler(), D = new THREE.Vector3();
 const { school: SC, hall: HA, super: SU, conbini: CO, home: HO, baa: BB, gas: GS, park: PK, plaza: PZ, ground: GR } = PLACE;
