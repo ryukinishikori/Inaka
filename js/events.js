@@ -139,6 +139,7 @@ let scene,
   finN = 0,
   finT = 0,
   finLock = 0,
+  finMiss = 0, // とどめを はずした 数。はずすほど 当たりの はばが 広がる
   rest = 0,
   waveN = 0,
   bit = false,
@@ -1899,7 +1900,7 @@ function charge() {
   player.camDist = 4.6;
   ev.phase = 'charge';
   ev.t = 0;
-  mash = finN = finT = 0;
+  mash = finN = finT = finMiss = 0;
   clearMarks();
   sweep = null;
   stag = 0;
@@ -2426,7 +2427,7 @@ export function button() {
       label: 'いまだ！',
       go() {
         if (ev.t < 0.5 || clock < finLock) return;
-        if (Math.abs(mash - AIM) < 0.12) {
+        if (Math.abs(mash - AIM) < 0.12 + Math.min(0.2, finMiss * 0.025)) {
           finN++;
           sfx('taiko', 1);
           sfx('just');
@@ -2437,6 +2438,7 @@ export function button() {
           if (finN >= 3) final();
         } else {
           sfx('ng');
+          finMiss++;
           finLock = clock + 0.7;
           call('ずれた！', '', 'foe', 0.7);
         }
