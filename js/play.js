@@ -37,6 +37,7 @@ import { caught, register, migrate, isReg, size, rare, openZukan } from './zukan
 import { every, later, stop } from './timer.js';
 import { initHints, updateHints, tip, setGoal } from './hints.js';
 import { winOpen } from './win.js';
+import { initCrowd, updateCrowd } from './crowd.js';
 import { initKurashi, updateKurashi, talkAsk, askList, closed, openAt, wants } from './kurashi.js';
 import { initMap, updateMap } from './mapui.js';
 import { initLookout, scope, gaze, arrive, arriveFall, onDeck, deckAt, fallSeat } from './lookout.js';
@@ -1358,6 +1359,7 @@ export function initPlay(s, camera) {
   hear.f = gossip;
   initCity(s, camera, X);
   initHeist(s, camera, X);
+  initCrowd(s);
   initKurashi(s, {
     bag,
     have,
@@ -1578,6 +1580,7 @@ export function updatePlay(dt, now, camera, h, active) {
   updateTraffic(dt, now, npcs, on);
   updateVillagers(dt, now, camera, active);
   updateKurashi(dt, now, active);
+  updateCrowd(dt, camera, !!mode?.film);
   guide(now, active && !on && !mode);
   updateHints(dt, active && !on && !(mode && $('app').classList.contains('film')));
   $('tipCard').classList.toggle('dim', !!mode && !mode.calm);

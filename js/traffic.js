@@ -3,6 +3,7 @@ import * as THREE from './three.js';
 import { model } from './assets.js';
 import { heightAt, railY, railZ, RAIL, PLACE } from './terrain.js';
 import { ROADS } from './map.js';
+import { walking } from './crowd.js';
 import { addBox, surfaceAt } from './physics.js';
 import { player, DRIVE, warpTo, cam } from './player.js';
 import { props, CAR } from './world.js';
@@ -283,6 +284,7 @@ function updateCars(dt, people, alarm) {
       };
     if (pl.x < 900) look(pl.x, pl.z, player.car ? 2 : 1.4);
     for (const n of people) look(n.pos.x, n.pos.z, 1.3);
+    for (const q of walking()) look(q.x, q.z, 3.4); // 横断歩道を 人が わたって いる
     for (const o of cars)
       if (o !== c && !(o.wait > 0) && Math.cos(wrap((o.a || 0) - (c.a || 0))) > 0.2)
         look(o.x - Math.sin(o.a || 0) * o.len * 0.5, o.z - Math.cos(o.a || 0) * o.len * 0.5, 1.6);
