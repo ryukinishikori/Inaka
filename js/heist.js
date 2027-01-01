@@ -87,6 +87,9 @@ const HIDE = [
 const heat = () => life.city.heat,
   copsFor = S => Math.min(8, S.cops + heat()),
   cut = () => 0.9 ** heat(),
+  // つかまった ときの 罰金：その 店の もうけの 半分くらい。お金もちは 財布の 1わり（持っている ぶんまで）
+  fineOf = k =>
+    Math.min(life.yen, Math.round(Math.max((SHOPS[k].pay[0] + SHOPS[k].pay[1]) / 4, life.yen * 0.1) / 100) * 100),
   WATER = 6;
 const closed = k => life.city.rob[k] === life.day || broken().includes(SHOPS[k].at()?.[3]);
 
@@ -106,7 +109,7 @@ function shopMenu(k) {
         `${lo.toLocaleString()}〜${hi.toLocaleString()}円`,
         !hit,
         () => A.setMode(job(k)),
-        `おまわりさん ${copsFor(S)}人が 追いかけてくる。つかまると お金は かえして、ばっきんも はらう。`
+        `おまわりさん ${copsFor(S)}人が 追いかけてくる。つかまると お金は かえして、罰金 ${yen(fineOf(k))}。`
       ],
       ...(k === 'dept'
         ? [
@@ -831,7 +834,7 @@ function job(k) {
     q.face = jf - 0.9;
     q.pose = 'fold';
     q.v = 0;
-    G.fine = Math.min(3000, Math.round((life.yen * 0.08) / 10) * 10);
+    G.fine = fineOf(k);
     earn(-G.fine);
     cap('「はんせいぶん、3まい。ひらがなで いいから」');
     sfx('cat', 0.5);

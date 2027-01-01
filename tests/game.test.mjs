@@ -115,6 +115,32 @@ const money = {
       }
     ],
     [
+      '強盗で つかまると 罰金',
+      async w => {
+        const [from, to] = await w.ev(async () => {
+          const { heistDbg: H } = await import('./js/heist.js'),
+            g = __game,
+            P = g.player;
+          g.setRoomT(null);
+          g.time.set(11);
+          run(3);
+          const [x, z, f] = H.SHOPS.dept.at();
+          P.pos.set(x, g.S(x, z), z);
+          P.face = f + Math.PI;
+          if (card()) tapCard();
+          run(1);
+          g.life.yen = 50000;
+          g.play.act(); // 店の まえの ボタン
+          run(0.3);
+          tapCard('.list button');
+          for (let i = 0; i < 400 && g.life.yen === 50000; i++) run(0.3); // 立ったまま にげない
+          run(12);
+          return [50000, g.life.yen];
+        });
+        assert.equal(from - to, 10000);
+      }
+    ],
+    [
       '昼に ふとんで 朝まで ねられない',
       async w => {
         const off = await w.ev(() => {
