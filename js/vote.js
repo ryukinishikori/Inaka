@@ -451,14 +451,7 @@ GAMES.senkyo = {
     } else g.sv = g.v;
   },
   after(g, m) {
-    if (!m)
-      later(0.4, () =>
-        toast(
-          '宇宙人 町長の 一日',
-          'きょう 一日、村の 人の 話し方が へんに なる。\nあしたに なれば、みんな わすれる。',
-          4.5
-        )
-      );
+    if (!m) later(0.4, () => toast('宇宙人 町長の 一日', 'みんなの 話し方が へんだ。', 4.5));
   },
   clean(g) {
     $('poll').hidden = $('talkP').hidden = true;

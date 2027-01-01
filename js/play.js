@@ -292,13 +292,7 @@ function wake(fight) {
   events.onFaint?.();
   if (who.mom)
     say(who.mom, fight ? 'むちゃするから！　……おにぎり、もっていきな。' : 'だいじょうぶ？　すこし ねていなさい。', 5);
-  toast(
-    'うちに はこばれた',
-    fight
-      ? '村の みんなは まだ 戦っている。\nげんかんを 出て、もどろう！'
-      : 'お母さんが、ぬれタオルを のせてくれていた。',
-    4.5
-  );
+  toast('うちに はこばれた', fight ? 'げんかんから、戦いに もどれる。' : '', 4.5);
 }
 
 /* ---------- えらぶ画面（店・ねる など） ---------- */
@@ -392,7 +386,7 @@ const stock = (k, yen) => [
     earn(-yen);
     give(k);
     sfx(yen ? 'yen' : 'ok');
-    toast(ITEMS[k].n, 'もちものに 入れた。', 2);
+    toast('＋ ' + ITEMS[k].n, '', 2);
   }
 ];
 const shop =
@@ -426,7 +420,7 @@ const SHOP = {
   ]),
   super: shop(
     'スーパーひなた',
-    'きょうの お買い得。つった魚の 買いとりも しています。',
+    'つった魚も 買いとります。',
     [
       ['suika', 380],
       ['korokke', 80],
@@ -437,7 +431,7 @@ const SHOP = {
   ),
   vend: shop(
     '自動販売機',
-    'ガタン、と 落ちてくる。つめたい！',
+    '',
     [
       ['ramune', 120],
       ['mugicha', 100]
@@ -458,7 +452,7 @@ function grill() {
       saveBag();
       sfx('eat');
       say(who.mom, `${FISH[q.k].name}ね。はい、焼けたわよ。`, 3);
-      toast('焼き魚', `${FISH[q.k].name}（${q.cm}cm）を 塩焼きに した。\nもちものに 入れた。`, 4);
+      toast('焼き魚', FISH[q.k].name, 4);
     }
   ];
 }
@@ -466,7 +460,7 @@ export const PRICE = { keitora: 1200, keicar: 1800, van: 2600, sedan: 3500, trac
 const carShop = () =>
   menu(
     'ヒナタモータース',
-    '日向町では 10さいから 車に のれます（ゲームの 中だけ）',
+    '10さいから のれる（ゲームの 中だけ）',
     Object.entries(PRICE).map(([k, yen]) =>
       life.cars.includes(k)
         ? [
@@ -475,7 +469,7 @@ const carShop = () =>
             life.car !== k,
             () => {
               deliver(k);
-              toast(DRIVE[k].name, '店の まえに 出しておいたよ。', 3.5);
+              toast(DRIVE[k].name, '店の まえに あるよ。', 3.5);
             }
           ]
         : [
@@ -488,7 +482,7 @@ const carShop = () =>
               deliver(k);
               fun('car');
               jingle();
-              toast(`${DRIVE[k].name}を 買った！`, '店の まえに 出しておいたよ。\n敵に 体当たりも できるぞ。', 5);
+              toast(`${DRIVE[k].name}を 買った！`, '店の まえに あるよ。', 5);
             }
           ]
     )
@@ -544,14 +538,14 @@ function dinner() {
     heal(55);
     sfx('heal');
     fun('meal');
-    toast(m[0], m[1] + '\nごちそうさまでした。', 4);
+    toast(m[0], m[1], 4);
   });
 }
 const BEDTIME = 18; // これより 前は 朝まで ねられない（ねるだけで 日が すすむのを ふせぐ）
 function bed() {
   const night = time.hour >= BEDTIME || time.hour < 5,
     napped = life.nap === life.day;
-  menu('ふとん', night ? 'おひさまの においが する。' : 'まだ 明るい。セミの 声で ねむれそうに ない。', [
+  menu('ふとん', night ? 'おひさまの においが する。' : 'まだ 明るい。', [
     ['朝まで ぐっすり ねる', night ? '体力 ぜんかい' : '夕方 6時から', night, () => sleep()],
     [
       '1時間 ひるねする',
@@ -620,12 +614,7 @@ export function morning(text) {
   const d = dayOf(life.day);
   toast(
     `8月${d}日　あさ 6時半`,
-    text ||
-      (d === DAYS
-        ? 'きょうで 夏休みも おわり。\n夜は、村の みんなと 花火を 見よう。'
-        : d === DAYS - 1
-          ? '夏休みは、あと 2日。'
-          : 'ラジオ体操の 音楽が きこえる。\nきょうも いい天気だ。'),
+    text || (d === DAYS ? '夜は、みんなと 花火を 見よう。' : d === DAYS - 1 ? 'あと 2日。' : ''),
     4
   );
 }
@@ -653,7 +642,7 @@ function tv() {
 function trainRide() {
   const d = time.hour;
   if (life.yen < 200) {
-    toast('きっぷ', 'となり町まで 200円。おこづかいが たりない。', 3);
+    toast('きっぷ', '200円 たりない。', 3);
     return;
   }
   earn(-200);
@@ -669,9 +658,9 @@ function trainRide() {
         'となり町',
         pick([
           'えいがを 見て、クレープを 食べた。',
-          '大きな 本屋で、図鑑を たちよみした。',
+          '大きな 本屋で、たちよみした。',
           'デパートの 屋上で、ソフトクリーム。'
-        ]) + '\n帰りの 電車は、夕日が きれいだった。',
+        ]),
         5
       );
     })
@@ -802,13 +791,7 @@ function spots() {
     Q('conbini', 'reg', '買いものをする', SHOP.conbini, 1.3),
     R('conbini', 'work', 'order', 1.2),
     R('hall', 'stamp', 'stamp', 1.6),
-    Q('hall', 'mado', '窓口で きく', () =>
-      toast(
-        '住民の窓口',
-        `いまの 住民：${npcs.length + 1}人　お墓：${12 + life.graves.length}基\n守った回数 ${life.wins}回・負けた回数 ${life.loses}回`,
-        6
-      )
-    ),
+    Q('hall', 'mado', '窓口で きく', () => toast('住民の窓口', `守った ${life.wins}回・負けた ${life.loses}回`, 6)),
     Q('hall', 'tel', '天気予報を 見る', () => {
       fun('tv');
       weatherShow();
@@ -859,7 +842,7 @@ function spots() {
     },
     D(20, -18.2, 2, 'くじを引く（50円）', () => {
       if (life.yen < 50) {
-        toast('くじ', 'おこづかいが たりない。ミニゲームで かせごう。', 3);
+        toast('くじ', 'お金が たりない。', 3);
         return;
       }
       earn(-50);
@@ -879,9 +862,7 @@ function spots() {
       SHOP.vend();
     }),
     D(21.6, -20, 1.4, '虫を ゆずる', () =>
-      bag.bugs.length
-        ? openBag('bug', 'bug')
-        : toast('駄菓子屋の おばちゃん', '「虫を とってきたら、買いとるよ。店に かざるの」', 4)
+      bag.bugs.length ? openBag('bug', 'bug') : toast('駄菓子屋の おばちゃん', '「虫を 買いとるよ」', 4)
     ),
     G('hiya', 38.4, -18.2, 1.9),
     G('soft', GS.x + 2, GS.z - 7.6, 2.1),
@@ -978,7 +959,7 @@ function spots() {
       'fridge',
       '冷蔵庫を あける',
       () =>
-        menu('れいぞうこ', 'ひんやり。お母さんが 台所に いる。', [
+        menu('れいぞうこ', '', [
           stock('mugicha', 0),
           [
             'おにぎりを にぎってもらう',
@@ -989,7 +970,7 @@ function spots() {
               saveLife();
               give('onigiri', 2);
               sfx('ok');
-              toast('おにぎり', '2こ、もちものに 入れた。', 3);
+              toast('おにぎり', '×2', 3);
             }
           ],
           grill()
@@ -1213,22 +1194,20 @@ function gotCard() {
   if (isReg(kind, k)) return;
   const c = $('cardIn');
   c.innerHTML =
-    '<div class="got"><i></i><div><small></small><h3></h3><p class="rr"></p><p></p></div></div><div class="cbtn"></div>';
+    '<div class="got"><i></i><div><small></small><h3></h3><p class="rr"></p></div></div><div class="cbtn"></div>';
   c.querySelector('i').style.backgroundImage = `url(${IMG(k)})`;
-  c.querySelector('small').textContent = 'はじめての 生きもの！';
+  c.querySelector('small').textContent = 'はじめて！';
   c.querySelector('h3').textContent = d.name;
-  c.querySelector('.rr').textContent =
-    `${cm > 999 ? (cm / 100).toFixed(1) + 'メートル' : cm + 'cm'}　めずらしさ ${rare(d.r)}`;
-  c.querySelectorAll('p')[1].textContent = d.note;
+  c.querySelector('.rr').textContent = `${cm > 999 ? (cm / 100).toFixed(1) + 'メートル' : cm + 'cm'}　${rare(d.r)}`;
   const b = document.createElement('button');
   b.className = 'go';
-  b.textContent = '図鑑に 登録する';
+  b.textContent = '図鑑に のせる';
   b.addEventListener('click', () => {
     const t = register(kind, k);
     closeMenu();
     sfx('stamp');
     fun('reg');
-    toast('図鑑に 登録した！', t || `${d.name}の ページが できた。`, t ? 6 : 3);
+    if (t) toast('図鑑', t, 4);
   });
   c.querySelector('.cbtn').append(b);
   $('card').hidden = false;
@@ -1268,7 +1247,7 @@ function result(R) {
   if (mode) cancelMode();
   const c = $('cardIn');
   c.innerHTML =
-    '<small>たたかいの けっか</small><div class="fin"><div class="rk"><b></b><i>ひょうか</i></div><div><h3></h3><p></p><dl></dl></div></div><em></em><div class="cbtn"></div>';
+    '<div class="fin"><div class="rk"><b></b></div><div><h3></h3><p></p><dl></dl></div></div><em></em><div class="cbtn"></div>';
   c.querySelector('.rk b').textContent = R.r;
   c.querySelector('.rk').dataset.r = R.r;
   c.querySelector('h3').textContent = R.t;
@@ -1281,10 +1260,10 @@ function result(R) {
     y.textContent = b;
     d.append(x, y);
   }
-  c.querySelector('em').textContent = `村からの おれい ＋${R.yen}円`;
+  c.querySelector('em').textContent = `＋${R.yen}円`;
   const b = document.createElement('button');
   b.className = 'go';
-  b.textContent = 'おつかれさま';
+  b.textContent = 'とじる';
   b.addEventListener('click', () => {
     closeMenu();
     sfx('ok');
@@ -1461,7 +1440,7 @@ function swingNet() {
     if (!r.first)
       toast(
         `${d.name}　${cm}cm`,
-        (r.best ? '記録こうしん！　' : '') + `${r.n}ひき目${r.ok ? '' : '\n虫かごが いっぱい。にがすか、ゆずろう。'}`,
+        (r.best ? '記録こうしん！　' : '') + `${r.n}ひき目${r.ok ? '' : '\n虫かごが いっぱい'}`,
         3
       );
   });
@@ -1488,7 +1467,7 @@ export function act() {
       player.air2 = true;
       fun('air');
       sfx('pump');
-      toast('空気まんたん！', 'ケンさん「これで びゅんびゅんだ」\n自転車が はやくなった。', 4);
+      toast('空気まんたん！', '自転車が はやくなった。', 4);
     } else sfx('bikebell');
     return;
   }
@@ -1626,7 +1605,7 @@ export function updatePlay(dt, now, camera, h, active) {
     view.w,
     view.h,
     now,
-    awake.t > 0 ? 4 : 15
+    awake.t > 0 ? 4 : 8
   );
   if (g) {
     const f = g.view(camera, dt) || 56;
@@ -1652,14 +1631,14 @@ export function updatePlay(dt, now, camera, h, active) {
     seenFw += dt;
     if (seenFw > 4 && !log.fun.hanabi) {
       fun('hanabi');
-      toast('花火大会', '南の山のむこうに、大きな花がひらいた。', 5);
+      toast('花火大会', '', 5);
     }
   }
   if (weather.rain > 0.7 && !on && !room.key) {
     wet += dt;
     if (wet > 3 && !log.fun.rain) {
       fun('rain');
-      toast('夕立だ！', '土のにおいが、ふわっと上がってきた。\nすぐにやむよ。', 5);
+      toast('夕立だ！', '', 5);
     }
   }
   const idle = !mode && !player.bike && !player.car;

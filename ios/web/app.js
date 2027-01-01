@@ -94,11 +94,6 @@
     if (performance.now() - last > 180000) awake(false);
   }, 15000);
 
-  addEventListener('DOMContentLoaded', () => {
-    document.querySelector('#title .how').textContent =
-      '左で歩く　・　右をなぞって見まわす　・　右上の ヒントを たよりに 遊ぼう';
-  });
-
   /* ---- 自動テスト（デバッグ用の アプリだけ） ---- */
   if (A.test)
     addEventListener('DOMContentLoaded', () => {

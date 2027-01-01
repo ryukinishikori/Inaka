@@ -742,7 +742,7 @@ function fix(k, quiet) {
 export function repair(k) {
   const y = cost(k);
   if (life.yen < y) {
-    toast('お金が たりない', `なおすには ${yen(y)} かかる。`, 3);
+    toast('お金が たりない', yen(y), 3);
     return;
   }
   earn(-y);
@@ -775,7 +775,7 @@ export function repair(k) {
     saveLife();
     A.fun('fix');
     jingle();
-    toast(`${n}が なおった！`, 'トンテンカン。まえより ちょっと じょうぶに なった。', 3.5);
+    toast(`${n}が なおった！`, '', 3.5);
   });
 }
 function repairAll() {
@@ -788,7 +788,7 @@ function repairAll() {
   saveLife();
   A.fun('fix');
   jingle();
-  toast(`${n}けん、ぜんぶ なおした！`, '大工さんたちが 一晩で やってくれました。', 4);
+  toast(`${n}けん、ぜんぶ なおした！`, '', 4);
 }
 const nearBroken = p => {
   let b = null,
@@ -815,39 +815,11 @@ export function openTown() {
     sum = C.broken.reduce((a, k) => a + cost(k), 0);
   A.menu(
     '町づくり',
-    `<div class="town"><b>${TOWN[r]}</b><span>${RANK[r]}</span><div class="tb">${PLAN.map((p, i) => `<i class="${has(p.id) ? 'on' : ''}${i % 3 === 2 ? ' g' : ''}"></i>`).join('')}</div><p>人口 <em>${people().toLocaleString()}</em>人　町から 1日 <em>${income().toLocaleString()}</em>円${n ? `　<u>こわれた 建物 ${n}けん</u>` : ''}</p></div>`,
+    `<div class="town"><b>${TOWN[r]}</b><span>${RANK[r]}</span><div class="tb">${PLAN.map((p, i) => `<i class="${has(p.id) ? 'on' : ''}${i % 3 === 2 ? ' g' : ''}"></i>`).join('')}</div><p><em>${people().toLocaleString()}</em>人　1日 <em>＋${income().toLocaleString()}</em>円${n ? `　<u>こわれた 建物 ${n}けん</u>` : ''}</p></div>`,
     [
-      ...(n
-        ? [
-            [
-              `こわれた ${n}けんを ぜんぶ なおす`,
-              yen(sum),
-              life.yen >= sum && !events.busy(),
-              repairAll,
-              '家が こわれていると、町の 収入が へる。'
-            ]
-          ]
-        : []),
-      ...now.map(p => [
-        p.t,
-        yen(p.y),
-        life.yen >= p.y && !events.busy(),
-        () => build(p),
-        `${p.x}　人口＋${p.pop.toLocaleString()}　1日＋${yen(p.inc)}`
-      ]),
-      ...(nx
-        ? [
-            [
-              `つぎは「${RANK[r + 1]}」`,
-              `あと ${now.length}こ`,
-              false,
-              () => {},
-              `${PLAN.slice(r * 3 + 3, r * 3 + 6)
-                .map(p => p.t)
-                .join('・')}`
-            ]
-          ]
-        : []),
+      ...(n ? [[`こわれた ${n}けんを ぜんぶ なおす`, yen(sum), life.yen >= sum && !events.busy(), repairAll]] : []),
+      ...now.map(p => [p.t, yen(p.y), life.yen >= p.y && !events.busy(), () => build(p), `1日 ＋${yen(p.inc)}`]),
+      ...(nx ? [[`つぎは「${RANK[r + 1]}」`, `あと ${now.length}こ`, false, () => {}, '']] : []),
       ...(now.length || nx
         ? []
         : [['大都会 ヒナタ、かんせい！', '', false, () => {}, 'もう これ以上は 大きく なれません。']])
@@ -1001,7 +973,7 @@ function works(p, up) {
           break;
         }
       if (up) later(0.5, () => levelUp());
-      else toast(`${p.t}が できた！`, `人口 ${people().toLocaleString()}人　町から 1日 ${yen(income())}`, 5);
+      else toast(`${p.t}が できた！`, `人口 ${people().toLocaleString()}人`, 4);
       saveLife();
     },
     act() {
@@ -1090,7 +1062,7 @@ function levelUp() {
   jingle();
   sfx('cheer');
   A.card(
-    `<small>町が 大きくなった</small><div class="town up"><h3>${RANK[r]}</h3><b>${TOWN[r]}</b><p>人口 <em>${people().toLocaleString()}</em>人　町から 1日 <em>${income().toLocaleString()}</em>円<br>ゲームの おこづかいと 襲来の お礼が <em>${boost()}ばい</em>に！</p></div>`,
+    `<small>町が 大きくなった</small><div class="town up"><h3>${RANK[r]}</h3><b>${TOWN[r]}</b><p><em>${people().toLocaleString()}</em>人　1日 <em>＋${income().toLocaleString()}</em>円<br>おこづかい <em>${boost()}ばい</em>！</p></div>`,
     'やった！'
   );
 }
@@ -1299,7 +1271,7 @@ export function updateCity(dt, now, camera, quiet) {
   }
   if (!told && quiet && !C.done.length && life.yen >= 3000) {
     told = true;
-    toast('お金が たまった！', 'メニュー →「町づくり」で、この 田舎を 都会に できる。役場の まえの 看板からも。', 7);
+    toast('お金が たまった！', '役場の 看板で、町を 大きく できる。', 4);
   }
   if (C.paid < life.day && quiet) {
     const k = Math.min(1, C.sec / DAYSEC),

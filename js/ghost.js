@@ -383,11 +383,7 @@ function follow() {
         player.run = 0.5;
         player.hold = '';
         $('dark').hidden = false;
-        toast(
-          '赤い 鳥居の 道',
-          '知らない 道だ。おくに、白い 明かりが 見える。\nおじいちゃんが 言っていた。「なにが あっても、ふりかえるな」',
-          4.5
-        );
+        toast('赤い 鳥居の 道', '「なにが あっても、ふりかえるな」', 4.5);
       });
       this.d = 17;
       this.v = 0;
@@ -532,11 +528,7 @@ function follow() {
           jingle();
           heal(40);
           earn(500);
-          toast(
-            'ふりかえらなかった',
-            '気がつくと、いつもの 道に 立っていた。\n手の 中に、だれかの お守りと 500円。「えらいね」と、うしろで 声が した。',
-            4.5
-          );
+          toast('ふりかえらなかった', '手の 中に、だれかの お守りと 500円。', 4.5);
         });
       }
     }
@@ -557,9 +549,7 @@ function home(caught) {
   }
   life.hp = Math.max(25, life.hp - 20);
   saveLife();
-  later(0.5, () =>
-    toast('……ゆめ？', 'ふとんの 中で 目が さめた。\nまくらもとに、ぬれた 足あとが ふたつ ついている。', 4.5)
-  );
+  later(0.5, () => toast('……ゆめ？', 'まくらもとに、ぬれた 足あとが ふたつ。', 4.5));
 }
 export const redSpot = {
   x: 0,
@@ -591,11 +581,7 @@ export function updateGhost(dt, now, free) {
       if (!night.seen && night.t > 1) {
         night.seen = 1;
         sfx('hyudoro');
-        toast(
-          'ホタルの 色が……',
-          '赤い。しかも、いっせいに 光って、いっせいに 消える。\nまるで、どこかへ 来いと 言っている みたいに。',
-          4.5
-        );
+        toast('ホタルの 色が……', '赤い。……来いと 言っている みたいだ。', 4.5);
       }
     }
   }

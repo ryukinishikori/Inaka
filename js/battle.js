@@ -7,6 +7,8 @@ import { W, gy, flatMat, threat, wave, JUMP } from './combat.js';
 import { view } from './view.js';
 import { sfx } from './audio.js';
 import { life } from './store.js';
+import { once } from './learn.js';
+import { ICON } from './ui.js';
 
 const $ = id => document.getElementById(id),
   clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)),
@@ -30,28 +32,15 @@ export const foeName = f => NAME[W.kind]?.[f.T.no ?? 0] || '敵';
 
 /* ---------- できごとの 記録（右上） ---------- */
 const L = [];
-let allyN = 0,
-  allyT = 0,
-  allyWho = '';
 export function log(text, cls = '') {
   const b = $('btLog'),
     p = el('p', cls);
   p.textContent = text;
   b.append(p);
-  L.push({ p, t: 5 });
-  while (L.length > 2) L.shift().p.remove();
-}
-export function allyKill(n, f) {
-  allyN++;
-  allyWho = `${n?.label?.replace(/^(食堂の|消防団の|役場の|スタンドの|田中の|駄菓子屋の)/, '') || 'みんな'}が ${foeName(f)}を たおした`;
+  L.push({ p, t: 3.5 });
+  while (L.length > 1) L.shift().p.remove();
 }
 function logs(dt) {
-  allyT -= dt;
-  if (allyN && allyT < 0) {
-    if (!L.length) log(allyN > 1 ? `みかたが ${allyN}体 たおした` : allyWho, 'al');
-    allyN = 0;
-    allyT = 7;
-  }
   for (let i = L.length - 1; i >= 0; i--) {
     const q = L[i];
     q.t -= dt;
@@ -67,6 +56,7 @@ function logs(dt) {
 // bar＝あと何秒で 攻撃が 来るか（下の 線が へっていく）
 let callT = 0;
 export function call(big, small = '', cls = '', T = 1.8, bar = 0) {
+  if (small && !once('c:' + small, 2)) small = '';
   const c = $('btCall'),
     [b, q, i] = c.children;
   c.hidden = false;
@@ -80,7 +70,7 @@ export function call(big, small = '', cls = '', T = 1.8, bar = 0) {
   c.classList.add('in');
   callT = T;
 }
-export const act = (n, t, s) => call(`第${n}幕　${t}`, s, 'act', 2.8);
+export const act = (t, s) => call(t, s, 'act', 2.6);
 
 /* ---------- はじめての 戦い ---------- */
 const KEY = 'natsu-tut2';
@@ -90,18 +80,13 @@ let step = -1,
   from = null,
   stepT = 0,
   every = 0;
+// 歩く・見まわすは「はじめての 案内」で おわっている。ここは 4つだけ、ボタンを 光らせて 見せる
 const TUT = [
-  {
-    b: '',
-    t: '左の まるを ゆびで 動かして、歩いてみよう',
-    ok: () => from && Math.hypot(player.pos.x - from[0], player.pos.z - from[1]) > 3.5
-  },
-  { b: 'act', t: '右下を トントン 押そう。1回で 1発。近い敵に 自動で あたる', ok: () => got >= 4 },
-  { b: '', t: '画面の 右がわを なぞると、見る 向きが かわる', ok: () => from && Math.abs(cam.yaw - from[2]) > 0.5 },
-  { b: 'b3', t: '赤い 円と 帯は 敵の攻撃。外へ 出るか「よける」を 押そう', ok: () => player.dodge > 0 },
+  { b: 'act', t: '光る ボタンで うつ', ok: () => got >= 4 },
+  { b: 'b3', t: '赤は よける', ok: () => player.dodge > 0 },
   {
     b: 'sub',
-    t: '黄色い 輪は「ジャンプ」。足もとの 輪が かさなる 直前に！',
+    t: '黄色は ジャンプ',
     go: () => {
       const a = player.face;
       wave(player.pos.x + Math.sin(a) * 13, player.pos.z + Math.cos(a) * 13, 22, 2, 5);
@@ -109,7 +94,7 @@ const TUT = [
     sec: 5.5,
     ok: () => hops > 0
   },
-  { b: 'b4', t: '敵を たおすと「必殺」が たまる。光ったら 使おう', ok: () => stepT > 4.5 }
+  { b: 'b4', t: 'たまったら 必殺', ok: () => stepT > 3 }
 ];
 export const teaching = () => step >= 0 && step < TUT.length,
   hitOne = () => {
@@ -156,7 +141,7 @@ function tut(dt) {
       } catch {
         /* 保存できなくても 遊べる */
       }
-      call('よし、本番！', '赤い しるしは 外へ にげる　黄色は ジャンプ', 'act', 3);
+      call('よし、本番！', '', 'act', 1.6);
     } else teach(TUT[step].b);
   }
 }
@@ -254,13 +239,11 @@ function marks(s, c) {
       on = !q.back && Math.abs(q.x) < 0.97 && Math.abs(q.y) < 0.95;
     if (on) {
       if (b < 9 && d < 34 && (f === T || f.hp < f.max || d < 16)) {
-        const e = pool(bars, b++, 'hb', '<i></i><b></b>'),
+        const e = pool(bars, b++, 'hb', '<i></i>'),
           [x, y] = px(q);
         e.hidden = y < view.h * 0.27 && Math.abs(x - view.w / 2) < view.w * 0.24;
         e.classList.toggle('on', f === T);
         e.firstChild.style.setProperty('--h', clamp(f.hp / f.max).toFixed(2));
-        const t = f === T && !(y < view.h * 0.32 && Math.abs(x - view.w / 2) < view.w * 0.25) ? foeName(f) : '';
-        if (e.lastChild.textContent !== t) e.lastChild.textContent = t;
         e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
       }
     } else if (a < 4 && d < 26) {
@@ -309,7 +292,7 @@ function marks(s, c) {
       A = Math.atan2(s.bossAt.x - p.x, s.bossAt.z - p.z) - (cam.yaw + Math.PI);
     O.classList.toggle('off', off);
     const [x, y] = off ? [view.w / 2 - Math.sin(A) * view.w * 0.4, view.h * 0.34] : px(q);
-    O.textContent = Math.sin(A) > 0 ? '◀ 親玉' : '親玉 ▶';
+    O.textContent = Math.sin(A) > 0 ? '◀' : '▶';
     O.hidden = !off;
     O.style.transform = `translate(${x.toFixed(1)}px,${(off ? y : Math.max(view.h * 0.3, y - 26)).toFixed(1)}px) translate(-50%,-50%)`;
   }
@@ -394,27 +377,35 @@ function radar(dt, s) {
 
 /* ---------- まいフレーム ---------- */
 let on = false,
+  danK = '',
   safe = 0,
-  last = '';
+  last = null;
 const set = (id, t) => {
   const e = $(id);
   if (e.textContent !== t) e.textContent = t;
 };
+// 上の 1行：いつもは 出さない。はじめての ことと、あぶない ときだけ
+let tipOn = '',
+  tipT = 0;
+const first = (k, t, n = 2) => {
+  // はじめの n 回だけ、3秒 出す
+  if (tipOn !== k) {
+    tipOn = k;
+    tipT = once('b:' + k, n) ? 3 : 0;
+  }
+  return tipT > 0 ? t : '';
+};
 function goal(s) {
-  if (s.charge) return [`とどめだ！　${s.goal}`, 'hot'];
-  if (!s.here) return ['みんなが たたかっている。うちで ひと休み', ''];
-  if (teaching()) return [`${step + 1}/${TUT.length}　${side(TUT[step].t)}`, 'tut'];
-  if (s.ride) return ['弱点に とりついた！　連打！', 'hot'];
-  if (s.stag > 0) return [`親玉が ひるんだ！　「とびつけ！」　のこり ${Math.ceil(s.stag)}秒`, 'hot'];
-  if (life.hp < 30)
-    return [s.snack ? '体力が 少ない！　食べものボタンで 回復' : '体力が 少ない！　敵から はなれて よけよう', 'bad'];
-  if (s.gauge >= 1) return ['必殺が つかえる！　「必殺」を 押そう', 'hot'];
-  if (s.vill < 30) return ['村が あぶない！　敵の数を へらせ', 'bad'];
-  if (s.crisis) return [`親玉の 攻撃を よけきれ！　あと${s.round - Math.min(s.round - 1, s.bossN)}回で ひるむ`, ''];
-  return [
-    `${s.left === 'あと 0体' ? '' : s.left.includes('秒') ? 'まもりぬけ！　' : '敵を たおせ！　'}${s.left}で 親玉が 出てくる`,
-    ''
-  ];
+  if (s.charge) return [s.goal, 'hot'];
+  if (!s.here) return ['みんなが たたかっている', ''];
+  if (teaching()) return [side(TUT[step].t), 'tut'];
+  if (s.ride) return [first('ride', '連打！'), 'hot'];
+  if (s.stag > 0) return [first('stag', 'いまだ、とびつけ！'), 'hot'];
+  if (life.hp < 30) return [s.snack ? first('snack', '食べて 回復') : '', 'bad'];
+  if (s.gauge >= 1) return [first('full', '必殺が つかえる'), 'hot'];
+  if (s.crisis) return [first('boss', '2回 よけると ひるむ'), ''];
+  tipOn = '';
+  return ['', ''];
 }
 export function updateBattle(dt, now, s, c) {
   const show = !!s;
@@ -428,7 +419,7 @@ export function updateBattle(dt, now, s, c) {
       $('b3').classList.remove('now');
       teach('');
     }
-    last = '';
+    last = null;
   }
   if (callT > 0 && (callT -= dt) <= 0) $('btCall').hidden = true;
   $('btLine').style.visibility = callT > 0 && $('btCall').classList.contains('foe') ? 'hidden' : '';
@@ -438,16 +429,17 @@ export function updateBattle(dt, now, s, c) {
     return;
   }
   set('btName', s.crisis ? s.K.boss : `${NAME[W.kind][0]}の 群れ`);
-  set('btNum', s.charge ? '' : s.crisis ? `体力 ${Math.ceil((s.bossHp / s.bossMax) * 100)}%` : s.left);
+  set('btNum', s.charge || s.crisis ? '' : s.left);
   $('btFoe').style.setProperty('--h', s.crisis ? s.bossHp / s.bossMax : 1 - s.prog);
-  set('btVil', `${Math.ceil(s.vill)}%`);
   $('btOur').style.setProperty('--h', s.vill / 100);
   $('btOur').classList.toggle('low', s.vill < 30);
+  tipT -= dt;
   const [t, k] = goal(s);
   if (t !== last) {
     last = t;
     set('btGo', t);
     $('btGo').className = k;
+    $('btGo').hidden = !t;
   }
   const P = $('btPip');
   P.hidden = !(s.crisis && !s.charge && !(s.stag > 0) && !s.ride);
@@ -469,9 +461,13 @@ export function updateBattle(dt, now, s, c) {
     e = $('btDan'),
     now_ = d?.k === 'jump' && d.t < 0.55;
   if (d && (d.k !== 'out' || d.t < 1.9)) {
+    const j = d.k === 'jump';
+    if (safe <= 0 || danK !== d.k) {
+      danK = d.k;
+      e.innerHTML = (j ? ICON.jump : ICON.run) + (once('d:' + d.k, 3) ? `<b>${j ? 'ジャンプ' : 'にげろ'}</b>` : '');
+    }
     safe = 0.12;
-    set('btDan', d.k !== 'jump' ? '赤から 出ろ！' : now_ ? 'ジャンプ！' : 'ジャンプ よーい');
-    e.className = d.k === 'jump' ? (now_ ? 'j go' : 'j') : '';
+    e.className = j ? (now_ ? 'j go' : 'j') : '';
   } else safe -= dt;
   e.hidden = !(safe > 0 && play);
   $('btCall').classList.toggle('quiet', !e.hidden); // 足もとの 合図が 出ている あいだは、上の 文字を うすく

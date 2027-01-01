@@ -50,7 +50,6 @@ import {
   hitOne,
   hopOne,
   log,
-  allyKill,
   call,
   act as actBanner,
   foeName
@@ -58,6 +57,7 @@ import {
 import { quick } from './bag.js';
 import { opt, lv } from './options.js';
 import { omen } from './omen.js';
+import { once, knows } from './learn.js';
 
 const $ = id => document.getElementById(id),
   rr = (a, b) => a + Math.random() * (b - a),
@@ -317,7 +317,6 @@ const power_ = k => {
   gauge = clamp(gauge + k);
   if (o < 1 && gauge >= 1) {
     sfx('ok');
-    num(player.pos.clone().setY(player.pos.y + 2.3), '必殺 つかえる！', 'crit', 1.4);
   }
 };
 export const power = () => gauge;
@@ -333,7 +332,7 @@ function W_init() {
   W.onDown = n => {
     if (fighting()) {
       ev.vill = Math.max(0, ev.vill - 3.4);
-      log(`${n.label}が たおれた！　そばに行くと 早く 起きる`, 'foe');
+      log(`${short(n.label)} ダウン`, 'foe');
     }
     st.down = (st.down || 0) + 1;
     n.dn = (n.dn || 0) + 1;
@@ -354,7 +353,7 @@ function W_init() {
       $('combo').hidden = true;
       flashNow(0.18, '#c02010');
       bit = true;
-      if (why && (told[why] = (told[why] || 0) + 1) < 3) log(why, 'foe'); // よけかたの 助言は、同じ ものは 2回まで
+      if (why && once('w:' + why, 2)) log(why, 'foe'); // よけかたの 助言は、同じ ものは 2回まで
       num(player.pos.clone().setY(player.pos.y + 1.9), '-' + Math.round(n), 'me');
       st.hurt = (st.hurt || 0) + 1;
     }
@@ -369,7 +368,6 @@ function W_init() {
   W.dead = (f, o) => {
     kills++;
     if (o.by === 'me' || Math.random() < 0.5) mob?.knock?.(o.by === 'me' ? 1 + ((Math.random() * 3) | 0) : 1);
-    if (o.by !== 'me') allyKill(o.by, f);
     if (o.by === 'me') {
       st.kill = (st.kill || 0) + 1;
       if (fighting()) ev.vill = Math.min(100, ev.vill + 0.3);
@@ -429,7 +427,7 @@ function updateItems(dt, now) {
     if (got) {
       heal(20);
       sfx('heal');
-      num(player.pos.clone().setY(player.pos.y + 1.8), 'おにぎり ＋20', '', 1);
+      num(player.pos.clone().setY(player.pos.y + 1.8), '＋20', 'heal', 1);
       for (let j = 0; j < 12; j++) spark(p.x, p.y, p.z, rr(-1, 1), rr(1, 3), rr(-1, 1), 0x90ffb0, 0.7, 0.14, -1);
     }
     if (got || q.t < 0) {
@@ -581,7 +579,7 @@ export function start(kind) {
       sfx('growl');
     });
   sfx('omen');
-  toast('', K.omen, 5);
+  toast('', K.omen, 3.5);
   for (const n of npcs) {
     n.path = [];
     n.then = null;
@@ -594,8 +592,8 @@ export function start(kind) {
   }
   npcs
     .filter(n => Math.hypot(n.pos.x - player.pos.x, n.pos.z - player.pos.z) < 40)
-    .slice(0, 2)
-    .forEach((n, i) => after(2.6 + i * 1.7, () => say(n, i ? 'さ、行くか。' : '……来たな。', 2)));
+    .slice(0, 1)
+    .forEach(n => after(2.6, () => say(n, '……来たな。', 2)));
   return true;
 }
 function muster() {
@@ -757,7 +755,8 @@ function opening() {
       omen.dragon = 0;
     });
   }
-  const J = who.jii,
+  const again = !once('open:' + ev.kind),
+    J = who.jii,
     sd = K.side || 1,
     sky = ev.kind === 'alien' ? 62 : 0,
     back = sky ? 30 : 0; // 宇宙人は 校舎の 上の 空に いるので、見上げる
@@ -795,7 +794,7 @@ function opening() {
           $('alarm').hidden = true;
           quake(0.5);
           sfx('roar', ev.kind);
-          caption('', K.despair[1]);
+          caption('', again ? '' : K.despair[1]);
         }
       ],
       [
@@ -813,7 +812,7 @@ function opening() {
           march();
           sfx('march');
           after(0.9, () => speak(K.cool[0]));
-          after(3.5, () => speak(K.cool[1]));
+          if (!again) after(3.5, () => speak(K.cool[1]));
         }
       ],
       [
@@ -873,13 +872,10 @@ function opening() {
       W.easy = T;
       W.maxTok = 1;
       if (T) W.foes.splice(3);
-      const [h, s] = {
-        two: ['群れを くいとめろ', K.tip],
-        waves: ['3つの 波を のりきれ', K.tip],
-        guard: [`${GUARD}秒 まもりぬけ`, 'たおすほど 村の まもりが へりにくい'],
-        boss: ['いきなり 親玉が 来る！', 'まず 手下を かたづけろ']
-      }[ev.form];
-      actBanner(1, h, T ? 'まずは 動きかたの 練習から' : s);
+      actBanner(
+        { two: '群れを くいとめろ', waves: '3つの 波', guard: `${GUARD}秒 まもりぬけ`, boss: '親玉が 来る！' }[ev.form],
+        T ? '' : K.tip
+      );
       api.hint('');
     }
   );
@@ -943,7 +939,7 @@ function crisis() {
       }
       W.boss = bossAim;
       api.hint('');
-      actBanner(2, K.boss, '攻撃を 2回 よけきると ひるむ。そこへ「とびつけ！」');
+      actBanner(K.boss, '');
     };
   for (const f of W.foes) f.fx = f.fz = 0;
   player.inv = 9;
@@ -978,7 +974,7 @@ function horde_(q) {
   hst = rr(9, 13) - front.k * 3;
   const a = q?.u !== undefined && q.v < 150 ? mob.at(q) : bossAim(),
     n = front.k > 0.5 ? 3 : 2;
-  if ((thr = (thr + 1) % 3) === 1) log('大群が なげてきた！　赤い円から 出よう', 'foe');
+  if ((thr = (thr + 1) % 3) === 1) log('大群が なげてきた！', 'foe');
   for (let i = 0; i < n; i++)
     after(i * 0.45, () => {
       if (!fighting()) return;
@@ -1005,17 +1001,12 @@ function hordeStep(dt) {
   const s = front.k > 0.66 ? 2 : front.k > 0.28 ? 1 : 0;
   if (s > surge) {
     surge = s;
-    call(
-      s > 1 ? '村に なだれこんだ！' : '大群が 前に 出てきた！',
-      s > 1 ? '敵を たおして 押しかえせ' : 'たおせば 列が くずれる',
-      'foe',
-      2.2
-    );
+    log(s > 1 ? '村に なだれこんだ！' : '大群が 前へ！', 'foe');
     sfx('roar', ev.kind);
     quake(0.6);
   } else if (s < surge - (front.k < 0.2 ? 0 : 1)) {
     surge = s;
-    log('大群を 押しかえした！', 'me');
+    log('押しかえした！', 'me');
   }
 }
 
@@ -1057,12 +1048,12 @@ const limb = p => {
 // 親玉の わざ：まず「どうすれば いいか」を 大きく 出す。下の 線が なくなったら 来る　赤＝外へ にげる　黄＝ジャンプ
 const tell = (k, how, a, b, T) => {
   [a, b] = K.tell?.[k] || [a, b];
-  call(b, `親玉の　${a}`, `foe ${how}`, T + 0.5, T);
+  if (once(`t:${ev.kind}:${k}`, 2)) call(a, b, `foe ${how}`, Math.min(T, 1.7), T);
 };
 const BOSS = {
   slam() {
     const T = 2.4 * lv().tell;
-    tell('slam', 'out', 'ふみつけ！', '赤い円から 出ろ！　つぎに 輪を ジャンプ', T);
+    tell('slam', 'out', 'ふみつけ！', '赤から 出て、輪を ジャンプ', T);
     const p = who_(),
       x = p.x + rr(-1, 1),
       z = p.z + rr(-1, 1);
@@ -1083,7 +1074,7 @@ const BOSS = {
   },
   rain() {
     const T = 1.9 * lv().tell;
-    tell('rain', 'out', '空から 降ってくる！', '赤い円から 走って 出ろ！', 3.4);
+    tell('rain', 'out', '空から 降ってくる！', '赤から 走って 出ろ', 3.4);
     for (let i = 0; i < 11; i++)
       after(i * 0.3, () => {
         if (!fighting()) return;
@@ -1107,7 +1098,7 @@ const BOSS = {
   },
   sweep() {
     const T = 2.3 * lv().tell;
-    tell('sweep', 'jump', 'なぎはらう 光線！', '黄色い帯の 上では、光が きたら ジャンプ！', T);
+    tell('sweep', 'jump', 'なぎはらう 光線！', '光が きたら ジャンプ', T);
     const s = Math.random() < 0.5 ? 1 : -1,
       [, v] = toL(player.pos.x, player.pos.z),
       v0 = here ? clamp(v, 50, 74) : 61,
@@ -1124,7 +1115,7 @@ const BOSS = {
   },
   wave() {
     const T = 1.6 * lv().tell;
-    tell('wave', 'jump', '地ひびき！', '黄色い輪が きたら ジャンプ！ ×3', 3);
+    tell('wave', 'jump', '地ひびき！', 'ジャンプ 3回', 3);
     const c = P(0, 82, 0);
     mark(c.x, c.z, 4, T);
     for (let i = 0; i < 3; i++)
@@ -1139,7 +1130,7 @@ const BOSS = {
   },
   roll() {
     const T = 2.3 * lv().tell;
-    tell('roll', 'out', '大玉ころがし！', '赤い帯の 外へ 出ろ！', T);
+    tell('roll', 'out', '大玉ころがし！', '赤から 出ろ', T);
     const s = Math.random() < 0.5 ? 1 : -1,
       p = who_(),
       [u, v] = toL(p.x, p.z),
@@ -1164,7 +1155,7 @@ const BOSS = {
   },
   fire() {
     const T = 2.3 * lv().tell;
-    tell('fire', 'out', '火の いぶき！', '赤い帯の すきまへ！', T);
+    tell('fire', 'out', '火の いぶき！', '赤の すきまへ', T);
     const p = { ...who_() };
     sfx('roar', ev.kind);
     for (let w = 0; w < 2; w++)
@@ -1192,7 +1183,7 @@ const BOSS = {
     return 8;
   },
   summon() {
-    tell('summon', 'kill', '手下を 呼んだ！', '先に 手下を たおせ！', 2);
+    tell('summon', 'kill', '手下を 呼んだ！', '', 2);
     sfx('roar', ev.kind);
     for (let i = 0; i < 4; i++) after(i * 0.2, () => spawn(N[1] + 3, 1));
     return 3.4;
@@ -1256,7 +1247,7 @@ const juice_ = (x, y, z, k) => {
   juice(u, y, v, k);
 };
 export const ROUND = 2; // この回数 よけきると、親玉が ひるむ
-const told = {};
+const short = t => t.replace(/^(食堂の|消防団の|役場の|スタンドの|田中の|駄菓子屋の)/, '');
 function updateBoss(dt) {
   bossThings(dt);
   if (sweep) {
@@ -1294,11 +1285,10 @@ function updateBoss(dt) {
       due = false;
       if (!bit || lv().keep) {
         bossN++;
-        num(player.pos.clone().setY(player.pos.y + 2.2), 'よけきった！', 'crit', 1);
+        num(player.pos.clone().setY(player.pos.y + 2.2), 'よけた！', 'crit', 0.8);
         sfx('ok');
       } else {
         ev.vill = Math.max(1, ev.vill - 5 * lv().drain);
-        if ((told.bit = (told.bit || 0) + 1) < 4) log('くらうと、親玉は ひるまない', 'foe');
       }
     }
     if (bossN >= ROUND) {
@@ -1306,7 +1296,7 @@ function updateBoss(dt) {
       stag = 7;
       sfx('ng');
       sfx('roar', ev.kind);
-      call('ひるんだ！', '近づいて「とびつけ！」', 'act', 2.2);
+      call('ひるんだ！', '', 'act', 1.4);
       quake(0.5);
       bossT = 1;
     } else {
@@ -1791,12 +1781,7 @@ export function special() {
       sfx('boom', 1.5);
       flashNow(0.55);
       quake(1);
-      call(
-        big ? '親玉に 280 ダメージ！' : `${n + 18}体 ふきとばした！`,
-        '必殺の けっか　村の まもり ＋8%',
-        'act win',
-        2.6
-      );
+      call(big ? 'どかん！' : `${n + 18}体 ふきとばした！`, '', 'act win', 1.8);
     });
   };
   play(
@@ -1807,8 +1792,7 @@ export function special() {
         () => R(0.05, 0, 0.78),
         44,
         () => {
-          title('村人 いっせい射撃', '必殺');
-          caption('ぼく', 'みんな、いまだ！');
+          title('いっせい射撃', '必殺');
           sfx('taiko', 1);
           flashNow(0.3);
         }
@@ -1820,7 +1804,6 @@ export function special() {
         46,
         () => {
           title();
-          caption('みんな', 'おう！！');
           sfx('march');
           after(0.75, fire);
         }
@@ -1889,18 +1872,14 @@ export function comeBack() {
     player.air = true;
     player.vy = 0;
     sfx('dash');
-    say(pick(W.squad), pick(['おお、もどったか。', 'まってたぞ。', '無理は するなよ。']), 1.8);
+    say(pick(W.squad), pick(['もどったか。', 'まってたぞ。', '無理は するなよ。']), 1.8);
   });
   return true;
 }
 
 /* ---------- 決着 ---------- */
 function charge() {
-  actBanner(
-    3,
-    'とどめ！',
-    ev.fin === 'time' ? '白い 線に 来た とき、3回 押せ！' : 'みんなで いっせいに。ボタンを 連打！'
-  );
+  actBanner('とどめ！', '');
   player.camDist = 4.6;
   ev.phase = 'charge';
   ev.t = 0;
@@ -2066,12 +2045,10 @@ function finish() {
       x: K.win[1],
       yen: pay,
       L: [
-        ['村の まもり', `${Math.ceil(ev.vill)}%`],
-        ['ぼくが たおした', `${st.kill || 0}体`],
-        ['見切り', `${st.just || 0}回`],
-        ['最大コンボ', `${st.max || 0}`],
-        ['こわれた 建物', `${st.wreck || 0}けん`]
-      ]
+        ['まもり', `${Math.ceil(ev.vill)}%`, 1],
+        ['たおした', `${st.kill || 0}体`, st.kill],
+        ['こわれた', `${st.wreck || 0}けん`, st.wreck]
+      ].filter(q => q[2])
     };
   const suika = ev.kind === 'suika';
   if (!suika) after(1.2, () => api.result(R));
@@ -2091,8 +2068,8 @@ function finish() {
   const L = ['おつかれさん。', 'さ、仕事に もどるか。', '麦茶、のんでくかい？', 'なべ、火に かけたままだった！'];
   W.squad
     .filter(n => n.id !== K.after[0])
-    .slice(0, 4)
-    .forEach((n, i) => after(1 + i * 1.8, () => say(n, L[i], 1.8)));
+    .slice(0, 1)
+    .forEach(n => after(1, () => say(n, pick(L), 1.8)));
   after(3, home);
   after(8, cleanup);
 }
@@ -2443,13 +2420,13 @@ export function button() {
           sfx('just');
           buzz(30);
           player.shake = 0.1 * finN;
-          call(finN < 3 ? `よし！　あと ${3 - finN}回` : 'いけえ！', '', 'act', 0.9);
+          call(finN < 3 ? `あと ${3 - finN}回` : 'いけえ！', '', 'act', 0.9);
           finT = finN * 0.35;
           if (finN >= 3) final();
         } else {
           sfx('ng');
           finLock = clock + 0.7;
-          call('ずれた！', '白い 線に 来た とき', 'foe', 0.7);
+          call('ずれた！', '', 'foe', 0.7);
         }
       }
     };
@@ -2518,7 +2495,7 @@ export function updateHud(dt, now, camera) {
       charge: c,
       prog: prog(),
       left: left(),
-      goal: ev.fin === 'time' ? '白い 線に 来た とき、押せ！' : 'ボタンを 連打！',
+      goal: ev.fin === 'time' ? '白い 線で 押せ！' : '連打！',
       bossHp,
       bossMax,
       bossN,
@@ -2654,7 +2631,7 @@ function nextWave() {
   rest = 4.5;
   heal(20);
   sfx('roar', ev.kind);
-  call(`第${waveN + 1}波が 来る！`, 'ひと息 ついて。体力が 少し もどった', 'act', 2.4);
+  call(`第${waveN + 1}波`, '', 'act', 1.8);
   for (let i = 0; i < 2; i++) drop(player.pos.x + rr(-4, 4), player.pos.z + rr(-4, 4));
 }
 function fight(dt, now) {
@@ -2687,7 +2664,7 @@ function fight(dt, now) {
   }
   const v0 = ev.vill;
   if (!W.easy) ev.vill = Math.max(0, ev.vill - dt * (0.05 + n * 0.11 + (ev.crisis ? 0.3 : 0)) * lv().drain);
-  for (const q of [60, 30, 10]) if (v0 > q && ev.vill <= q) log(`村の まもりが ${q}%に！`, 'foe');
+  if (v0 > 30 && ev.vill <= 30) log('村が あぶない！', 'foe');
   for (const q of [90, 70, 45, 20]) if (v0 > q && ev.vill <= q) wreck();
   if (here && !room.key && !player.fly) {
     const p = player.pos,
@@ -2700,7 +2677,7 @@ function fight(dt, now) {
       if (player.car) player.car.v *= 0.8;
       if (clock - (st.out ?? -9) > 5) {
         st.out = clock;
-        call('そっちは 大群だ！', '村の ほうへ もどろう', 'foe', 1.8);
+        log('そっちは 大群だ！', 'foe');
       }
     }
   }
@@ -2737,7 +2714,7 @@ function wreck() {
     r = api.smash({ x: q.x, z: q.z });
   if (!r) return;
   st.wreck = (st.wreck || 0) + 1;
-  call(`${r.n}が こわされた！`, '戦いの あとで なおせる。まもりを へらすな', 'foe', 2.2);
+  log(`${r.n}が こわれた`, 'foe');
 }
 function ram() {
   const c = player.car;
@@ -2774,8 +2751,7 @@ export const auto = v => {
 };
 let god_ = false;
 export const god = v => (v === undefined ? god_ : (god_ = v));
-export const ate = d =>
-  num(player.pos.clone().setY(player.pos.y + 1.9), `${d.n}　体力 ＋${d.hp > 900 ? 'ぜんぶ' : d.hp}`, 'heal', 1.2);
+export const ate = d => num(player.pos.clone().setY(player.pos.y + 1.9), `＋${d.hp > 900 ? '100' : d.hp}`, 'heal', 1.2);
 // 開発者メニューから：とばす・親玉まで・勝つ・負ける・やめる
 export function dev(c) {
   if (!ev.kind) return;

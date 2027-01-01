@@ -4,6 +4,7 @@ import { player } from './player.js';
 import { surfaceAt } from './physics.js';
 import { jingle } from './audio.js';
 import { later } from './timer.js';
+import { once } from './learn.js';
 
 // r=見つかる距離, hint=見つける前に手帳に出る手がかり
 export const SPOTS = [
@@ -127,9 +128,11 @@ export const setOnFound = f => {
   onFound = f;
 };
 export const isFound = id => found.has(id);
+export const noticed = () => $('toast').classList.contains('on') || !$('card').hidden;
 export function toast(title, text, sec = 6.5) {
-  sec = Math.min(sec, text.length > 55 ? 7.5 : 4.5);
   const t = $('toast');
+  if (title && text && !/\d/.test(text) && !once('n:' + title + text.slice(0, 8))) text = '';
+  sec = Math.min(sec, text.length > 30 ? 4.5 : 3);
   t.textContent = '';
   const b = document.createElement('b');
   b.textContent = title;

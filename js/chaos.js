@@ -56,19 +56,14 @@ export function awaken(sec = wake.T) {
   A.fun('exp');
   mindOn();
   if (events.busy()) events.charge(1);
-  if (first)
-    toast(
-      'キーン！！　能力 開花',
-      '金色の 光の 下に、お宝が うまっている！\nみんなの 心の声も 聞こえる。足も はやい。',
-      5
-    );
+  if (first) toast('キーン！！　能力 開花', '金色の 光の 下に、お宝！', 5);
 }
 function sleepy() {
   wake.t = 0;
   player.run = player.spring = 1;
   $('wake').hidden = true;
   mindOff();
-  toast('すっと 消えた', '頭の キーンが なおった。\nもう 一度 見たければ、また かき氷だ。', 3.5);
+  toast('すっと 消えた', '頭の キーンが なおった。', 3.5);
 }
 const pv = new V3();
 function updateWake(dt, now) {
@@ -482,7 +477,7 @@ export function showBow(k = 1) {
   lid.rotation.x = 0;
   weather.niji = 1;
   sfx('star', 14);
-  toast('虹の 足が おりてきた', '駅の 西の 空き地に、虹が ささっている。\n……のれるんじゃないか？', 4.5);
+  toast('虹の 足が おりてきた', '……のれるんじゃないか？', 4.5);
   aimAt({ x: BOW.a[0], z: BOW.a[1], n: '虹の ふもと' });
 }
 function hideBow() {
@@ -534,7 +529,7 @@ function updateBow(dt, now, free) {
     if (!niji.hi) {
       niji.hi = 1;
       A.fun('niji');
-      toast('虹の 上', '足もとが あまい においだ。\nてっぺんまで のぼって みよう。', 4);
+      toast('虹の 上', 'あまい においが する。', 4);
     }
     if (Math.random() < dt * 8)
       spark(
@@ -552,7 +547,7 @@ function updateBow(dt, now, free) {
     if (t > 0.47 && t < 0.53 && !niji.top) {
       niji.top = 1;
       jingle();
-      toast('虹の てっぺん', '村が まるごと 見える。\nむこうの はしに、なにか 光っている！', 4.5);
+      toast('虹の てっぺん', 'むこうの はしが 光っている！', 4.5);
     }
   }
   if (Math.hypot(p.x - BOW.c[0], p.z - BOW.c[1]) < 9 || niji.box)
@@ -573,7 +568,7 @@ function updateBow(dt, now, free) {
   if (niji.t > niji.life && !on && !niji.ride) {
     hideBow();
     niji.hi = niji.top = 0;
-    if (free && !events.busy()) toast('虹が 消えた', 'また 夕立の あとに 来るだろう。', 3);
+    if (free && !events.busy()) toast('虹が 消えた', 'また 夕立の あとに。', 3);
   }
 }
 export const bowSpots = at => [
@@ -612,7 +607,7 @@ export const bowSpots = at => [
           1.4,
           0.16
         );
-      toast('虹の ふもとの 宝箱', `${n}円と、「ほんとうに あったんだ」と いう きもち。`, 4.5);
+      toast('虹の ふもとの 宝箱', `＋${n}円`, 4.5);
     }
   }
 ];
@@ -1001,7 +996,7 @@ export function updateChaos(dt, now, free) {
   }
   if (nextUp.war) {
     nextUp.war = 0;
-    if (!events.start('suika')) toast('スイカの 影', '空の むこうで、なにかが ころがる 音が した。', 3);
+    if (!events.start('suika')) toast('スイカの 影', 'なにかが ころがる 音が した。', 3);
   }
 }
 export const resetChaos = () => {

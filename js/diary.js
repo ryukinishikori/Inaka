@@ -1,5 +1,5 @@
 // 絵日記。できたことが1ページずつ増えていく（＝実績）
-import { SPOTS, isFound } from './memories.js';
+import { SPOTS, isFound, noticed } from './memories.js';
 import { BUGS } from './bugs.js';
 import { GAMES } from './games.js';
 import { MED, fmt } from './game.js';
@@ -274,6 +274,7 @@ export function check() {
 }
 let st = 0;
 function stamp(t) {
+  if (noticed()) return; // ほかの お知らせが 出ている ときは、ボタンの 赤い 数字だけ
   const s = $('stamp');
   s.lastElementChild.textContent = t;
   s.classList.remove('on');

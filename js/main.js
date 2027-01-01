@@ -27,6 +27,7 @@ import { setOpt } from './options.js';
 import { devTown, openTown } from './city.js';
 import { openMap } from './mapui.js';
 import { initHud } from './hud.js';
+import { once, knows } from './learn.js';
 import { initRuby } from './ruby.js';
 import { props } from './world.js';
 import * as diary from './diary.js';
@@ -221,9 +222,18 @@ for (const [id, k] of [
   ['menuBtn', 'menu']
 ])
   $(id).insertAdjacentHTML('afterbegin', ICON[k]);
-const open = f => () => {
+$('stamp').firstChild.innerHTML = ICON.book;
+// 2回 ひらいた ボタンは、名前を かくして 絵だけに する
+const label = (id, n = 2) => $(id).classList.toggle('known', knows('btn:' + id, n));
+const learnBtn = id => {
+  once('btn:' + id, 2);
+  label(id);
+};
+for (const id of ['bagBtn', 'zukBtn', 'bookBtn', 'menuBtn']) label(id);
+const open = f => e => {
   if (playing && !bookOpen && !winOpen() && !events.canRush() && !play.fainted()) {
     audio.startAudio();
+    learnBtn(e.currentTarget.id);
     f();
   }
 };
@@ -310,7 +320,11 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => {
   if (e.code === 'KeyE' || e.code === 'Enter') play.actUp();
 });
-$('bookBtn').addEventListener('click', () => playing && !winOpen() && diary.show(!bookOpen));
+$('bookBtn').addEventListener('click', () => {
+  if (!playing || winOpen()) return;
+  learnBtn('bookBtn');
+  diary.show(!bookOpen);
+});
 $('homeBtn').addEventListener('click', () => {
   diary.show(false);
   home();

@@ -13,9 +13,11 @@ function draw() {
     $('hpIn').style.width = (h / MAXHP) * 100 + '%';
     $('hpN').textContent = h;
     $('hp').classList.toggle('low', h <= 30);
+    $('hp').classList.toggle('full', h >= MAXHP);
   }
   const y = '¥' + life.yen.toLocaleString();
   if ($('yen').textContent !== y) $('yen').textContent = y;
   $('foodIn').style.width = Math.round(life.food) + '%';
   $('food').classList.toggle('low', life.food < 18);
+  $('food').classList.toggle('full', life.food > 45);
 }

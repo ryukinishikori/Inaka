@@ -1,16 +1,16 @@
-// 右上の 小さな紙：まだ 書けていない 絵日記の ヒントを、つぎつぎに 入れかえて 見せる
+// 右上の 小さな紙：つぎの 目標を 1つだけ。たのまれごと → 地図で えらんだ 場所 → まだ 書けていない 絵日記 の 順
 import { player, cam } from './player.js';
 import { ICON } from './ui.js';
 import { sfx } from './audio.js';
+import { LS } from './store.js';
+import { ges } from './gesture.js';
 const $ = id => document.getElementById(id),
-  box = $('tipCard'),
-  SEC = 9;
+  box = $('tipCard');
 let list = () => [],
   L = [],
   cur = null,
-  t = 0,
   tick = 0,
-  seen = 0;
+  came = false; // 目標の ところへ 1回 ついた
 let aim = null,
   step = null, // はじめての 案内
   openT = 0;
@@ -34,7 +34,8 @@ export function lead(s) {
     next();
     return;
   }
-  show('flag', s.t, s.x, `${s.n}/${s.of}`);
+  show('flag', s.t, '', `${s.n}/${s.of}`);
+  $('tipX').innerHTML = ges(s.g);
   way();
 }
 // 地図で えらんだ ばしょへ。ついたら ヒントに もどる
@@ -46,7 +47,7 @@ export function aimAt(a) {
     next();
     return;
   }
-  show('flag', a.n, '地図で えらんだ ばしょ。紙を さわると やめる。');
+  show(a.ic || 'flag', a.n, a.x || '');
   way();
 }
 const show = (ic, t, x, n = '') => {
@@ -60,8 +61,13 @@ const show = (ic, t, x, n = '') => {
 };
 const pos = e => (typeof e.at === 'function' ? e.at() : e.at || null),
   IC = { inv: 'horn', game: 'flag', fun: 'sit', mem: 'book', bug: 'net', fish: 'fish' };
+const KEY = 'natsu-goal';
 export function initHints(f) {
   list = f;
+  const id = LS.get(KEY, ''),
+    e = id && list().find(e => e.id === id);
+  e ? put(e) : next();
+  // 1回目＝くわしく、つづけて さわると つぎの 目標へ
   box.addEventListener('click', () => {
     sfx('page');
     if (step) return;
@@ -70,48 +76,41 @@ export function initHints(f) {
       else next();
     }
     openT = 7;
-    t = Math.max(t, 8);
     box.classList.add('open');
   });
-  next();
-} // 1回目＝くわしく、つづけて さわると つぎへ
-export function next() {
-  // いま できることを 先に。ひとまわり するまで 同じものは 出さない
-  t = SEC;
-  if (aim || step) return;
-  const all = list();
-  L = L.filter(e => all.includes(e));
-  if (!L.length) {
-    const r = a =>
-      a
-        .map(e => [Math.random(), e])
-        .sort((x, y) => x[0] - y[0])
-        .map(x => x[1]);
-    const now = r(all.filter(e => !e.now || e.now())),
-      later = r(all.filter(e => e.now && !e.now()));
-    L = [...now, ...later.slice(0, 6)];
-  }
-  const p = player.pos,
-    k = Math.min(L.length, 4);
-  let i = 0;
-  if (++seen % 2 && p.x < 900) {
-    let b = 1e9;
-    for (let j = 0; j < k; j++) {
-      const q = pos(L[j]),
-        d = q ? Math.hypot(q[0] - p.x, q[1] - p.z) : 400;
-      if (d < b) {
-        b = d;
-        i = j;
-      }
-    }
-  } // 2回に1回は 近くのもの
-  cur = L.splice(i, 1)[0] || null;
-  show(
-    cur ? IC[cur.c] : 'book',
-    cur ? cur.q : 'ぜんぶ 書けた！',
-    cur ? cur.h : '夏休みの 絵日記が、さいごの ページまで うまった。'
-  );
+}
+function put(e) {
+  cur = e || null;
+  came = false;
+  if (cur) LS.set(KEY, cur.id);
+  show(cur ? IC[cur.c] : 'book', cur ? cur.q : 'ぜんぶ 書けた！', cur ? cur.h : '');
   way();
+}
+// つぎの 目標を 1つ えらぶ。いま できて、近くて、さっきと ちがう しゅるいの もの
+// 決めたら、できるか 自分で かえるまで うごかさない
+export function next() {
+  if (aim || step) return;
+  const all = list(),
+    p = player.pos,
+    last = cur;
+  L = L.filter(e => all.includes(e)).slice(-12); // さいきん 出した もの
+  if (last) L.push(last);
+  let b = null,
+    s = 1e9;
+  for (const e of all) {
+    if (L.includes(e) && all.length > 14) continue;
+    const q = pos(e);
+    let k = q ? Math.hypot(q[0] - p.x, q[1] - p.z) : 260;
+    if (p.x > 900) k = 60;
+    if (e.now && !e.now()) k += 900;
+    if (last && e.c === last.c) k += 90;
+    k += Math.random() * 50;
+    if (k < s) {
+      s = k;
+      b = e;
+    }
+  }
+  put(b);
 }
 function way() {
   const q = goal(),
@@ -127,14 +126,23 @@ export function updateHints(dt, on) {
   if (box.hidden === on) box.hidden = !on;
   if (!on) return;
   if (openT > 0 && (openT -= dt) <= 0) box.classList.remove('open');
-  if (aim && !step && Math.hypot(aim.x - player.pos.x, aim.z - player.pos.z) < 7) {
+  if (aim && !aim.keep && !step && Math.hypot(aim.x - player.pos.x, aim.z - player.pos.z) < 7) {
     sfx('ok');
     aimAt(null);
   }
-  if ((t -= dt) < 0) next();
   if ((tick -= dt) < 0) {
     tick = 0.15;
     way();
   }
-  if (!aim && !step && cur && !list().includes(cur)) next();
+  if (aim || step || !cur) return;
+  if (!list().includes(cur)) {
+    next();
+    return;
+  }
+  // ついたのに やらずに はなれた ときは、もう きょうみが ない と みて つぎへ
+  const q = goal();
+  if (!q || player.pos.x > 900) return;
+  const d = Math.hypot(q[0] - player.pos.x, q[1] - player.pos.z);
+  if (d < 5) came = true;
+  else if (came && d > 45) next();
 }

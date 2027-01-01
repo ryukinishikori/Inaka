@@ -7,6 +7,7 @@ import { sfx } from './audio.js';
 import { earn } from './store.js';
 import { who } from './villagers.js';
 import { ICON } from './ui.js';
+import { ges } from './gesture.js';
 
 const $ = id => document.getElementById(id),
   clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)),
@@ -75,6 +76,7 @@ export class Game {
   enter() {
     player.lock = true;
     player.hold = '';
+    this.stage(true);
     this.rules();
     sfx('page');
   }
@@ -102,14 +104,14 @@ export class Game {
     this.st = 'card';
     show('gm', false);
     this.card(
-      `<small>ミニゲーム</small><h3></h3><p></p><ul>${[3, 2, 1].map(m => `<li class="m${m}"><i>${MED[m]}</i>${fmt(d, d.medal[3 - m])}${d.low ? 'まで' : 'から'}</li>`).join('')}</ul><em>${r.n ? 'じこベスト　' + fmt(d, r.b) + (r.m ? `（${MED[r.m]}）` : '') : 'はじめての ちょうせん'}</em>`,
+      `<div class="gc">${ges(d.g || 'tap')}<div><h3></h3><p></p></div></div><ul>${[3, 2, 1].map(m => `<li class="m${m}${r.m >= m ? ' has' : ''}"><i>${MED[m]}</i>${fmt(d, d.medal[3 - m])}</li>`).join('')}</ul>`,
       'はじめる',
       'やめる',
       () => this.begin(),
       () => this.env.quit()
     );
     $('cardIn').querySelector('h3').textContent = d.name;
-    $('cardIn').querySelector('p').textContent = d.rule;
+    $('cardIn').querySelector('p').textContent = (r.n || 0) < 3 ? d.rule : 'ベスト ' + fmt(d, r.b); // なれたら 説明は 出さない
   }
   begin() {
     if (this.st === 'count' || this.st === 'run') return;
@@ -168,21 +170,13 @@ export class Game {
     earn(yen);
     sfx(m ? 'medal' : 'lose');
     this.card(
-      `<small>けっか</small><div class="res"><div class="medal m${m}"><b>${m ? MED[m] : '−'}</b></div><div><h3></h3><strong>${v === null ? 'きろく なし' : fmt(d, v)}</strong><p></p></div></div><em>${best ? '<u>じこベスト！</u>　' : ''}おこづかい ＋${yen}円</em>${got.length ? `<div class="got">ごほうび：${got.join('、')}<small>もちもの → おしゃれ で きがえられる</small></div>` : ''}`,
+      `<div class="res"><div class="medal m${m}"><b>${m ? MED[m] : '−'}</b></div><div><h3></h3><strong>${v === null ? 'きろく なし' : fmt(d, v)}</strong><p>${best ? '<u>ベスト！</u>　' : ''}＋${yen}円</p></div></div>${got.length ? `<div class="got">ごほうび：${got.join('、')}</div>` : ''}`,
       'もういちど',
       'おわる',
       () => this.begin(),
       () => this.env.quit()
     );
     $('cardIn').querySelector('h3').textContent = d.name;
-    $('cardIn').querySelector('p').textContent =
-      (d.say && d.say[m]) ||
-      [
-        'おしい！　もういちど やってみよう。',
-        'なかなか やるね。',
-        'すごい！　あと ちょっとで 金だ。',
-        'かんぺき！　村の でんせつに なった。'
-      ][m];
     if (d.after) d.after(this, m);
   }
 
@@ -404,6 +398,7 @@ export class Game {
   }
   exit() {
     const ran = this.st !== 'card';
+    this.stage(false);
     this.clean();
     show('card', false);
     show('gm', false);
@@ -416,6 +411,11 @@ export class Game {
     }
   }
 
+  // 遊んでいる あいだは、体力や ボタンを かくす
+  stage(v) {
+    $('app').classList.toggle('play', v);
+    $('app').classList.toggle('roam', v && !!this.def.free);
+  }
   act() {
     if (this.st === 'card') {
       if ($('card').hidden) return;

@@ -541,7 +541,7 @@ function initMarks(s) {
     tags.push(e);
   }
 }
-export function drawMarks(camera, p, on, w, h, now, far = 15) {
+export function drawMarks(camera, p, on, w, h, now, far = 8) {
   const P = pts.geometry.attributes.position,
     C = pts.geometry.attributes.color;
   let n = 0;
@@ -567,7 +567,7 @@ export function drawMarks(camera, p, on, w, h, now, far = 15) {
     : [];
   let i = 0;
   for (const [d, b] of L) {
-    if (i > 2) break;
+    if (i > 0) break;
     v3.set(b.x, b.y, b.z).applyMatrix4(camera.matrixWorldInverse);
     if (v3.z > -0.4) continue;
     v3.applyMatrix4(camera.projectionMatrix);
@@ -580,13 +580,13 @@ export function drawMarks(camera, p, on, w, h, now, far = 15) {
     const e = tags[i++];
     e.X = X;
     e.Y = Y;
-    const t = (isNew(b.k) ? 'はじめて！ ' : '') + b.d.name,
+    const t = b.d.name,
       al = b.al > 0.35;
     e.hidden = false;
     if (e.firstChild.textContent !== t) e.firstChild.textContent = t;
-    const u = al ? '！ そうっと' : d < REACH() ? 'あみが とどく' : `${Math.round(d)}m`;
+    const u = al ? '！' : '';
     if (e.lastChild.textContent !== u) e.lastChild.textContent = u;
-    e.className = al ? 'al' : d < REACH() ? 'ok' : '';
+    e.className = (al ? 'al' : d < REACH() ? 'ok' : '') + (isNew(b.k) ? ' new' : '');
     e.style.setProperty('--c', RARE[b.d.r]);
     e.style.transform = `translate(${X.toFixed(1)}px,${Y.toFixed(1)}px) translate(-50%,-100%)`;
   }

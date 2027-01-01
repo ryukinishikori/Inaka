@@ -102,14 +102,14 @@ function shopMenu(k) {
     [lo, hi] = S.pay.map(v => Math.round((v * cut()) / 100) * 100);
   A.menu(
     S.n,
-    `${hit ? 'シャッターが しまっている。「本日 ごうとうの ため 休業」と はり紙が ある。' : `ポケットには、水玉の てぬぐいと 水でっぽう。……やる？${h ? `\n警戒 ${'●'.repeat(h)}${'○'.repeat(5 - h)}　金庫の お金が へっている。1日 がまんすると 1つ 下がる。` : ''}`}`,
+    `${hit ? 'シャッターが しまっている。「本日 休業」' : `……やる？${h ? `　警戒 ${'●'.repeat(h)}${'○'.repeat(5 - h)}` : ''}`}`,
     [
       [
         '「金を 出せ！」と 言ってみる',
         `${lo.toLocaleString()}〜${hi.toLocaleString()}円`,
         !hit,
         () => A.setMode(job(k)),
-        `おまわりさん ${copsFor(S)}人が 追いかけてくる。つかまると お金は かえして、罰金 ${yen(fineOf(k))}。`
+        `おまわりさん ${copsFor(S)}人　つかまると −${yen(fineOf(k))}`
       ],
       ...(k === 'dept'
         ? [
@@ -122,17 +122,12 @@ function shopMenu(k) {
                 life.hp = Math.min(100, life.hp + 60);
                 saveLife();
                 sfx('eat');
-                toast('ヒナタまんじゅう', '体力が 60 かいふくした。あんこが ぎっしり。', 3);
+                toast('ヒナタまんじゅう', '体力 ＋60', 3);
               }
             ]
           ]
         : []),
-      [
-        'やめて、まじめに はたらく',
-        '',
-        true,
-        () => toast('えらい！', '右上の ヒントを 見て、ゲームや お手伝いで かせごう。', 3)
-      ]
+      ['やめておく', '', true, () => toast('えらい！', '', 3)]
     ]
   );
 }
@@ -694,11 +689,7 @@ function job(k) {
           );
           if (t > 8) {
             A.end();
-            toast(
-              'はんせい した',
-              `お金は ぜんぶ かえした。${G.fine ? `ばっきん ${yen(G.fine)}。` : ''}\nつぎは もっと うまく……じゃなくて、もう しません。`,
-              5
-            );
+            toast('はんせい した', G.fine ? `ばっきん ${yen(G.fine)}` : 'お金は ぜんぶ かえした。', 5);
           }
         }
       }
@@ -771,7 +762,7 @@ function job(k) {
     g.visible = true;
     g.position.set(hide[1], surfaceAt(hide[1], hide[2], 90).y, hide[2]);
     aimAt({ x: hide[1], z: hide[2], n: hide[0] });
-    toast('にげろ！', `みどりの 光「${hide[0]}」まで。近づかれたら 水でっぽう（${WATER}ぱつ）！`, 4);
+    toast('にげろ！', `みどりの 光まで！　水でっぽう ${WATER}ぱつ`, 4);
   }
   function win() {
     st = 'win';
