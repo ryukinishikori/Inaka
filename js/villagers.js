@@ -68,7 +68,7 @@ export class Npc {
     else if (this.v > .12) { g.walk(dt, this.v, sz, !busyArms && !this.arms); if (this.arms) g.set(this.arms(t), 16, dt); if (busyArms) { const q = POSE[this.pose](t); g.set({ lu: q.lu, ru: q.ru, lf: q.lf, rf: q.rf, li: q.li, ri: q.ri, tx: q.tx }, 12, dt); } }
     else g.set((this.talkT > 0 && ['idle', 'sit'].includes(this.pose) ? { ...POSE[this.pose](t), ...(this.pose === 'idle' ? POSE.talk(t) : {}) } : POSE[this.pose](t)), 9, dt);
     const near = !this.ctrl && Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z) < 5 && !alert.on; if (!this.ctrl) g.set({ hy: near && this.v < .3 ? Math.max(-1, Math.min(1, wrap(Math.atan2(player.pos.x - this.pos.x, player.pos.z - this.pos.z) - this.face))) : 0 }, 5, dt);
-    if (this.aimGun && this.item) this.items[this.item].rotation.x = -(g.c.ru + g.c.rf) - g.c.tx + (this.aimY || 0); g.apply(this.v > .12 || this.act ? null : this.seat);
+    if (this.aimGun && this.item) this.items[this.item].rotation.x = 1.57 - (g.c.ru + g.c.rf) - g.c.tx + (this.aimY || 0); g.apply(this.v > .12 || this.act ? null : this.seat);
     if (this.roll) { Q.setFromEuler(E.set(this.roll, this.face + (this.spin || 0), 0, 'YXZ')); D.set(0, -.75, 0).applyQuaternion(Q); this.root.position.set(this.pos.x + D.x, this.pos.y + this.lift + .75 + D.y, this.pos.z + D.z); this.root.quaternion.copy(Q); }
     else { this.root.position.set(this.pos.x, this.pos.y + this.lift, this.pos.z); this.root.rotation.set(0, this.face + (this.spin || 0), 0); }
   }

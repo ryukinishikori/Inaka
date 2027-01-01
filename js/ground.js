@@ -40,7 +40,8 @@ export function terrainMaterial() {
         vec2 u=wp.xz; vec3 big=texture2D(tG,u*.021).rgb, mid=texture2D(tD,u*.09).rgb;
         float e=(mid.r-.33)*1.6;                                    // 境目をぎざぎざに
         vec4 mk=texture2D(tMask,(u+(vec2(mid.g,big.g)-.3)*2.2)${MUV});
-        float r4=xv.y;
+        { vec2 o=abs(u${MUV}-.5); mk*=1.-smoothstep(.475,.492,max(o.x,o.y)); }                  // 地図の外まで 川原の色がのびないように
+        vec2 u2=u*u; float r4=max(xv.y, sqrt(sqrt(dot(u2,u2)))-78.);
         float path=smoothstep(.38,.62,mk.r+e*.5), grav=smoothstep(.35,.65,mk.g+e*.4), wood=clamp(smoothstep(.3,.7,mk.b+e*.4)+smoothstep(208.,224.,r4),0.,1.);
         vec3 g=mix(texture2D(tG,u*.5).rgb,texture2D(tG,u*.137+.3).rgb,.45); g*=(1.0+big.g*2.3)*vec3(.69,.84,.52); g=mix(g,g*vec3(1.28,1.06,.72),smoothstep(.25,.6,mid.r)*.55);
         vec3 f=mix(texture2D(tF,u*.5).rgb,g*.7,.38);

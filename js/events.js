@@ -225,6 +225,7 @@ export function updateEvents(dt, now, idle) {
 function fight(dt, now) {
   if (taught > 0 && (taught -= dt) <= 0) api.hint(''); if (press) attack(); const n = W.foes.filter(f => f.st !== 'dead').length; spawnT -= dt; if (spawnT < 0) { const lim = (ev.crisis ? Math.round(N[1] * .6) : Math.round(N[1] * Math.min(1, .6 + ev.t / 40))) - (quality.grass < .5 ? 1 : 0); spawnT = n < lim * .6 ? .28 : rr(.5, 1.1); if (ev.crisis || kills + n < N[0] + 1) spawn(lim, ev.crisis || kills > N[0] * .45 ? 2 : kills > N[0] * .15 ? 1 : 0); }
   ev.vill = Math.max(0, ev.vill - dt * (.05 + n * .058 + (ev.crisis ? .17 : 0))); bar();
+  if (here && !room.key && !player.fly) { const p = player.pos, dx = p.x - arena.x, dz = p.z - arena.z, D = Math.hypot(dx, dz); if (D > 52) { p.x = arena.x + dx / D * 52; p.z = arena.z + dz / D * 52; if (player.car) player.car.v *= .8; if (clock - (st.out ?? -9) > 5) { st.out = clock; say(pick(W.squad), 'おーい、そっちは 大群だ。もどってこい！', 2.2, true); } } }
   if (ev.crisis) updateBoss(dt); ram(dt); autoCam(dt); chat -= dt; if (chat < 0) { chat = rr(5, 8); say(pick(W.squad), pick(['腰、いれろよ。', '落ちついて いこう。', '水分とれよー。', 'まだまだ来るぞ。', '日暮れまでには おわる。', '焦らんでいい。', '弾、あと 二千な。', '夕飯、なに つくろうかねえ。']), 1.5); }
   if (ev.vill <= 0) { defeat(); return; } if (!ev.crisis && kills >= N[0]) crisis(); else if (ev.crisis && bossHp <= 0 && !ride && !player.fly) charge();
 }
