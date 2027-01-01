@@ -504,7 +504,7 @@ def make(name, sp):
     for j, b in enumerate(KEEP): 
         g = ob.vertex_groups.new(name=b); w = W[:, j]
         for v in np.nonzero(w > .02)[0]: g.add([int(v)], float(w[v]), 'REPLACE')
-    share = dict(mino=1500, robe=1100, sleeve=420, sash=120, gold=420, veil=420, face=1500, skin=1250, top=760, bottom=560, hair=260, lock=1000, straw=330, cap=330, band=200, eye=90, shoe=300, sole=120, apron=330); kb = sp.get('tris', 5200) / 5200; share['eye'] = 400 if sp.get('alien') else 240; nt = sum(len(f) - 2 for f in Fs)
+    share = dict(mino=1500, robe=1100, sleeve=420, sash=120, gold=420, veil=420, face=1500, skin=1250, top=760, bottom=560, hair=260, lock=1000, straw=330, cap=330, band=200, eye=90, shoe=300, sole=120, apron=330); kb = sp.get('tris', 5200) / 5200; share.update(dict(top=1700, bottom=800) if sp.get('dense') else {}); share['eye'] = 400 if sp.get('alien') else 240; nt = sum(len(f) - 2 for f in Fs)
     me.materials.clear(); [me.materials.append(bpy.data.materials.new(f'k{i}')) for i in range(len(parts))]; ks, kf = kinds.index('skin'), kinds.index('face'); me.polygons.foreach_set('material_index', [kf if k == ks else k for k in Kd]); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.separate(type='MATERIAL'); bpy.ops.object.mode_set(mode='OBJECT'); obs = list(bpy.context.selected_objects); cnt = {}
     for q in parts: cnt[q.kind] = cnt.get(q.kind, 0) + 1
     for q in obs:
@@ -554,6 +554,10 @@ CAST = dict(
     hikoboshi=dict(age={'young': 1}, sex='male', height=1.76, skin=(.82, .63, .50), hair=dict(vol=.014, n=180, lock=.045, fringe=.004), hairc=(.05, .045, .05), top=dict(t='long', c=(.26, .44, .80), p='kimono', c2=(.96, .93, .8), loose=.032), bottom=dict(t='pants', c=(.9, .88, .82)), shoes='boots', shoec=(.2, .16, .2), tex=1024, tris=9000, robe=dict(c=(.24, .42, .80), c2=(.10, .14, .42), c3=(.92, .74, .3), veil=(.9, .9, 1))),
     alien=dict(age={'child': .8, 'baby': .2}, sex='male', muscle='min', weight='min', height=1.2, skin=(.55, .60, .58), alien=1, shoes='none', tris=5200, extra=tuple((f'ears/{q}-ear-scale-decr', 2.6) for q in 'lr')),
 )
+# 村人の 顔：目を すこし 大きく、まゆを 上げて、口の はしを 上げる。服の もようは 2倍の 大きさで 塗って ちぢめる（ふちが なめらか）
+FACE = tuple((f'eyes/{q}-eye-scale-incr', .42) for q in 'lr') + tuple((f'eyes/{q}-eye-height{i}-incr', k) for q in 'lr' for i, k in ((1, .2), (2, .4), (3, .2))) + tuple((f'cheek/{q}-cheek-volume-incr', .4) for q in 'lr') + (('eyebrows/eyebrows-trans-up', .5), ('mouth/mouth-angles-up', .75), ('mouth/mouth-scale-horiz-incr', .18), ('mouth/mouth-lowerlip-volume-decr', .5))
+for n in ('girl', 'jii', 'baa', 'obaa', 'ossan', 'obasan', 'gasu', 'cook', 'shobo', 'neesan'):
+    d = CAST[n]; d['extra'] = FACE + tuple(e for e in d.get('extra', ()) if 'scale-incr' not in e[0]); d.update(tex=1024, out=512, socket=.12, eyeao=.25, iris=.58, eyetex=3.2, facek=1.5, brow=.72 if d['sex'] == 'male' else .9, dense=1)
 if __name__ == '__main__':
     pv = os.environ.get('PREVIEW')
     for n in sys.argv[1:] or CAST:

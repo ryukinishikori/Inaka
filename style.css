@@ -1675,7 +1675,7 @@ svg {
 #tipCard::before {
   content: '';
   position: absolute;
-  inset: -9px -12px;
+  inset: -11px -12px;
 }
 #tipCard.in #tipT,
 #tipCard.in #tipIc {

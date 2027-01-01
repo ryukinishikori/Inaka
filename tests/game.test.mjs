@@ -353,7 +353,7 @@ const broken = {
 // ミニゲーム：はじめて、てきとうに さわって、さいごまで 行く
 const games = [0, 1, 2].map(part => ({
   name: `ミニゲーム${part + 1}`,
-  save: KNOW,
+  save: { ...KNOW, 'natsu-q': 0 }, // かるい 画質
   tests: [
     [
       'ぜんぶ はじまって、ぜんぶ おわる',
@@ -398,41 +398,44 @@ const games = [0, 1, 2].map(part => ({
 // 襲来：「ふつう」で、よける人は 勝てる・連打だけの 人は 勝てない
 const half = Number(process.env.RAIDS) || (process.env.CI ? 2 : 8), // GitHub では 日がわりで 2しゅるい
   day = Math.floor(Date.now() / 864e5),
-  raids = Array.from({ length: half }, (_, i) => KINDS[(day * half + i) % KINDS.length]).map(k => ({
-    name: `襲来 ${k}`,
-    save: KNOW,
-    tests: [
-      ['よければ 勝てる', async w => assert.equal(...(await battle(w, k, 'dodge', 'かち')))],
-      ['連打だけでは 勝てない', async w => assert.equal(...(await battle(w, k, 'mash', 'まけ')))],
-      [
-        'とどめの あと、成績が 出て 村に もどる',
-        async w => {
-          const r = await w.ev(k => {
-            const E = __game.events;
-            E.dev('stop');
-            run(1);
-            if (card()) tapCard();
-            E.start(k);
-            run(7.5);
-            E.dev('skip');
-            E.dev('boss');
-            run(2);
-            E.dev('win');
-            for (let i = 0; i < 90 && !card(); i++) {
-              run(0.5);
-              if (E.canRush()) E.rush();
-              else if (E.ev.phase === 'charge') E.button()?.go();
-            }
-            const t = card();
-            tapCard();
-            for (let i = 0; i < 80 && E.busy(); i++) run(0.5);
-            return [t, E.busy()];
-          }, k);
-          assert.match(r[0], /円/);
-          assert.equal(r[1], false);
-        }
-      ]
+  kinds = Array.from({ length: half }, (_, i) => KINDS[(day * half + i) % KINDS.length]),
+  raid = k => [
+    [`${k} よければ 勝てる`, async w => assert.equal(...(await battle(w, k, 'dodge', 'かち')))],
+    [`${k} 連打だけでは 勝てない`, async w => assert.equal(...(await battle(w, k, 'mash', 'まけ')))],
+    [
+      `${k} とどめの あと、成績が 出て 村に もどる`,
+      async w => {
+        const r = await w.ev(k => {
+          const E = __game.events;
+          E.dev('stop');
+          run(1);
+          if (card()) tapCard();
+          E.start(k);
+          run(7.5);
+          E.dev('skip');
+          E.dev('boss');
+          run(2);
+          E.dev('win');
+          for (let i = 0; i < 90 && !card(); i++) {
+            run(0.5);
+            if (E.canRush()) E.rush();
+            else if (E.ev.phase === 'charge') E.button()?.go();
+          }
+          const t = card();
+          tapCard();
+          for (let i = 0; i < 80 && E.busy(); i++) run(0.5);
+          return [t, E.busy()];
+        }, k);
+        assert.match(r[0], /円/);
+        assert.equal(r[1], false);
+      }
     ]
+  ],
+  // 画面を ひらく 時間が もったいないので、2しゅるいずつ 同じ 画面で
+  raids = Array.from({ length: Math.ceil(half / 2) }, (_, i) => ({
+    name: `襲来${i + 1}`,
+    save: { ...KNOW, 'natsu-q': 0 },
+    tests: kinds.slice(i * 2, i * 2 + 2).flatMap(raid)
   }));
 
-export const GROUPS = [first, money, pause, endings, setting, broken, ...games, ...raids];
+export const GROUPS = [...games, ...raids, first, money, pause, endings, setting, broken]; // おそい ものから
