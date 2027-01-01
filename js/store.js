@@ -1,17 +1,98 @@
 // 保存するもの：からだ・おこづかい・車・お墓。それと、時間の速さ
 export const LS = {
-  get(k, d) { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v && typeof v === typeof d && Array.isArray(v) === Array.isArray(d) ? v : d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 保存できなくても遊べる */ } }
+  get(k, d) {
+    try {
+      const v = JSON.parse(localStorage.getItem(k) || 'null');
+      return v && typeof v === typeof d && Array.isArray(v) === Array.isArray(d) ? v : d;
+    } catch {
+      return d;
+    }
+  },
+  set(k, v) {
+    try {
+      localStorage.setItem(k, JSON.stringify(v));
+    } catch {
+      /* 保存できなくても遊べる */
+    }
+  }
 };
 export const MAXHP = 100;
-const s = LS.get('natsu-life', {}), num = (v, d, a, b) => Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d, list = v => Array.isArray(v) ? v : [];
-export const life = { yen: num(s.yen, 300, 0, 9999999), hp: num(s.hp, MAXHP, 20, MAXHP), food: num(s.food, 70, 0, 100), cars: list(s.cars).filter(k => typeof k === 'string'), car: typeof s.car === 'string' ? s.car : null, graves: list(s.graves).filter(g => g && typeof g.t === 'string').slice(-24), wins: num(s.wins, 0, 0, 9999), loses: num(s.loses, 0, 0, 9999), day: num(s.day, 1, 1, 9999), city: (c => ({ done: list(c.done).filter(k => typeof k === 'string'), broken: list(c.broken).filter(k => typeof k === 'string'), rob: c.rob && typeof c.rob === 'object' && !Array.isArray(c.rob) ? c.rob : {}, paid: num(c.paid, 0, 0, 9999), put: num(c.put, 0, 0, 1e9) }))(s.city && typeof s.city === 'object' ? s.city : {}) };
-let dirty = false; const subs = [];
-export const onLife = f => { subs.push(f); f(); };
-export const saveLife = () => { for (const f of subs) f(); if (dirty) return; dirty = true; setTimeout(() => { dirty = false; LS.set('natsu-life', life); }, 400); };
-addEventListener('pagehide', () => { if (dirty) LS.set('natsu-life', life); });      // 閉じる ときは すぐ 保存
-export const earn = n => { life.yen = Math.max(0, life.yen + Math.round(n)); saveLife(); };
-export const heal = n => { const h = life.hp; life.hp = Math.min(MAXHP, Math.max(0, life.hp + n)); if (h !== life.hp) saveLife(); };
-export const eat = n => { life.food = Math.min(100, life.food + n); saveLife(); };
+const s = LS.get('natsu-life', {}),
+  num = (v, d, a, b) => (Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d),
+  list = v => (Array.isArray(v) ? v : []);
+export const life = {
+  yen: num(s.yen, 300, 0, 9999999),
+  hp: num(s.hp, MAXHP, 20, MAXHP),
+  food: num(s.food, 70, 0, 100),
+  cars: list(s.cars).filter(k => typeof k === 'string'),
+  car: typeof s.car === 'string' ? s.car : null,
+  graves: list(s.graves)
+    .filter(g => g && typeof g.t === 'string')
+    .slice(-24),
+  wins: num(s.wins, 0, 0, 9999),
+  loses: num(s.loses, 0, 0, 9999),
+  day: num(s.day, 1, 1, 9999),
+  city: (c => ({
+    done: list(c.done).filter(k => typeof k === 'string'),
+    broken: list(c.broken).filter(k => typeof k === 'string'),
+    rob: c.rob && typeof c.rob === 'object' && !Array.isArray(c.rob) ? c.rob : {},
+    paid: num(c.paid, 0, 0, 9999),
+    put: num(c.put, 0, 0, 1e9)
+  }))(s.city && typeof s.city === 'object' ? s.city : {})
+};
+let dirty = false;
+const subs = [];
+export const onLife = f => {
+  subs.push(f);
+  f();
+};
+export const saveLife = () => {
+  for (const f of subs) f();
+  if (dirty) return;
+  dirty = true;
+  setTimeout(() => {
+    dirty = false;
+    LS.set('natsu-life', life);
+  }, 400);
+};
+addEventListener('pagehide', () => {
+  if (dirty) LS.set('natsu-life', life);
+}); // 閉じる ときは すぐ 保存
+export const earn = n => {
+  life.yen = Math.max(0, life.yen + Math.round(n));
+  saveLife();
+};
+export const heal = n => {
+  const h = life.hp;
+  life.hp = Math.min(MAXHP, Math.max(0, life.hp + n));
+  if (h !== life.hp) saveLife();
+};
+export const eat = n => {
+  life.food = Math.min(100, life.food + n);
+  saveLife();
+};
 // 時間の速さ。hit=ヒットストップ、slow=見切りのスロー
-export const pace = { k: 1, hold: 0, t: 0, to: 1, hit(t) { this.hold = Math.max(this.hold, t); }, slow(k, t) { this.to = k; this.t = t; }, step(real) { if (this.hold > 0) { this.hold -= real; return .04; } if (this.t > 0) { this.t -= real; this.k += (this.to - this.k) * .4; } else this.k += (1 - this.k) * .25; return this.k; } };
+export const pace = {
+  k: 1,
+  hold: 0,
+  t: 0,
+  to: 1,
+  hit(t) {
+    this.hold = Math.max(this.hold, t);
+  },
+  slow(k, t) {
+    this.to = k;
+    this.t = t;
+  },
+  step(real) {
+    if (this.hold > 0) {
+      this.hold -= real;
+      return 0.04;
+    }
+    if (this.t > 0) {
+      this.t -= real;
+      this.k += (this.to - this.k) * 0.4;
+    } else this.k += (1 - this.k) * 0.25;
+    return this.k;
+  }
+};
