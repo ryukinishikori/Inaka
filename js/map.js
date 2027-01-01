@@ -73,6 +73,12 @@ export const PLACE = {
   gas: { x: 18.5, z: 5.2 }, plaza: { x: W(480, 462)[0] + 14, z: W(530, 465)[1], w: 28, d: 17 }
 };
 // 平らにする所：[x, z, 半幅, 半奥行き, 向き]
+/* ---------- 展望台の丘と、滝 ---------- */
+for (const h of HOUSES) if (h.x > 225 && h.z < -170) { h.x = 241; h.z = -139; }
+export const HILL = { x: 238, z: -206, top: 30, r0: 13, r1: 46, ry: .56, dx: 233.5, dz: -203.2 };      // dx,dz = 展望台の まん中。ry = 町のほうを向く
+export const TRAIL = [[219, -150], [224, -165], [247, -169], [255, -177], [246, -183.5], [222, -187], [212, -193], [212, -206], [218, -220], [234, -226], [249, -220], [252, -209], [246, -206]];
+export const FALL = { z: -238, h: 10, w: 5.2 };
+ROADS.push({ name: '展望台への山道', pts: TRAIL, w: 2.5, kind: 'dirt' }, { name: '滝へのこみち', pts: [[138.5, -211], [149, -216], [158, -226], [163, -231]], w: 2.2, kind: 'dirt' });
 export const PADS = [
   [PLACE.school.x, PLACE.school.z + 2, 42, 11], [PLACE.gym.x, PLACE.gym.z + 4, 19, 19], [(PLACE.pool.x + PLACE.club.x) / 2, -104, 11, 30], [PLACE.ground.x, PLACE.ground.z, 41, 20], [PLACE.super.x + 6, PLACE.super.z + 12, 36, 27], [PLACE.hall.x + 2, PLACE.hall.z + 3, 36, 15], [PLACE.conbini.x, PLACE.conbini.z + 8, 16, 14], [PLACE.station.x, PLACE.station.z + 1, 25, 7, RAIL.ry], [PLACE.ball.x, PLACE.ball.z, 30, 22], [PLACE.clubhouse.x, PLACE.clubhouse.z, 10, 11],
   [PLACE.cars.x + 10, PLACE.cars.z - 2, 34, 24], [PLACE.home.x, PLACE.home.z + 1, 8, 8], [PLACE.baa.x, PLACE.baa.z, 13, 13], [PLACE.gas.x, PLACE.gas.z, 12, 9.4], [PLACE.grave.x, PLACE.grave.z, 15, 9], [PLACE.plaza.x, PLACE.plaza.z, 15, 9], ...BRIDGE.ends.map(([x, z]) => [x, z, 4, 4, BRIDGE.ry, BRIDGE.y - .08])

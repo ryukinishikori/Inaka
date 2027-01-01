@@ -3,6 +3,7 @@ import * as THREE from './three.js';
 import { farMat, cloudMats, lights } from './world.js';
 import { MAT, CAST, wind } from './assets.js';
 import { sky } from './ground.js';
+import { look } from './post.js';
 import { riverX, pondR, POND, waterAt, heightAt, clamp, smooth, rnd } from './terrain.js';
 
 export const DAY = 600;            // 1日の長さ（秒）
@@ -17,8 +18,8 @@ export const time = {
 const KEY = [
   [5,    0x4a86c8, 0xf6cfae, 0xffc89c, 1.9, 0xc0d0f0, 2.0, 0x86a2c8, 0xffdcc8],
   [7,    0x2478d0, 0xb8def4, 0xffecc8, 4.2, 0xc8e2fa, 2.4, 0x74a4c4, 0xffffff],
-  [9.3,  0x1268c8, 0x96cdf0, 0xfff4dc, 5.8, 0xc0e0ff, 2.7, 0x5c98c4, 0xffffff],
-  [15,   0x1a70cc, 0xa6d4f0, 0xfff0d0, 5.6, 0xc4e2fc, 2.6, 0x629cc4, 0xffffff],
+  [9.3,  0x2070c6, 0x9ccff0, 0xfff4dc, 5.8, 0xc0e0ff, 2.7, 0x5c98c4, 0xffffff],
+  [15,   0x2876ca, 0xa6d4f0, 0xfff0d0, 5.6, 0xc4e2fc, 2.6, 0x629cc4, 0xffffff],
   [17,   0x3c86cc, 0xf2d6a4, 0xffd494, 5.0, 0xeae0d4, 3.0, 0x8492a8, 0xffe8c0],
   [18.4, 0x5a5ca8, 0xffa066, 0xffa868, 4.2, 0xd8bcc8, 3.3, 0x806484, 0xffa07c],
   [19.4, 0x1c2a60, 0x74568a, 0x8886cc, 1.8, 0x7c8ac8, 3.1, 0x3a4078, 0x5c5480],
@@ -137,12 +138,13 @@ export function updateTime(dt, now, player, camera, height) {
   const lamp = inn ? 1 : Math.max(smooth(17.8, 19, h) * (1 - smooth(28, 29, h)), K > .5 ? (K - .5) * 1.8 : 0);
   MAT.shoji.emissiveIntensity = lamp * 1.1; MAT.glass.emissiveIntensity = lamp * .75; MAT.glowbox.emissiveIntensity = lamp * 2.2; MAT.vending.emissiveIntensity = .2 + lamp * 1.1;
   for (const n of CAST) MAT['p_' + n].emissiveIntensity = Math.max(.25, sky.amb.value);
-  for (const n of ['carbody', 'glass2', 'hull', 'glassufo']) MAT[n].reflectivity = MAT[n].userData.r * sky.amb.value;
+  for (const n of ['carbody', 'glass2', 'hull', 'glassufo', 'glass']) MAT[n].reflectivity = MAT[n].userData.r * sky.amb.value;
   glow.material.uniforms.amt.value = lamp; glow.visible = pools.visible = lamp > .01 && !inn;
   pools.material.color.setScalar(lamp * .11);
   flies.material.uniforms.amt.value = night; flies.visible = night > .02 && !inn;
   glow.material.uniforms.h.value = flies.material.uniforms.h.value = height;
   const sn = Math.max(night * (1 - K), ms.night ? K : 0); stars.material.opacity = sn * .9; stars.visible = sn > .02 && player.x < 900;
+  look.sat = 1 - .3 * sn; look.haze = 1 - .35 * time.evening;
   dome.position.copy(camera.position); stars.position.copy(camera.position);
 }
 export function clockText() {

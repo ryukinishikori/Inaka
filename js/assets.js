@@ -45,6 +45,10 @@ export function foliage(m, { sway = 0, height = 'position.y', size = 512, fill =
   };
   return m;
 }
+THREE.ShaderChunk.envmap_fragment = THREE.ShaderChunk.envmap_fragment.replaceAll('specularStrength * reflectivity', 'specularStrength * reflectivity * (.55 + 2.2 * pow(1. - saturate(dot(-normalize(vWorldPosition - cameraPosition), inverseTransformDirection(normal, viewMatrix))), 3.))');   // 浅い角度で見るほど、強く映る
+export function captureEnv(renderer, scene, x, y, z) {      // 町の景色を写しておき、窓や車に映す
+  const rt = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), c = new THREE.CubeCamera(1, 950, rt); c.position.set(x, y, z); scene.add(c); c.update(renderer, scene); scene.remove(c); for (const n of ['carbody', 'glass2', 'hull', 'glassufo', 'glass']) MAT[n].envMap = rt.texture;
+}
 const L = o => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
 const P = o => new THREE.MeshPhongMaterial({ vertexColors: true, ...o });
 const N = k => ({ normalScale: new THREE.Vector2(k, -k) });
@@ -62,7 +66,7 @@ export function loadAssets(progress) {
   onProgress = progress;
   for (const [n, k] of [['wood', .8], ['boards', .9], ['plaster', .6], ['thatch', 1], ['stone', 1], ['masonry', 1.2], ['concrete', .7], ['tin', 1], ['paint', .7], ['bark', 1.1]])
     MAT[n] = L({ map: tex(n), normalMap: nrm(n), ...N(k) });
-  MAT.wood.color.setScalar(1.45); MAT.boards.color.setScalar(1.6); MAT.plaster.color.setScalar(1.15);
+  MAT.wood.color.setRGB(1.55, 1.72, 1.8); MAT.boards.color.setRGB(1.9, 2.05, 2.05); MAT.plaster.color.setScalar(1.15);
   MAT.kawara = P({ map: tex('kawara'), normalMap: nrm('kawara'), ...N(1), specular: 0x4a4e55, shininess: 24 });
   for (const n of ['grass', 'dirt', 'gravel', 'forest', 'asphalt', 'ricetop', 'canopy']) { tex(n); nrm(n); }
   nrm('water');
@@ -70,7 +74,14 @@ export function loadAssets(progress) {
   MAT.sign = L({ map: tex('sign') });
   MAT.vending = L({ map: tex('vending'), emissive: 0xffffff, emissiveMap: TEX.vending, emissiveIntensity: .25 });
   MAT.shoji = L({ emissive: 0xffa448, emissiveIntensity: 0 });
-  MAT.glass = P({ specular: 0xbfd0d8, shininess: 90, emissive: 0xffb060, emissiveIntensity: 0 });
+  const env = skyCube(); MAT.glass = unique(P({ specular: 0xbfd0d8, shininess: 90, emissive: 0xffb060, emissiveIntensity: 0, envMap: env, combine: THREE.MixOperation, reflectivity: .42 }));
+  MAT.glass.onBeforeCompile = s => {              // 窓のおく：カーテン・障子・うす暗い部屋
+    s.vertexShader = 'varying vec3 gw,gn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ngw=(modelMatrix*vec4(position,1.)).xyz; gn=mat3(modelMatrix)*normal;');
+    s.fragmentShader = 'varying vec3 gw,gn;\nfloat hh(float n){ return fract(sin(n*12.9898)*43758.5453); }\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      if(abs(gn.y)<.3){ float u=abs(gn.x)>abs(gn.z)?gw.z:gw.x; vec3 vd=normalize(gw-cameraPosition); float par=(abs(gn.x)>abs(gn.z)?vd.z/max(.2,abs(vd.x)):vd.x/max(.2,abs(vd.z)))*.22; float c=u+clamp(par,-.5,.5), id=floor(c/2.9), h=hh(id+floor(gw.y/2.7)*7.), f=fract(c/2.9);
+        float w=h<.3?0.:h<.72?.24:1.; float cur=step(abs(f-.5)*2.,1.)*step(1.-w,abs(f-.5)*2.); float fold=.78+.22*sin(c*34.+sin(c*9.)*2.); vec3 cc=mix(vec3(.62,.60,.53),hh(id+3.)<.5?vec3(.52,.58,.60):vec3(.66,.58,.46),step(.5,hh(id+9.)));
+        vec3 dark=vec3(.055,.06,.06)*(.7+.6*hh(floor(c*2.3)+floor(gw.y*1.7)*13.)); diffuseColor.rgb=mix(dark,cc*fold*.72,cur*.92)*(.5+diffuseColor.g); }`);
+  };
   MAT.glowbox = L({ emissive: 0xffc070, emissiveIntensity: 0 });
   MAT.vc = L(); MAT.skin = L(); MAT.cloth = L({ side: THREE.DoubleSide }); MAT.straw = L({ side: THREE.DoubleSide });
   MAT.gloss = P({ specular: 0x666666, shininess: 50 });
@@ -80,19 +91,19 @@ export function loadAssets(progress) {
   MAT.net = L({ side: THREE.DoubleSide, transparent: true, opacity: .35, depthWrite: false });
   MAT.vinyl = P({ side: THREE.DoubleSide, transparent: true, opacity: .42, depthWrite: false, specular: 0xffffff, shininess: 60 });
   // 車・店・装置
-  const env = skyCube(); MAT.sign2 = L({ map: tex('sign2', { repeat: false }) }); MAT.flag = foliage(L({ map: TEX.sign2 }), { size: 1024 }); MAT.flag.alphaTest = 0;
+  MAT.sign2 = L({ map: tex('sign2', { repeat: false }) }); MAT.flag = foliage(L({ map: TEX.sign2 }), { size: 1024 }); MAT.flag.alphaTest = 0;
   MAT.carbody = P({ specular: 0x888888, shininess: 110, envMap: env, combine: THREE.MixOperation, reflectivity: .2 }); MAT.glass2 = P({ specular: 0xffffff, shininess: 140, envMap: env, combine: THREE.MixOperation, reflectivity: .5 });
   MAT.hull = P({ specular: 0x99aabb, shininess: 60, envMap: env, combine: THREE.MixOperation, reflectivity: .18 }); MAT.glassufo = P({ transparent: true, opacity: .45, depthWrite: false, specular: 0xffffff, shininess: 120, envMap: env, combine: THREE.MixOperation, reflectivity: .3 }); MAT.glow = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
-  for (const n of ['carbody', 'glass2', 'hull', 'glassufo']) MAT[n].userData.r = MAT[n].reflectivity;
+  for (const n of ['carbody', 'glass2', 'hull', 'glassufo', 'glass']) MAT[n].userData.r = MAT[n].reflectivity;
   const card = n => tex(n, { repeat: false });
   MAT.leaf = foliage(L({ map: card('leaf') }), { sway: .008, size: 1024, fill: .13 }); MAT.leaf.color.setRGB(1.12, 1.16, .92); MAT.cedar = foliage(L({ map: card('cedar') }), { sway: .004, size: 768, fill: .1 }); MAT.cedar.color.setRGB(1.25, 1.3, 1.05);
   MAT.bamboo = foliage(L({ map: card('bamboo') }), { sway: .012 }); MAT.sunflower = foliage(L({ map: card('sunflower') }), { sway: .03 });
   MAT.ajisai = foliage(L({ map: card('ajisai') }), { sway: .02, size: 256 });
-  card('tuft'); tex('rice'); card('trees'); for (const i of [1, 2, 3]) card('cloud' + i);
+  card('tuft'); tex('rice'); card('trees'); for (const i of [1, 2, 3, 4]) card('cloud' + i);
   MAT.scale = P({ map: tex('scale'), normalMap: nrm('scale'), ...N(1.4), specular: 0x3a4038, shininess: 26 }); MAT.skinwet = P({ map: tex('skinwet'), normalMap: nrm('skinwet'), ...N(.9), specular: 0x9a8a84, shininess: 60 });
   MAT.bone = P({ map: TEX.plaster, normalMap: TEX.plaster_n, ...N(.8), specular: 0x222018, shininess: 12, emissive: 0x2c3040 }); MAT.spine = L({ emissive: 0x4ab8ff, emissiveIntensity: 0, side: THREE.DoubleSide }); MAT.kage = L({ side: THREE.DoubleSide }); MAT.meteor = new THREE.MeshBasicMaterial({ vertexColors: true, map: TEX.stone });
   MAT.teatop = L({ map: TEX.canopy, normalMap: TEX.canopy_n, ...N(1.2) });
-  for (const f of ['models', 'models2', 'models3', 'models4', 'models5']) track(new GLTFLoader().loadAsync(`assets/${f}.glb`).then(g => {
+  for (const f of ['models', 'models2', 'models3', 'models4', 'models5', 'models6']) track(new GLTFLoader().loadAsync(`assets/${f}.glb`).then(g => {
     g.scene.updateMatrixWorld(true);
     g.scene.traverse(o => {
       if (!o.isMesh) return;
@@ -100,7 +111,7 @@ export function loadAssets(progress) {
       (GEO[r.name] ||= []).push({ geo: o.geometry, mat: o.material.name.replace(/[._]\d{3}$/, '') });
     });
   }));
-  MAT.sign3 = L({ map: tex('sign3', { repeat: false }) }); MAT.clean = L({ normalMap: TEX.plaster_n, ...N(.35) }); MAT.sand = L({ map: TEX.dirt, normalMap: TEX.dirt_n }); MAT.gravel2 = L({ map: TEX.gravel, normalMap: TEX.gravel_n }); MAT.gravel2.color.setRGB(1.5, 1.42, 1.3);
+  MAT.sign3 = L({ map: tex('sign3', { repeat: false }) }); MAT.clean = L({ normalMap: TEX.plaster_n, ...N(.35) }); MAT.siding = L({ map: tex('siding'), normalMap: nrm('siding'), ...N(1) }); MAT.siding.color.setScalar(1.25); MAT.sand = L({ map: TEX.dirt, normalMap: TEX.dirt_n }); MAT.gravel2 = L({ map: TEX.gravel, normalMap: TEX.gravel_n }); MAT.gravel2.color.setRGB(1.5, 1.42, 1.3);
   track(fetch('assets/rooms.json').then(r => r.json()).then(j => { DATA.rooms = j; }));
   track(fetch('assets/landform.json').then(r => r.json()).then(j => { DATA.land = j; }));
   for (const n of CAST) {

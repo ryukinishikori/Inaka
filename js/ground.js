@@ -6,6 +6,7 @@ import { heightAt, rnd } from './terrain.js';
 export const quality = { grass: 1, tree: 1 };
 const SIZE = 704, PX = 1408, CZ = 70, MUV = '/704.+vec2(.5,.4005682)';   // 704m四方（中心は z=70）を1408×1408の地図で持つ
 export const maps = { mask: null, height: null, ao: null };
+export const mirror = { tP: { value: null }, pv: { value: new THREE.Matrix4() }, on: { value: 0 }, sn: { value: new THREE.Vector2() } };      // ひとつ前の画面（水面に映す）
 export const sky = { top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, amb: { value: 1 } };
 
 /* paint(a,b): a=道(赤)・砂利(緑)・森の土(青)、b=草の高さ(赤)・田んぼ(緑)・あぜ(青) を描くキャンバス */
@@ -33,9 +34,9 @@ const CLOUD = `float cloudShade(vec2 p){ p=p*.011+vec2(uT*.018,uT*.007); float n
 export function terrainMaterial() {
   const m = unique(new THREE.MeshLambertMaterial());
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { tMask: { value: maps.mask }, tG: { value: TEX.grass }, tGn: { value: TEX.grass_n }, tD: { value: TEX.dirt }, tDn: { value: TEX.dirt_n }, tV: { value: TEX.gravel }, tVn: { value: TEX.gravel_n }, tF: { value: TEX.forest }, tC: { value: TEX.canopy }, tCn: { value: TEX.canopy_n }, tAo: { value: maps.ao }, uT: time, amb: sky.amb });
+    Object.assign(s.uniforms, { tMask: { value: maps.mask }, tG: { value: TEX.grass }, tGn: { value: TEX.grass_n }, tD: { value: TEX.dirt }, tDn: { value: TEX.dirt_n }, tV: { value: TEX.gravel }, tVn: { value: TEX.gravel_n }, tF: { value: TEX.forest }, tC: { value: TEX.canopy }, tCn: { value: TEX.canopy_n }, tAo: { value: maps.ao }, tS: { value: TEX.stone }, uT: time, amb: sky.amb });
     s.vertexShader = 'attribute vec2 ex; varying vec2 xv; varying vec3 wp; varying vec3 wn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nwp=position; wn=normal; xv=ex;');
-    s.fragmentShader = `varying vec2 xv; varying vec3 wp; varying vec3 wn; uniform sampler2D tMask,tG,tGn,tD,tDn,tV,tVn,tF,tC,tCn,tAo; uniform float uT,amb; vec3 gN;\n${CLOUD}` + s.fragmentShader
+    s.fragmentShader = `varying vec2 xv; varying vec3 wp; varying vec3 wn; uniform sampler2D tMask,tG,tGn,tD,tDn,tV,tVn,tF,tC,tCn,tAo,tS; uniform float uT,amb; vec3 gN; float stp=0.;\n${CLOUD}` + s.fragmentShader
       .replace('#include <map_fragment>', `
         vec2 u=wp.xz; vec3 big=texture2D(tG,u*.021).rgb, mid=texture2D(tD,u*.09).rgb;
         float e=(mid.r-.33)*1.6;                                    // 境目をぎざぎざに
@@ -47,10 +48,10 @@ export function terrainMaterial() {
         vec3 f=mix(texture2D(tF,u*.5).rgb,g*.7,.38);
         float farS=smoothstep(226.,250.,r4+mid.r*14.); vec2 cu=u*.0227; f=mix(f,mix(texture2D(tC,cu).rgb,texture2D(tC,cu.yx*.53+.37).rgb,.35)*vec3(.95,.92,.8)*(.62+big.g*1.6),farS);
         vec3 d=texture2D(tD,u*.33).rgb*(.75+mid.r*.6), v=texture2D(tV,u*.66).rgb;
-        vec3 c=mix(g,f,wood); c=mix(c,d,path); c=mix(c,v,grav); c*=mix(1.,.5,smoothstep(-.55,-1.1,xv.x)); c*=1.-.62*texture2D(tAo,u${MUV}).r; c*=1.-.42*cloudShade(u)*smoothstep(.3,.9,amb);
+        vec3 c=mix(g,f,wood); c=mix(c,d,path); c=mix(c,v,grav); { vec3 q=normalize(wn); float st=smoothstep(.80,.60,q.y+mid.r*.12-.04)*(1.-farS); vec2 su=abs(q.x)>abs(q.z)?wp.zy:wp.xy; vec3 rk=mix(texture2D(tS,su*.17).rgb,texture2D(tS,su*.06).rgb,.4)*vec3(.62,.6,.52)*(.6+big.g*1.3); stp=st; c=mix(c,rk,st*.95); } c*=mix(1.,.5,smoothstep(-.55,-1.1,xv.x)); c*=1.-.62*texture2D(tAo,u${MUV}).r; c*=1.-.42*cloudShade(u)*smoothstep(.3,.9,amb);
         diffuseColor.rgb=c;
         vec3 n1=texture2D(tGn,u*.5).xyz*2.-1., n2=texture2D(tDn,u*.33).xyz*2.-1., n3=texture2D(tVn,u*.66).xyz*2.-1.;
-        gN=mix(mix(mix(n1,n2,path),n3,grav),(texture2D(tCn,cu).xyz*2.-1.)*1.5,farS);`)
+        gN=mix(mix(mix(n1,n2,path),n3,grav),(texture2D(tCn,cu).xyz*2.-1.)*1.5,farS)*(1.-stp*.85);`)
       .replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(normalize(wn)+vec3(gN.x,0.,-gN.y)*.75,0.)).xyz);');
   };
   return m;
@@ -111,15 +112,17 @@ export function waterMaterial(flow = .05, deep = 0x24382c, minA = .12) {
       void main(){ w=position; fl=dir; vec4 mvPosition=viewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mvPosition; 
       #include <fog_vertex>
       }`.replace('dir; #include', 'dir;\n#include'),
-    fragmentShader: `uniform sampler2D tN,tH; uniform vec3 top,low,sd,sc,deep; uniform float t,flow,amb,minA; varying vec3 w; varying vec2 fl;
+    fragmentShader: `uniform sampler2D tN,tH,tP; uniform mat4 pv; uniform vec2 sn; uniform vec3 top,low,sd,sc,deep; uniform float t,flow,amb,minA,on; varying vec3 w; varying vec2 fl;
       #include <fog_pars_fragment>
       void main(){ vec2 f=fl*t*flow; vec3 a=texture2D(tN,w.xz*.16-f*1.6).xyz*2.-1., b=texture2D(tN,w.xz*.41+vec2(.3)-f*4.).xyz*2.-1.;
       vec3 V=normalize(cameraPosition-w); float dist=length(cameraPosition-w); vec3 n=normalize(vec3((a.x+b.x*.7)*.16,1.,-(a.y+b.y*.7)*.16)/(1.) );
       float fr=.03+.97*pow(1.-max(dot(n,V),0.),4.); vec3 R=reflect(-V,n); R.y=abs(R.y); vec3 s=mix(low,top,pow(clamp(R.y*1.5,0.,1.),.6));
-      s=mix(vec3(.05,.085,.045)*amb,s,smoothstep(.12,.4,R.y+n.x*.3));               // 岸の木々の映りこみ
+      vec3 far=mix(vec3(.05,.085,.045)*amb,s,smoothstep(.12,.4,R.y+n.x*.3)); s=mix(vec3(dot(far,vec3(.3,.6,.1))),far,.78);               // 岸の木々の映りこみ
+      if(on>.5){ vec3 rr=reflect(-V,normalize(vec3(n.x*.45,1.,n.z*.45))); float st=.5+dist*.02; vec3 q=w; float hit=0.; vec2 hu; for(int i=0;i<14;i++){ q+=rr*st; st*=1.42; vec4 c4=pv*vec4(q,1.); if(c4.w<=.3) break; vec2 uv=c4.xy/c4.w*.5+.5; if(uv.x<.0||uv.x>1.||uv.y<0.||uv.y>1.) break; float zz=texture2D(tP,uv).a; if(zz>900.){ hit=.9; hu=uv; continue; } hit=0.; if(c4.w>zz&&c4.w-zz<st*1.3+2.){ hit=1.; hu=uv; break; } }
+        if(hit>0.){ vec2 ed=smoothstep(vec2(0.),vec2(.12,.06),hu)*smoothstep(vec2(0.),vec2(.12,.02),1.-hu); s=mix(s,texture2D(tP,hu).rgb,hit*ed.x*ed.y); } }          // 景色そのものを 水面に映す
       float dep=max(0.,w.y-texture2D(tH,w.xz${MUV}).r); vec3 c=mix(deep*amb*(.6+.5*a.z),s,fr); c+=sc*pow(max(dot(R,sd),0.),260.)*1.6;
       float foam=smoothstep(.1,.0,dep)*.35+smoothstep(.8,.98,b.x*.5+.5)*smoothstep(.55,.2,dep)*.4; c=mix(c,vec3(.75)*amb,foam);
-      float al=mix(smoothstep(.0,.65,dep)*.82+minA,1.,fr); gl_FragColor=vec4(c,al);
+      float al=mix(smoothstep(.0,.9,dep)*.74+minA,1.,fr); gl_FragColor=vec4(c,al);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       #include <fog_fragment>
@@ -128,8 +131,22 @@ export function waterMaterial(flow = .05, deep = 0x24382c, minA = .12) {
 }
 export function waterMesh(verts, dirs, mat) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3)); g.setAttribute('dir', new THREE.Float32BufferAttribute(dirs, 2));
-  Object.assign(mat.uniforms, { tN: { value: TEX.water_n }, tH: { value: maps.height }, top: sky.top, low: sky.low, sd: sky.sunDir, sc: sky.sunCol, amb: sky.amb, t: time });
+  Object.assign(mat.uniforms, { tN: { value: TEX.water_n }, tH: { value: maps.height }, top: sky.top, low: sky.low, sd: sky.sunDir, sc: sky.sunCol, amb: sky.amb, t: time, ...mirror });
   const m = new THREE.Mesh(g, mat); m.renderOrder = 2; return m;
+}
+export function fallMesh(x, z, w, y1, y0) {                                         // 滝
+  const n = 10, p = [], u = [], ix = [], q = 24; for (let j = 0; j <= q; j++) for (let i = 0; i <= n; i++) { const t = j / q, a = i / n - .5; p.push(x + a * w * (1 + t * .16) + Math.sin(i * 2.1) * .1, y1 + (y0 - y1) * Math.pow(t, 1.35), z - .6 + Math.sqrt(t) * 1.7 + Math.cos(i * 1.7) * .18); u.push(i / n, t); if (i < n && j < q) { const b = j * (n + 1) + i; ix.push(b, b + n + 1, b + 1, b + 1, b + n + 1, b + n + 2); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: { t: time, amb: sky.amb, sc: sky.sunCol, tD: { value: TEX.dirt } }, vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `uniform float t,amb; uniform vec3 sc; uniform sampler2D tD; varying vec2 v; void main(){ float y=pow(v.y,.72); float a=texture2D(tD,vec2(v.x*1.1,y*.28-t*.55)).r, b=texture2D(tD,vec2(v.x*2.7+.3,y*.2-t*.8)).g, c=texture2D(tD,vec2(v.x*6.+.7,y*.13-t*1.1)).r; float s=a*.9+b*.9+c*.8; float w=smoothstep(.62,1.25,s); float ed=smoothstep(0.,.14,v.x+(a-.3)*.16)*smoothstep(0.,.14,1.-v.x+(b-.3)*.16);
+      vec3 k=mix(vec3(.16,.24,.25),vec3(.95,1.,1.04),w)*(amb*.9+.05)*(.8+.35*v.y); gl_FragColor=vec4(k,ed*mix(.55,.98,w)*smoothstep(0.,.03,v.y)); 
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      }` })); m.renderOrder = 3; return m;
+}
+export function mist(x, z, y) {                                                       // 水しぶき
+  const n = 60, p = [], s = []; for (let i = 0; i < n; i++) { p.push(x, y, z); s.push(rnd(), rnd(), rnd(), rnd()); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('s', new THREE.Float32BufferAttribute(s, 4));
+  const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: time, amb: sky.amb }, vertexShader: 'attribute vec4 s; uniform float t; varying float a; void main(){ float k=fract(t*(.12+.12*s.x)+s.y); vec3 p=position+vec3((s.z-.5)*10.*(1.+k*.5),k*3.6*(.4+s.w)+.1,(s.x-.2)*3.+k*5.); a=sin(k*3.14)*.085; vec4 m=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m; gl_PointSize=min(260.,(1.5+k*3.)*900./-m.z); }', fragmentShader: 'uniform float amb; varying float a; void main(){ float r=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4(vec3(.92,.97,1.)*amb,a*pow(max(0.,1.-r),1.6)); }' })); m.frustumCulled = false; m.renderOrder = 4; return m;
 }
 
 /* ---------- 木：近くは立体、遠くはBlenderで撮った写真 ---------- */

@@ -1,6 +1,6 @@
 // ゲーム全体の流れ
 import * as THREE from './three.js';
-import { loadAssets, DATA } from './assets.js';
+import { loadAssets, DATA, captureEnv } from './assets.js';
 import { quality } from './ground.js';
 import { buildWorld, updateWorld } from './world.js';
 import { buildPlayer, updatePlayer, goHome, player, cam } from './player.js';
@@ -22,6 +22,7 @@ import { initHud } from './hud.js';
 import { props } from './world.js';
 import * as diary from './diary.js';
 import { ICON } from './ui.js';
+import { initPost, draw, look, GRADE } from './post.js';
 
 const $ = id => document.getElementById(id);
 // 画面を不透明で作る（葉のふちをなめらかにする処理で、背景が透けないように）
@@ -29,10 +30,9 @@ const gl = $('c').getContext('webgl2', { alpha: false, antialias: true, powerPre
 if (!gl) throw new Error('WebGL2 が使えません');
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), context: gl, antialias: true });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-// 写真のように、明るい所がゆっくり白くなる色づくり（AgX）に、夏らしい鮮やかさを足す
-THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 color ) {
-  color = AgXToneMapping(color); float l = dot(color, vec3(.2126,.7152,.0722)); color = max(mix(vec3(l), color, 1.34), 0.); return clamp(pow(color, vec3(1.22))*1.12, 0., 1.); }`);
-renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1.17;
+// 写真のように、明るい所がゆっくり白くなる色づくり（AgX）。仕上げ処理を切ったときも 同じ色にする
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', GRADE + 'vec3 CustomToneMapping( vec3 color ) { return gradeN(color); }');
+renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1.27; initPost(renderer);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, .3, 1000);
 scene.fog = new THREE.FogExp2(0xcfe8f0, .0019);
 const sun = new THREE.DirectionalLight(0xffffff, 2), hemi = new THREE.HemisphereLight(0xffffff, 0x9a9a68, 1.7);
@@ -53,12 +53,13 @@ buildWorld(scene, DATA.land);
 buildSky(scene, sun, hemi);
 buildPlayer(scene); goHome(); initHud();
 play.initPlay(scene, camera);
+{ camera.position.set(-8, 8, 30); updateTime(0, 0, player.pos, camera, 500); sun.target.position.set(-8, 0, 8); sun.position.set(-40, 100, 60); captureEnv(renderer, scene, -8, 7, 8); }
 buildMemories(scene);
 player.onStep = audio.footstep;
 
 // 重いスマホでは、草 → 細かさ → 影 の順に自動で軽くする
 const shadowSize = n => { sun.shadow.mapSize.set(n, n); sun.shadow.map?.dispose(); sun.shadow.map = null; };
-const steps = [() => { quality.grass = .6; shadowSize(2048); }, () => { ratio = Math.min(ratio, 1.5); resize(); }, () => { quality.grass = .35; quality.tree = .7; shadowSize(1024); }, () => { ratio = Math.min(ratio, 1.2); resize(); }, () => { sun.castShadow = false; quality.grass = .2; quality.tree = .5; ratio = Math.min(ratio, 1); resize(); }];
+const steps = [() => { quality.grass = .6; shadowSize(2048); look.mirror = false; }, () => { ratio = Math.min(ratio, 1.5); resize(); }, () => { quality.grass = .35; quality.tree = .7; shadowSize(1024); look.ao = false; }, () => { ratio = Math.min(ratio, 1.2); resize(); look.bloom = false; }, () => { sun.castShadow = false; look.on = false; quality.grass = .2; quality.tree = .5; ratio = Math.min(ratio, 1); resize(); }];
 const perf = { t: 0, n: 0, lock: false };
 function watchSpeed(real) {
   if (real > 1.5) { perf.t = perf.n = 0; return; }   // 別アプリから戻ったときなどは数えない
@@ -95,12 +96,13 @@ function tick(dt, real, now) {
   play.updatePlay(dt, now / 1000, camera, renderer.domElement.height, playing && !bookOpen);
   if (playing) { audio.updateAudio(dt, player.pos); watchSpeed(real); }
 }
+function paintFrame(now = 0) { look.inside = player.pos.x > 900; draw(scene, camera, now / 1000); }
 function frame(now) {
   requestAnimationFrame(frame);
   const real = (now - last) / 1000, dt = Math.min(.05, Math.max(0, real)); last = now;
   const h0 = time.hour; tick(dt * pace.step(real), real, now); if (h0 >= 28 && time.hour < 6) { diary.newDay(); life.day++; saveLife(); }
   const c = clockText(); if (c !== clock) $('clock').textContent = clock = c;
-  renderer.render(scene, camera); diary.snap(renderer.domElement);
+  paintFrame(now); diary.snap(renderer.domElement);
 }
 requestAnimationFrame(frame);
-window.__game = { S: (x, z) => surfaceAt(x, z, 90).y, setRoomT: setRoom, tick, H: heightAt, player, cam, renderer, scene, camera, time, perf, audio, diary, SPOTS, play, bugsLive, events, npcs, who, cars, train, mine, life, room, ROOMS, goIn, goOut, pace, get bikeObj() { return props.bike; } };   // 動作確認用
+window.__game = { paintFrame, look, S: (x, z) => surfaceAt(x, z, 90).y, setRoomT: setRoom, tick, H: heightAt, player, cam, renderer, scene, camera, time, perf, audio, diary, SPOTS, play, bugsLive, events, npcs, who, cars, train, mine, life, room, ROOMS, goIn, goOut, pace, get bikeObj() { return props.bike; } };   // 動作確認用
