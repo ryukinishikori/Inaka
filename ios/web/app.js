@@ -38,6 +38,7 @@
     set.call(this, k, v);
     if (this === LS && mine(String(k))) later();
   };
+  addEventListener('pagehide', () => setTimeout(flush)); // 開きなおす まえにも
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       dispatchEvent(new Event('pagehide'));
@@ -94,14 +95,6 @@
   }, 15000);
 
   addEventListener('DOMContentLoaded', () => {
-    /* 描画が 止められて もどらない ときは、タイトルから やりなおす（記録は のこる） */
-    document.getElementById('c').addEventListener('webglcontextlost', () => {
-      setTimeout(() => {
-        dispatchEvent(new Event('pagehide'));
-        flush();
-        location.reload();
-      }, 600);
-    });
     document.querySelector('#title .how').textContent =
       '左で歩く　・　右をなぞって見まわす　・　右上の ヒントを たよりに 遊ぼう';
   });

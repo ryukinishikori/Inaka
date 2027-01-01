@@ -1,5 +1,6 @@
 // 町の配置。形は assets/models*.glb（Blender製）、位置は map.js（航空写真）。ここで組み立てて、当たり判定もつける
 import * as THREE from './three.js';
+import { packed } from './pack.js';
 import { makeBike } from './bike.js';
 import { GEO, MAT, TEX, time as uT, model, foliage, unique } from './assets.js';
 import {
@@ -190,22 +191,14 @@ const FLAT = ['asphalt', 'vinyl', 'line', 'ring', 'sand', 'net', 'yline', 'walk'
 function flush() {
   for (const B of bins.values()) {
     const { mat, tiny, p, n, u, c, i } = B;
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
-    g.setIndex(i);
+    const g = packed(p, n, u, c, i);
     const m = new THREE.Mesh(g, MAT[mat]);
     m.castShadow = !FLAT.includes(mat);
     m.receiveShadow = true;
     scene.add(m);
     B.mesh = m;
     B.p = B.n = B.u = B.c = B.i = null;
-    if (tiny) {
-      g.computeBoundingSphere();
-      details.push(m);
-    }
+    if (tiny) details.push(m);
   }
   bins.clear();
 }

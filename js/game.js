@@ -12,7 +12,7 @@ const $ = id => document.getElementById(id),
   clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)),
   V3 = THREE.Vector3;
 export const MED = ['', '銅', '銀', '金'],
-  PAY = [20, 80, 160, 300];
+  PAY = [60, 300, 600, 1000];
 const show = (id, v) => {
     $(id).hidden = !v;
   },
@@ -161,7 +161,7 @@ export class Game {
       m = medalOf(d, v),
       old = this.env.rec(d.id),
       best = v !== null && (!old.n || (d.low ? v < old.b : v > old.b)),
-      yen = Math.round(((PAY[m] + (best && old.n ? 50 : 0)) * (this.env.boost?.() || 1)) / 10) * 10;
+      yen = Math.round(((PAY[m] + (best && old.n ? 200 : 0)) * (this.env.boost?.() || 1)) / 10) * 10;
     this.st = 'result';
     show('gm', false);
     this.env.save(d.id, v, m);

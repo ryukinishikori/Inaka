@@ -1,6 +1,7 @@
 // Blenderで作った素材（assets/）の読み込みと、材質
 import * as THREE from './three.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { LS } from './store.js';
 
 export const time = { value: 0 }; // 風や水の動き
 export const wind = { value: 1 };
@@ -41,6 +42,17 @@ const track = p => {
   return p;
 };
 
+// 「かるい」画質では、画像の たて・よこを 半分に（メモリは 4分の1）
+const LITE = LS.get('natsu-q', 2) >= 4;
+function half(img) {
+  const c = document.createElement('canvas');
+  c.width = img.width / 2;
+  c.height = img.height / 2;
+  const g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
 function tex(name, { srgb = true, repeat = true } = {}) {
   const t = new THREE.Texture();
   t.flipY = false;
@@ -50,7 +62,7 @@ function tex(name, { srgb = true, repeat = true } = {}) {
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   track(
     loader.loadAsync(`assets/tex/${name}.webp`).then(s => {
-      t.image = s.image;
+      t.image = LITE && s.image.width > 256 && !/^(p_boy|sign)/.test(name) ? half(s.image) : s.image;
       t.needsUpdate = true;
     })
   );
@@ -283,7 +295,7 @@ export function loadAssets(progress) {
   tex('rice');
   card('trees');
   for (const i of [1, 2, 3, 4]) card('cloud' + i);
-  MAT.scale = P({ map: tex('scale'), normalMap: nrm('scale'), ...N(1.4), specular: 0x3a4038, shininess: 26 });
+  MAT.scale = P({ map: tex('scale'), normalMap: nrm('scale'), ...N(1.4), specular: 0x1c1a14, shininess: 14 });
   MAT.skinwet = P({ map: tex('skinwet'), normalMap: nrm('skinwet'), ...N(0.9), specular: 0x9a8a84, shininess: 60 });
   MAT.bone = P({
     map: TEX.plaster,
@@ -293,7 +305,7 @@ export function loadAssets(progress) {
     shininess: 12,
     emissive: 0x2c3040
   });
-  MAT.spine = L({ emissive: 0x4ab8ff, emissiveIntensity: 0, side: THREE.DoubleSide });
+  MAT.spine = L({ emissive: 0xffa020, emissiveIntensity: 0, side: THREE.DoubleSide }); // ヤマオロシの 背中の たけのこ
   MAT.teatop = L({ map: TEX.canopy, normalMap: TEX.canopy_n, ...N(1.2) });
   for (const f of ['models', 'models2', 'models3', 'models4', 'models5', 'models6', 'models7', 'models8'])
     track(

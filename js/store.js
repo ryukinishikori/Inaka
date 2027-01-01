@@ -16,7 +16,8 @@ export const LS = {
     }
   }
 };
-export const MAXHP = 100;
+export const MAXHP = 100,
+  DAYSEC = 600; // これだけ 遊ぶと 1日ぶんの 収入が ぜんぶ 入る
 const s = LS.get('natsu-life', {}),
   num = (v, d, a, b) => (Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d),
   list = v => (Array.isArray(v) ? v : []);
@@ -32,11 +33,17 @@ export const life = {
   wins: num(s.wins, 0, 0, 9999),
   loses: num(s.loses, 0, 0, 9999),
   day: num(s.day, 1, 1, 9999),
+  nap: num(s.nap, 0, 0, 9999),
+  nigiri: num(s.nigiri, 0, 0, 9999),
+  mayor: num(s.mayor, 0, 0, 9999),
   city: (c => ({
     done: list(c.done).filter(k => typeof k === 'string'),
     broken: list(c.broken).filter(k => typeof k === 'string'),
     rob: c.rob && typeof c.rob === 'object' && !Array.isArray(c.rob) ? c.rob : {},
     paid: num(c.paid, 0, 0, 9999),
+    sec: num(c.sec, c.paid ? DAYSEC : 0, 0, DAYSEC), // きょう 起きて 遊んだ 秒数（町の 収入は この ぶんだけ）
+    heat: num(c.heat, 0, 0, 5), // 強盗の 警戒レベル（1日で 1 下がる）
+    stole: num(c.stole, 0, 0, 1e9),
     put: num(c.put, 0, 0, 1e9)
   }))(s.city && typeof s.city === 'object' ? s.city : {})
 };
@@ -61,6 +68,10 @@ addEventListener('pagehide', () => {
 export const earn = n => {
   life.yen = Math.max(0, life.yen + Math.round(n));
   saveLife();
+};
+// 起きて 遊んでいる 時間を かぞえる
+export const work = dt => {
+  life.city.sec = Math.min(DAYSEC, life.city.sec + dt);
 };
 export const heal = n => {
   const h = life.hp;

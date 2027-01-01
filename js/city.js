@@ -1,5 +1,6 @@
 // 町づくり：お金を 出すと、田舎の 町が すこしずつ 都会に なる。襲来で こわれ、お金で なおす
 import * as THREE from './three.js';
+import { packed, dim } from './pack.js';
 import { GEO, MAT, model } from './assets.js';
 import { HOUSES, ROADS, PLACE } from './map.js';
 import { heightAt } from './terrain.js';
@@ -9,7 +10,7 @@ import { pave, fell } from './ground.js';
 import { cityLights, time } from './daynight.js';
 import { player, cam, warpTo } from './player.js';
 import { room, setRoom, fade } from './rooms.js';
-import { life, earn, saveLife } from './store.js';
+import { life, earn, saveLife, DAYSEC } from './store.js';
 import { spark, puff } from './fx.js';
 import { sfx, jingle } from './audio.js';
 import { toast } from './memories.js';
@@ -162,14 +163,14 @@ function grab(q) {
     c = g.color,
     i = q.a * 3,
     n = q.n * 3;
-  if (!q.save) q.save = [p.array.slice(i, i + n), c.array.slice(i, i + n)];
+  // 位置は 3つずつ、色は 4つずつ ならんでいる
+  if (!q.save) q.save = [p.array.slice(i, i + n), c.array.slice(q.a * 4, (q.a + q.n) * 4)];
   return [p, c, i, n];
 }
 function dirty(p, c, i, n) {
-  for (const t of [p, c]) {
-    t.addUpdateRange(i, n);
-    t.needsUpdate = true;
-  }
+  p.addUpdateRange(i, n);
+  c.addUpdateRange((i / 3) * 4, (n / 3) * 4);
+  p.needsUpdate = c.needsUpdate = true;
 }
 function hideParts(L) {
   for (const q of L) {
@@ -187,7 +188,7 @@ function restore(L) {
     if (q.save) {
       const [p, c, i, n] = grab(q);
       p.array.set(q.save[0], i);
-      c.array.set(q.save[1], i);
+      c.array.set(q.save[1], q.a * 4);
       dirty(p, c, i, n);
     }
 }
@@ -226,8 +227,7 @@ function crush(L, e) {
       p.array[i + k] = X;
       p.array[i + k + 1] = Y;
       p.array[i + k + 2] = Z;
-      const d = 0.3 + v * 0.3;
-      for (let m = 0; m < 3; m++) c.array[i + k + m] = K[k + m] * d;
+      dim(c.array, ((i + k) / 3) * 4, K, (k / 3) * 4, 0.3 + v * 0.3);
     }
     dirty(p, c, i, n);
   }
@@ -453,13 +453,7 @@ function rebuild() {
       if (geo.index) for (let i = 0; i < geo.index.count; i++) ix[j++] = geo.index.getX(i) + base;
       else for (let i = 0; i < P_.count; i++) ix[j++] = base + i;
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(nn, 3));
-    g.setAttribute('uv', new THREE.BufferAttribute(u, 2));
-    g.setAttribute('color', new THREE.BufferAttribute(c, 3));
-    g.setIndex(new THREE.BufferAttribute(ix, 1));
-    g.computeBoundingSphere();
+    const g = packed(p, nn, u, c, ix);
     b.mesh = new THREE.Mesh(g, MAT[b.mat]);
     b.mesh.castShadow = b.mat !== 'glow';
     b.mesh.receiveShadow = true;
@@ -1304,15 +1298,23 @@ export function updateCity(dt, now, camera, quiet) {
     toast('お金が たまった！', 'メニュー →「町づくり」で、この 田舎を 都会に できる。役場の まえの 看板からも。', 7);
   }
   if (C.paid < life.day && quiet) {
-    const n = Math.min(3, life.day - C.paid),
-      y = income() * n;
+    const k = Math.min(1, C.sec / DAYSEC),
+      y = Math.round((income() * k) / 10) * 10;
     C.paid = life.day;
+    C.sec = 0;
+    C.heat = Math.max(0, C.heat - 1);
     saveLife();
     if (y > 0) {
       earn(y);
       setTimeout(() => {
         sfx('yen');
-        toast(`町から ＋${yen(y)}`, `${townName()}の 1日ぶんの 収入が、町を つくった きみに とどいた。`, 5);
+        toast(
+          `町から ＋${yen(y)}`,
+          k > 0.95
+            ? `${townName()}の 1日ぶんの 収入が、町を つくった きみに とどいた。`
+            : `きのう 町を 歩いた 時間の ぶん（${Math.round(k * 100)}%）。もっと 遊ぶと、もっと 入る。`,
+          5
+        );
       }, 2600);
     }
   }

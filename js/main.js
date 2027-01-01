@@ -19,7 +19,7 @@ import * as events from './events.js';
 import { npcs, who } from './villagers.js';
 import { cars, train, mine } from './traffic.js';
 import { ROOMS, room, goIn, goOut, setRoom } from './rooms.js';
-import { life, pace, saveLife, LS } from './store.js';
+import { life, pace, saveLife, work, LS } from './store.js';
 import { initHud } from './hud.js';
 import { props } from './world.js';
 import * as diary from './diary.js';
@@ -34,7 +34,26 @@ const $ = id => document.getElementById(id);
 // 画面を不透明で作る（葉のふちをなめらかにする処理で、背景が透けないように）
 const gl = $('c').getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'default' });
 if (!gl) throw new Error('WebGL2 が使えません');
+// メモリが 足りなくて 描画が 止められたら、記録を しまい、画質を 1つ 下げて 開きなおす
+window.natsuLost = () => {
+  const s = Number(sessionStorage.getItem('natsu-lost')) || 0;
+  if (s > 3) {
+    $('title').classList.remove('off');
+    $('msg').textContent = 'メモリが 足りないようです。ほかの アプリや タブを とじて、開きなおしてください。';
+    return;
+  }
+  sessionStorage.setItem('natsu-lost', s + 1);
+  LS.set('natsu-q', Math.min(4, Math.max(2, LS.get('natsu-q', 2) | 0) + 1));
+  dispatchEvent(new Event('pagehide'));
+  setTimeout(() => location.reload(), 500);
+};
+window.natsuGl = gl;
+$('c').addEventListener('webglcontextlost', e => {
+  e.preventDefault();
+  window.natsuLost();
+});
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), context: gl, antialias: true });
+renderer.debug.checkShaderErrors = !!window.NATSU_DEBUG; // 点検の ときだけ くわしく 調べる（ふだんは 起動を 速く）
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // 写真のように、明るい所がゆっくり白くなる色づくり（AgX）。仕上げ処理を切ったときも 同じ色にする
@@ -321,7 +340,10 @@ function tick(dt, real, now) {
   updateOmen(dt, now / 1000, camera, player.pos.x > 900);
   thin.raid = events.busy();
   updateWorld(now / 1000, camera, film || mv ? camera.position : player.pos);
-  if (go) updateMemories(now / 1000);
+  if (go) {
+    updateMemories(now / 1000);
+    work(Math.min(real, 0.25));
+  }
   play.updatePlay(dt, now / 1000, camera, renderer.domElement.height, go);
   if (mv) filmCam.copy(camera.position);
   camera.updateMatrixWorld();

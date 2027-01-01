@@ -13,7 +13,7 @@
       });
     };
   const t0 = performance.now();
-  while (!/^(タップ|よみこめません|この)/.test($('msg').textContent)) {
+  while (!/^(タップ|よみこめません|メモリ|この)/.test($('msg').textContent)) {
     if (performance.now() - t0 > 240000) break;
     await wait(200);
   }

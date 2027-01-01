@@ -544,14 +544,19 @@ function dinner() {
     toast(m[0], m[1] + '\nごちそうさまでした。', 4);
   }, 3500);
 }
+const BEDTIME = 18; // これより 前は 朝まで ねられない（ねるだけで 日が すすむのを ふせぐ）
 function bed() {
-  menu('ふとん', 'おひさまの においが する。', [
-    ['朝まで ぐっすり ねる', '体力 ぜんかい', true, () => sleep()],
+  const night = time.hour >= BEDTIME || time.hour < 5,
+    napped = life.nap === life.day;
+  menu('ふとん', night ? 'おひさまの においが する。' : 'まだ 明るい。セミの 声で ねむれそうに ない。', [
+    ['朝まで ぐっすり ねる', night ? '体力 ぜんかい' : '夕方 6時から', night, () => sleep()],
     [
       '1時間 ひるねする',
-      '体力＋30',
-      time.hour < 22,
+      napped ? 'また あした' : '体力＋30',
+      time.hour < 22 && !napped,
       () => {
+        life.nap = life.day;
+        saveLife();
         layDown();
         setTimeout(
           () =>

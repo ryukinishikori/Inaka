@@ -880,7 +880,13 @@ svg {
   display: block;
 }
 #title h1 span + span {
-  padding-top: 1.3em;
+  padding-top: 0.9em;
+}
+#title h1 small {
+  display: block;
+  margin-top: 0.5em;
+  font: 700 clamp(13px, 3.6vmin, 20px)/1.4 var(--min);
+  letter-spacing: 0.3em;
 }
 #msg {
   position: absolute;

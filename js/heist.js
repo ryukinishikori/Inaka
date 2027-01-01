@@ -11,7 +11,7 @@ import { spark, puff, splash } from './fx.js';
 import { sfx, jingle } from './audio.js';
 import { toast } from './memories.js';
 import { aimAt } from './hints.js';
-import { isBuilt, cityDbg, KOBAN, boost, broken } from './city.js';
+import { isBuilt, cityDbg, KOBAN, broken } from './city.js';
 import { props } from './world.js';
 import * as events from './events.js';
 
@@ -43,7 +43,7 @@ const SHOPS = {
     n: 'ヒナタマート',
     at: () => [CO.x + 7.2, CO.z + 7, 0],
     who: 'ten',
-    pay: [1500, 2600],
+    pay: [900, 1500],
     cops: 2,
     say: 'ひいっ！　この シャツ、さっき アイロン かけたのに！'
   },
@@ -51,7 +51,7 @@ const SHOPS = {
     n: 'スーパーひなた',
     at: () => [SU.x - 19, SU.z + 14.6, 0],
     who: 'part',
-    pay: [4200, 6800],
+    pay: [2200, 3600],
     cops: 3,
     say: 'やめて！　特売の チラシが ぬれちゃう！'
   },
@@ -59,7 +59,7 @@ const SHOPS = {
     n: '日向銀行',
     at: () => isBuilt('bank') && front('h70'),
     who: 'kacho',
-    pay: [16000, 24000],
+    pay: [7000, 11000],
     cops: 4,
     say: 'け、件の お金は こちらに。はんこは いりますか？'
   },
@@ -67,7 +67,7 @@ const SHOPS = {
     n: 'ヒナタ百貨店',
     at: () => isBuilt('dept') && front('dept0'),
     who: 'neesan',
-    pay: [38000, 56000],
+    pay: [16000, 24000],
     cops: 5,
     say: '水は こまります！　きょう 美容院 行ったんです！'
   }
@@ -83,23 +83,30 @@ const HIDE = [
   ['うちの うら', HO.x - 8, HO.z + 9],
   ['南の 田んぼ', -14, 150]
 ];
+// つづけて やるほど、おまわりさんが ふえて 足も 速くなり、金庫の お金は へる
+const heat = () => life.city.heat,
+  copsFor = S => Math.min(8, S.cops + heat()),
+  cut = () => 0.9 ** heat(),
+  WATER = 6;
 const closed = k => life.city.rob[k] === life.day || broken().includes(SHOPS[k].at()?.[3]);
 
 /* ---------- 店の まえで ---------- */
 function shopMenu(k) {
   const S = SHOPS[k];
   if (events.busy()) return;
-  const hit = closed(k);
+  const hit = closed(k),
+    h = heat(),
+    [lo, hi] = S.pay.map(v => Math.round((v * cut()) / 100) * 100);
   A.menu(
     S.n,
-    `${hit ? 'シャッターが しまっている。「本日 ごうとうの ため 休業」と はり紙が ある。' : `ポケットには、水玉の てぬぐいと 水でっぽう。……やる？`}`,
+    `${hit ? 'シャッターが しまっている。「本日 ごうとうの ため 休業」と はり紙が ある。' : `ポケットには、水玉の てぬぐいと 水でっぽう。……やる？${h ? `\n警戒 ${'●'.repeat(h)}${'○'.repeat(5 - h)}　金庫の お金が へっている。1日 がまんすると 1つ 下がる。` : ''}`}`,
     [
       [
         '「金を 出せ！」と 言ってみる',
-        `${S.pay[0].toLocaleString()}〜${S.pay[1].toLocaleString()}円`,
+        `${lo.toLocaleString()}〜${hi.toLocaleString()}円`,
         !hit,
         () => A.setMode(job(k)),
-        `おまわりさん ${S.cops}人が 追いかけてくる。つかまると ぜんぶ ぼっしゅう。`
+        `おまわりさん ${copsFor(S)}人が 追いかけてくる。つかまると お金は かえして、ばっきんも はらう。`
       ],
       ...(k === 'dept'
         ? [
@@ -282,11 +289,11 @@ function cop(i) {
     c = cops[i] = new Npc('cop' + i, 'おまわりさん', {
       body: 'ossan',
       tint: [0.66, 0.86, 1.2],
-      pitch: [0.9, 0.75, 1.1, 1, 0.85][i],
+      pitch: [0.9, 0.75, 1.1, 1, 0.85][i % 5],
       at: [0, 0, 0]
     });
     cap2(c.rig);
-    c.root.scale.setScalar((c.sc = [1, 0.94, 1.06, 0.9, 1.02][i]));
+    c.root.scale.setScalar((c.sc = [1, 0.94, 1.06, 0.9, 1.02][i % 5]));
   }
   c.out = false;
   c.root.visible = true;
@@ -311,15 +318,18 @@ function stepCop(c, dt, now, g) {
   } else {
     c.roll = 0;
     c.pose = 'idle';
-    const dx = p.x - q.x,
-      dz = p.z - q.z,
-      d = Math.hypot(dx, dz);
+    // lead＝先回りの 強さ。にげる 先を 読んで、まえに 回りこむ
+    const d0 = Math.hypot(p.x - q.x, p.z - q.z),
+      w = Math.min(d0 * c.lead, 15),
+      dx = p.x + g.dir[0] * w - q.x,
+      dz = p.z + g.dir[1] * w - q.z,
+      d = d0;
     let a = Math.atan2(dx + c.ox * clamp(d / 14), dz + c.oz * clamp(d / 14));
     if (c.side > 0) {
       c.side -= dt;
       a += 1.3 * c.dir;
     }
-    const sp = d > 34 ? 7.4 : d > 12 ? 5.75 : 5.25;
+    const sp = (d > 34 ? 7.6 : d > 12 ? 6.1 : 5.5) * g.quick;
     const ox = q.x,
       oz = q.z;
     q.x += Math.sin(a) * sp * dt;
@@ -389,7 +399,9 @@ function job(k) {
     s = Math.sin(f),
     c = Math.cos(f),
     n = who[S.who],
-    loot = Math.round((rr(...S.pay) * (boost() * 0.5 + 0.5)) / 100) * 100,
+    loot = Math.round((rr(...S.pay) * cut()) / 100) * 100,
+    many = copsFor(S),
+    quickness = 1.07 + heat() * 0.012,
     P = (r, w, h) => V(x + c * r + s * w, y0 + h, z - s * r + c * w);
   let y0 = 0,
     st = 'in',
@@ -436,13 +448,16 @@ function job(k) {
       return st;
     },
     loot,
+    quick: quickness,
+    dir: [0, 0], // ぼくが にげている 向き
+    water: WATER,
     get hide() {
       return hide;
     },
     quit: 'ジャンプ',
     bgm: 'asobi',
     hint: '',
-    label: () => (st === 'run' ? '水でっぽう' : ''),
+    label: () => (st === 'run' ? (G.water ? `水でっぽう ${G.water}` : '水が ない') : ''),
     enter() {
       film(true);
       dress(true);
@@ -458,6 +473,7 @@ function job(k) {
       sfx('taiko', 1);
       player.hold = '';
       life.city.rob[k] = life.day;
+      life.city.heat = Math.min(5, heat() + 1);
       saveLife();
     },
     exit() {
@@ -481,6 +497,12 @@ function job(k) {
         return;
       }
       if (st !== 'run' || shot > 0) return;
+      if (!G.water) {
+        sfx('spit', 0.4);
+        shot = 0.4;
+        return;
+      }
+      G.water--;
       shot = 0.62;
       const p = player.pos;
       sfx('spit', 0.7);
@@ -586,6 +608,13 @@ function job(k) {
       }
       if (st === 'run') {
         if (shot > 0) shot -= dt;
+        if (dt > 0) {
+          const k = 1 - Math.exp(-dt * 4);
+          G.dir[0] += (clamp((p.x - (G.px ?? p.x)) / dt / 6, -1, 1) - G.dir[0]) * k;
+          G.dir[1] += (clamp((p.z - (G.pz ?? p.z)) / dt / 6, -1, 1) - G.dir[1]) * k;
+          G.px = p.x;
+          G.pz = p.z;
+        }
         for (let i = G.wet.length - 1; i >= 0; i--)
           if (t >= G.wet[i][0]) {
             const b = G.wet.splice(i, 1)[0][1];
@@ -707,12 +736,13 @@ function job(k) {
     const a0 = Math.atan2(hide[1] - x, hide[2] - z);
     cam.yaw = a0 + Math.PI;
     player.face = a0;
-    for (let i = 0; i < S.cops; i++) {
+    for (let i = 0; i < many; i++) {
       const q = cop(i),
-        a = a0 + Math.PI + (i - (S.cops - 1) / 2) * 0.62,
+        a = a0 + Math.PI + (i - (many - 1) / 2) * 0.62,
         D = 15 + (i % 2) * 5,
-        mid = i === 2;
+        mid = i > 1 || (i === 1 && heat() > 2);
       q.wait = mid;
+      q.lead = [0, 0.55, 0.35, 0.6, 0.25, 0.5, 0.4, 0.6][i % 8];
       q.on = true;
       q.slip = 0;
       q.jam = q.side = 0;
@@ -723,9 +753,9 @@ function job(k) {
       q.stops = [];
       if (mid)
         q.pos.set(
-          x + (hide[1] - x) * (0.3 + i * 0.07) + rr(-9, 9),
+          x + (hide[1] - x) * (0.24 + i * 0.09) + rr(-7, 7),
           0,
-          z + (hide[2] - z) * (0.3 + i * 0.07) + rr(-9, 9)
+          z + (hide[2] - z) * (0.24 + i * 0.09) + rr(-7, 7)
         );
       else q.pos.set(x + Math.sin(a) * D, 0, z + Math.cos(a) * D);
       resolve(q.pos, 0.3);
@@ -738,7 +768,7 @@ function job(k) {
     g.visible = true;
     g.position.set(hide[1], surfaceAt(hide[1], hide[2], 90).y, hide[2]);
     aimAt({ x: hide[1], z: hide[2], n: hide[0] });
-    toast('にげろ！', `みどりの 光「${hide[0]}」まで。近づかれたら 水でっぽう！`, 4);
+    toast('にげろ！', `みどりの 光「${hide[0]}」まで。近づかれたら 水でっぽう（${WATER}ぱつ）！`, 4);
   }
   function win() {
     st = 'win';
