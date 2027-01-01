@@ -3,9 +3,10 @@ import * as THREE from './three.js';
 import { model } from './assets.js';
 import { time, weather } from './daynight.js';
 import { trunks } from './world.js';
-import { heightAt, riverZ, uv, edgeDist } from './terrain.js';
+import { heightAt, riverDist, pondR, wild, edgeDist } from './terrain.js';
+import { FIELDS } from './map.js';
 
-const R = Math.random, rr = (a, b) => a + R() * (b - a), day = () => time.hour > 6.5 && time.hour < 17.5, night = () => time.hour > 19.2 || time.hour < 5.5, inPaddy = (x, z) => { const [u, v] = uv(x, z); return v > 74 && v < 184 && Math.abs(u) < 150; };
+const R = Math.random, rr = (a, b) => a + R() * (b - a), day = () => time.hour > 6.5 && time.hour < 17.5, night = () => time.hour > 19.2 || time.hour < 5.5, inPaddy = (x, z) => FIELDS.some(f => (f.k === 'rice' || f.k === 'gold') && Math.hypot(f.x - x, f.z - z) < f.w * .55);
 // where: tree=木の幹 / air=飛ぶ / ground=草むら
 export const BUGS = {
   minmin: { name: 'ミンミンゼミ', m: 'cicada', where: 'tree', when: () => time.hour > 6.5 && time.hour < 15, w: 3, note: '近づくと、ぴたっと鳴きやむ。' },
@@ -15,11 +16,11 @@ export const BUGS = {
   kuwagata: { name: 'ノコギリクワガタ', m: 'stag', where: 'tree', broad: 1, when: () => night() || time.hour < 7.5, w: 2, note: 'はさまれないように、そっと持つ。' },
   akiakane: { name: 'アキアカネ', m: 'dragonfly', wing: 1, where: 'air', when: () => time.hour > 7 && time.hour < 18.8, ok: inPaddy, w: 6, y: [1.0, 1.9], sp: 1.6, note: '田んぼの上に、群れていた。' },
   shiokara: { name: 'シオカラトンボ', m: 'dragonfly', tint: [.7, 1.8, 6], wing: 1, where: 'air', when: day, w: 2, y: [.8, 1.7], sp: 2.2, note: '水辺が好きな、青いトンボ。' },
-  oniyanma: { name: 'オニヤンマ', m: 'oniyanma', wing: 1, where: 'air', when: day, ok: (x, z) => Math.abs(z - riverZ(x)) < 16 || edgeDist(x, z) > 180, w: 1.6, y: [1.3, 2.1], sp: 4.6, note: '日本一大きなトンボ。はやい！' },
+  oniyanma: { name: 'オニヤンマ', m: 'oniyanma', wing: 1, where: 'air', when: day, ok: (x, z) => riverDist(x, z) < 18 || pondR(x, z) < 1.6 || wild(x, z) > -10, w: 1.6, y: [1.3, 2.1], sp: 4.6, note: '日本一大きなトンボ。はやい！' },
   ageha: { name: 'アゲハチョウ', m: 'swallowtail', flap: 1, where: 'air', when: day, w: 1.8, y: [.9, 1.8], sp: 1.2, note: '花から花へ、ひらひら。' },
   monshiro: { name: 'モンシロチョウ', m: 'whitefly', flap: 1, where: 'air', when: day, w: 2, y: [.6, 1.4], sp: 1, note: 'キャベツ畑の常連さん。' },
   batta: { name: 'ショウリョウバッタ', m: 'hopper', where: 'ground', when: () => time.hour > 6 && time.hour < 19, w: 2, note: '草むらから、キチキチと跳んだ。' },
-  hotaru: { name: 'ゲンジボタル', m: null, where: 'air', when: () => time.hour > 19.5 && time.hour < 27.5, ok: (x, z) => Math.abs(z - riverZ(x)) < 15, w: 7, y: [.7, 1.7], sp: .5, glow: 1, note: '手の中で、ゆっくり光った。見たら、はなしてあげる。' }
+  hotaru: { name: 'ゲンジボタル', m: null, where: 'air', when: () => time.hour > 19.5 && time.hour < 27.5, ok: (x, z) => riverDist(x, z) < 16 || pondR(x, z) < 1.7, w: 7, y: [.7, 1.7], sp: .5, glow: 1, note: '手の中で、ゆっくり光った。見たら、はなしてあげる。' }
 };
 const live = []; let scene, acc = 0, glowTex; const SCALE = 1.9;
 export function initBugs(s) { scene = s; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(.25, '#d8ff70'); r.addColorStop(1, '#0000'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); glowTex = new THREE.CanvasTexture(c); }
@@ -38,7 +39,7 @@ function spawn(p) {
     const c = trunks.filter(t => { const q = Math.hypot(t.x - p.x, t.z - p.z); return q > 7 && q < 30 && (!d.broad || t.broad) && !live.some(l => l.tree === t); }); if (!c.length) return; const tr = c[R() * c.length | 0]; b.tree = tr;
     b.a = Math.atan2(p.x - tr.x, p.z - tr.z) + rr(-.9, .9); const r = tr.broad ? tr.r * .93 : tr.r * .85; b.x = tr.x + Math.sin(b.a) * r; b.z = tr.z + Math.cos(b.a) * r; b.y = tr.y + rr(1.05, 1.75);
   } else {
-    const a = R() * 6.28, r = rr(9, 26); b.x = p.x + Math.cos(a) * r; b.z = p.z + Math.sin(a) * r; if (edgeDist(b.x, b.z) > 240 || (d.ok && !d.ok(b.x, b.z)) || (d.where === 'ground' && (Math.abs(b.z - riverZ(b.x)) < 8 || inPaddy(b.x, b.z)))) return;
+    const a = R() * 6.28, r = rr(9, 26); b.x = p.x + Math.cos(a) * r; b.z = p.z + Math.sin(a) * r; if (edgeDist(b.x, b.z) > 240 || (d.ok && !d.ok(b.x, b.z)) || (d.where === 'ground' && (riverDist(b.x, b.z) < 13 || pondR(b.x, b.z) < 1.1 || inPaddy(b.x, b.z)))) return;
     b.y = d.where === 'ground' ? heightAt(b.x, b.z) + .05 : Math.max(heightAt(b.x, b.z), -.7) + rr(...d.y); b.hx = b.x; b.hz = b.z; b.hy = b.y;
   }
   b.g = body(k); scene.add(b.g); live.push(b);

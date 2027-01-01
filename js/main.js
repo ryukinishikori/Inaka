@@ -7,13 +7,18 @@ import { buildPlayer, updatePlayer, goHome, player, cam } from './player.js';
 import { resetInput } from './input.js';
 import { view, onLayout, goLandscape } from './view.js';
 import { buildSky, updateTime, clockText, time } from './daynight.js';
-import { heightAt, at } from './terrain.js';
+import { heightAt } from './terrain.js';
+import { surfaceAt } from './physics.js';
 import * as audio from './audio.js';
 import { buildMemories, updateMemories, SPOTS, setOnFound } from './memories.js';
 import * as play from './play.js';
 import { bugsLive } from './bugs.js';
 import * as events from './events.js';
-import { npcs, cars } from './villagers.js';
+import { npcs, who } from './villagers.js';
+import { cars, train, mine } from './traffic.js';
+import { ROOMS, room, goIn, goOut, setRoom } from './rooms.js';
+import { life, pace, saveLife } from './store.js';
+import { initHud } from './hud.js';
 import { props } from './world.js';
 import * as diary from './diary.js';
 import { ICON } from './ui.js';
@@ -46,7 +51,7 @@ onLayout(resize);
 await loadAssets(k => { $('msg').textContent = `よみこみ中… ${Math.round(k * 100)}%`; });
 buildWorld(scene, DATA.land);
 buildSky(scene, sun, hemi);
-buildPlayer(scene); goHome();
+buildPlayer(scene); goHome(); initHud();
 play.initPlay(scene, camera);
 buildMemories(scene);
 player.onStep = audio.footstep;
@@ -71,11 +76,12 @@ $('title').addEventListener('click', () => {
 diary.initDiary(play); setOnFound(diary.check); diary.onShow(v => { bookOpen = v; resetInput(); });
 $('bookBtn').insertAdjacentHTML('afterbegin', ICON.book);
 const press = (id, down, up) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); if (!playing || bookOpen) return; try { b.setPointerCapture(e.pointerId); } catch { /* 無視 */ } audio.resumeAudio(); down(); }); for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => up?.()); b.addEventListener('contextmenu', e => e.preventDefault()); };
-press('act', play.act, play.actUp); press('sub', play.sub);
-addEventListener('keydown', e => { if (e.repeat || !playing || bookOpen) return; if (e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); play.act(); } if (e.code === 'Space') { e.preventDefault(); play.sub(); } });
+press('act', play.act, play.actUp); press('sub', play.sub, play.subUp); press('b3', play.dodge); press('b4', play.special);
+addEventListener('keydown', e => { if (e.repeat || !playing || bookOpen) return; if (e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); play.act(); } if (e.code === 'Space') { e.preventDefault(); play.sub(); } if (e.code === 'ShiftLeft' || e.code === 'KeyQ') play.dodge(); if (e.code === 'KeyR') play.special(); });
 addEventListener('keyup', e => { if (e.code === 'KeyE' || e.code === 'Enter') play.actUp(); });
 $('bookBtn').addEventListener('click', () => playing && diary.show(!bookOpen));
-$('homeBtn').addEventListener('click', () => { if (events.busy()) { diary.show(false); return; } play.cancelMode(); player.bike = false; goHome(); diary.show(false); });
+$('homeBtn').addEventListener('click', () => { diary.show(false); if (events.busy() || play.fainted()) return; play.cancelMode(); play.leave(); setRoom(null); goHome(); });
+$('gmQuit').addEventListener('click', () => play.cancelMode());
 const muteLabel = () => { $('muteBtn').innerHTML = audio.isMuted() ? ICON.off : ICON.on; };
 $('muteBtn').addEventListener('click', () => { audio.toggleMute(); audio.startAudio(); muteLabel(); }); muteLabel();
 document.addEventListener('visibilitychange', () => { resetInput(); document.hidden ? audio.pauseAudio() : audio.resumeAudio(); });
@@ -83,7 +89,7 @@ addEventListener('pointerup', audio.resumeAudio);   // iPhoneで音が止まっ�
 
 function tick(dt, real, now) {
   updatePlayer(dt, camera, playing && !bookOpen);
-  const film = events.cine(camera, dt); updateTime(playing && !bookOpen && !events.busy() ? Math.min(real, .25) : 0, now / 1000, player.pos, camera, renderer.domElement.height);
+  const film = events.cine(camera, dt); updateTime(playing && !bookOpen && !events.busy() && !play.inGame() ? Math.min(real, .25) : 0, now / 1000, player.pos, camera, renderer.domElement.height);
   updateWorld(now / 1000, camera, film ? camera.position : player.pos);
   if (playing && !bookOpen) updateMemories(now / 1000);
   play.updatePlay(dt, now / 1000, camera, renderer.domElement.height, playing && !bookOpen);
@@ -92,9 +98,9 @@ function tick(dt, real, now) {
 function frame(now) {
   requestAnimationFrame(frame);
   const real = (now - last) / 1000, dt = Math.min(.05, Math.max(0, real)); last = now;
-  const h0 = time.hour; tick(dt, real, now); if (h0 >= 28 && time.hour < 6) diary.newDay();
+  const h0 = time.hour; tick(dt * pace.step(real), real, now); if (h0 >= 28 && time.hour < 6) { diary.newDay(); life.day++; saveLife(); }
   const c = clockText(); if (c !== clock) $('clock').textContent = clock = c;
   renderer.render(scene, camera); diary.snap(renderer.domElement);
 }
 requestAnimationFrame(frame);
-window.__game = { tick, H: heightAt, at, player, cam, renderer, scene, camera, time, perf, audio, diary, SPOTS, play, bugsLive, events, npcs, cars, get bikeObj() { return props.bike; } };   // 動作確認用
+window.__game = { S: (x, z) => surfaceAt(x, z, 90).y, setRoomT: setRoom, tick, H: heightAt, player, cam, renderer, scene, camera, time, perf, audio, diary, SPOTS, play, bugsLive, events, npcs, who, cars, train, mine, life, room, ROOMS, goIn, goOut, pace, get bikeObj() { return props.bike; } };   // 動作確認用

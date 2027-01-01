@@ -92,5 +92,9 @@ export const POSE = {
   bat: t => { const k = (t * .5) % 1, s = k < .7 ? -1 : k < .8 ? -1 + (k - .7) * 20 : 1 - (k - .8) * 10; return { ...POSE.idle(t), lu: -1.35, ru: -1.35, lf: -.7, rf: -.7, li: .5, ri: .5, ty: s * .95, tx: .1, lt: -.3, rt: .25, ls: .4, rs: .2, hy: -s * .5 }; },
   toss: t => { const k = (t * .7) % 1, s = k < .6 ? k / .6 : 1 - (k - .6) / .4; return { ...POSE.idle(t), ru: -.6 - s * 2.1, rf: -1.1 + (k > .6 ? 1 : 0), lu: -.7, lf: -1.2, li: .5, ty: s * .35, tx: .12 - s * .2, lt: -.3, ls: .3, rt: .2, rs: .1 }; },
   fishing: t => ({ ...POSE.idle(t), ru: -1.0 + Math.sin(t * 3) * .12, rf: -.55, lu: -.9, lf: -.85, li: .5, ri: .1, tx: -.18, lt: -.45, ls: .5, rt: .1, rs: .3 }),
+  vault: t => ({ ...POSE.idle(t), lu: -1.9, ru: -1.9, lf: -.15, rf: -.15, tx: .55, lt: -1.0, rt: -1.0, lo2: .95, ro2: .95, ls: .15, rs: .15, hx: -.3 }),
+  swim: t => { const s = t * 5; return { ...POSE.idle(t), lu: -1.6 - Math.sin(s) * 1.5, ru: -1.6 + Math.sin(s) * 1.5, lf: -.25, rf: -.25, lt: Math.sin(s * 2) * .28, rt: -Math.sin(s * 2) * .28, ls: .15, rs: .15, hx: -.75 }; },
+  ball: t => ({ ...POSE.idle(t), lt: -2.0, rt: -2.0, ls: 2.2, rs: 2.2, lu: -1.1, ru: -1.1, lf: -1.3, rf: -1.3, tx: .75, hx: .5 }),
+  dive: t => ({ ...POSE.idle(t), lu: -3.0, ru: -3.0, lf: -.05, rf: -.05, li: .12, ri: .12, hx: .05 }),
   dead: () => ({ lu: -.2, ru: -.2 })
 };

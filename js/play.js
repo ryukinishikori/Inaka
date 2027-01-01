@@ -1,202 +1,159 @@
-// 田舎遊び：虫とり、釣り、水切り、ザリガニ、ブランコ、自転車、花火など
+// できること ぜんぶ：ミニゲームの場所、買いもの、家での くらし、ボタンの はたらき
 import * as THREE from './three.js';
 import { model } from './assets.js';
-import { player, cam, jump } from './player.js';
+import { player, cam, jump, dodge as roll, warpTo, goHome, DRIVE } from './player.js';
 import { time, weather } from './daynight.js';
-import { props, DITCH_Z } from './world.js';
-import { heightAt, riverZ, riverDist, waterAt, fall, uv, at as W, laneZ, SHRINE, HILL } from './terrain.js';
-import { addBox, surfaceAt } from './physics.js';
+import { props } from './world.js';
+import { PLACE, heightAt } from './terrain.js';
+import { surfaceAt } from './physics.js';
 import { BUGS, initBugs, updateBugs, netHit, nearestBug } from './bugs.js';
-import { initFx, updateFx, spark, splash, ring } from './fx.js';
+import { initFx, updateFx, spark, splash, puff } from './fx.js';
 import { sfx, jingle, setCarSource } from './audio.js';
 import { toast } from './memories.js';
-import { initVillagers, updateVillagers, nearestNpc, nearestCar } from './villagers.js';
+import { initVillagers, updateVillagers, nearestNpc, npcs, who, say, tractorNear } from './villagers.js';
+import { initTraffic, updateTraffic, nearestCar, nearMine, ride, getOff, mine, putCar, canBoard, train, cars } from './traffic.js';
+import { ROOMS, room, inRoom, buildRooms, doorAt, goIn, goOut, fade, fading, setRoom } from './rooms.js';
+import { Game, rr, pick } from './game.js';
+import { GAMES, AKIYA } from './games.js';
+import { initAsobi, shore, hook, CRAY, FISH } from './asobi.js';
+import { life, heal, eat, earn, saveLife, MAXHP, LS, pace } from './store.js';
 import * as events from './events.js';
 import * as diary from './diary.js';
-import { button } from './ui.js';
-import { ORDER } from './kinds.js';
+import { button, ICON } from './ui.js';
+import { ORDER, KIND } from './kinds.js';
+export { FISH, GAMES };
 
-const $ = id => document.getElementById(id), KEY = 'natsu-play', rr = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0], lerp = (a, b, t) => a + (b - a) * t;
-export const FISH = {
-  oikawa: { name: 'オイカワ', cm: [8, 15], w: 4 }, ugui: { name: 'ウグイ', cm: [12, 28], w: 4 }, ayu: { name: 'アユ', cm: [14, 26], w: 2, when: () => time.hour > 7 && time.hour < 18 }, yamame: { name: 'ヤマメ', cm: [15, 29], w: 2, when: () => time.hour < 9 || time.hour > 16 }, funa: { name: 'フナ', cm: [10, 27], w: 3 },
-  namazu: { name: 'ナマズ', cm: [32, 61], w: 4, when: () => time.hour > 19 }, boot: { name: '長ぐつ', cm: [24, 24], w: .7 }, zari: { name: 'アメリカザリガニ', cm: [6, 12], w: 0 }
-};
-export const FUN = { dive: '橋から川に飛びこんだ', stone: '水切りをした', seed: 'すいかの種をとばした', swing: 'ブランコをこいだ', bike: '自転車に乗った', pump: '井戸水をくんだ', ramune: '自販機で飲み物を買った', kuji: '駄菓子屋でくじを引いた', shrine: '神社でおまいりした', senko: '線香花火をした', hanabi: '花火大会を見た', rain: '夕立にふられた', jizo: 'お地蔵さんに手を合わせた', rest: 'バス停でひと休みした',
-  talk: '村の人と話した', eat: '食堂で冷やし中華を食べた', ice: 'スタンドでソフトクリームを食べた', air: '自転車に空気を入れてもらった', tomato: '直売所でトマトをかじった', phone: '公衆電話で電話した', post: '手紙を出した', bell: '火の見やぐらの半鐘を鳴らした', view: '丘のてっぺんに立った', ...Object.fromEntries(ORDER.map(k => [k, 1])) };
-export const log = { bugs: {}, fish: {}, best: {}, fun: {} };
-try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k of Object.keys(log)) if (o && typeof o[k] === 'object' && o[k]) Object.assign(log[k], o[k]); } catch { /* こわれた記録は無視 */ }
-let onLog = () => {}; const save = () => { try { localStorage.setItem(KEY, JSON.stringify(log)); } catch { /* 保存できなくても遊べる */ } onLog(); };
-export const setOnLog = f => { onLog = f; };
+const $ = id => document.getElementById(id), { home: HO, baa: BB, gas: GS, super: SU, conbini: CO, ball: BA, cars: CA, plaza: PZ, shrine: SH, tower: TW, station: ST } = PLACE;
+export const FUN = { bike: '自転車に乗った', ramune: '自販機で飲み物を買った', kuji: '駄菓子屋でくじを引いた', shrine: '神社でおまいりした', hanabi: '花火大会を見た', rain: '夕立にふられた', jizo: 'お地蔵さんに手を合わせた', rest: 'バス停でひと休みした', talk: '村の人と話した', air: '自転車に空気を入れてもらった', phone: '公衆電話で電話した', post: '手紙を出した', bell: '火の見やぐらの半鐘を鳴らした',
+  view: '学校の屋上に立った', meal: 'うちで ごはんを食べた', sleep: 'ふとんで ねた', tv: 'テレビの 襲来予報を見た', shop: 'コンビニで 買いものをした', car: '自分の車を買った', train: '電車で となり町へ行った', grave: 'お墓まいりをした', ...Object.fromEntries(ORDER.map(k => [k, 1])) };
+export const log = { bugs: {}, fish: {}, best: {}, fun: {}, game: {} };
+{ const o = LS.get('natsu-play', {}); for (const k of Object.keys(log)) if (o && typeof o[k] === 'object' && o[k]) Object.assign(log[k], o[k]); for (const k in log.game) if (!log.game[k] || !Number.isFinite(log.game[k].b)) delete log.game[k]; }
+let onLog = () => {}; const save = () => { LS.set('natsu-play', log); onLog(); }; export const setOnLog = f => { onLog = f; };
 const fun = k => { if (!log.fun[k]) { log.fun[k] = 1; save(); } };
-const best = (k, v) => { const b = log.best[k] || 0; if (v > b) { log.best[k] = v; save(); return true; } return false; };
+let scene, eye, mode = null, busy = 0, busyAll = false; const buzz = ms => { try { navigator.vibrate?.(ms); } catch { /* 対応していない */ } };
+const hint = t => { $('hint').textContent = t || ''; $('hint').hidden = !t; }, gauge = v => { $('gauge').hidden = v === null; if (v !== null) $('gaugeIn').style.width = v * 100 + '%'; }, mark = v => { $('gaugeMark').hidden = v === null; if (v !== null) $('gaugeMark').style.left = v * 100 + '%'; };
+const free = () => { player.lock = false; player.pose = null; player.hold = 'net'; player.tilt = 0; player.lift = 0; };
+function setMode(m) { const o = mode; mode = null; o?.exit?.(); gauge(null); mark(null); mode = m; hint(m?.hint); if (!m) free(); else m.enter?.(); }
+export const cancelMode = () => { if (mode) setMode(null); closeMenu(); }, inGame = () => mode instanceof Game ? mode : null;
+const env = { hint, gauge, mark, get scene() { return scene; }, quit: () => setMode(null), rec: id => log.game[id] || { b: 0, m: 0, n: 0 }, save: (id, v, m) => { const d = GAMES[id], o = log.game[id] || { b: v ?? 0, m: 0, n: 0 }; o.n++; if (v !== null && (o.n === 1 || (d.low ? v < o.b || !o.ok : v > o.b))) { o.b = Math.round(v * 100) / 100; } if (v !== null) o.ok = 1; if (v === null && !o.ok) o.b = d.low ? 999 : 0; o.m = Math.max(o.m, m); log.game[id] = o; save(); } };
+export const startGame = id => { if (events.busy() || mode) return; getOffAll(); setMode(new Game(GAMES[id], env)); };
+const getOffAll = () => { if (player.car) getOff(); if (player.bike) dismount(); };
 
-let G0 = 0; const put = (u, v, y, f = 0) => { const p = W(u, v), q = player.pos; q.set(p.x, y ?? surfaceAt(p.x, p.z, 90).y, p.z); player.face = p.r + f; return p; };   // 設計図の場所に立たせる
-let scene, mode = null, busy = 0, fl, line, catchM, slice, stone, gaugeV = 0;
-const tip = new THREE.Vector3(), buzz = ms => { try { navigator.vibrate?.(ms); } catch { /* 対応していない */ } };
-const hint = t => { $('hint').textContent = t || ''; $('hint').hidden = !t; }, gauge = v => { $('gauge').hidden = v === null; if (v !== null) { gaugeV = v; $('gaugeIn').style.width = v * 100 + '%'; } };
-const face = a => { player.face = a; };
-function setMode(m) { mode?.exit?.(); mode = m; hint(m?.hint); gauge(null); $('gaugeMark').hidden = true; if (!m) { player.lock = false; player.pose = null; player.hold = 'net'; player.tilt = 0; } else m.enter?.(); }
-export const cancelMode = () => { if (mode) setMode(null); };
+/* ---------- けがと たおれたとき ---------- */
+export function hurt(n, dx = 0, dz = 0) {                            // 体力がへる。n 点、(dx,dz) の向きへ とばされる
+  if (player.inv > 0 || player.fly || faintT > 0 || mode) return false; player.inv = 1.1; heal(-n); player.stun = .34; player.kb = [dx, dz]; if (player.car) { player.kb = null; player.stun = 0; } player.shake = Math.max(player.shake, .22 + n * .006); sfx('hurt'); buzz(70); const f = $('hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); if (life.hp <= 0) faint(); return true;
+}
+let faintT = 0; export const fainted = () => faintT > 0;
+function faint() {                                                   // 体力0：うちの ふとんで 目がさめる
+  faintT = 3.2; if (player.car) getOff(); if (player.bike) dismount(); player.lock = true; player.pose = 'lie'; player.fight = false; sfx('down'); pace.slow(.3, 1.1); $('down').hidden = false; const fight = events.busy();
+  setTimeout(() => fade(() => { $('down').hidden = true; wake(fight); }), 2000);
+}
+function wake(fight) { setRoom('home'); const b = inRoom('home', 'bed'); warpTo(b.x + .1, b.z + 1.3, Math.PI * .5, 0); cam.yaw = .7; cam.pitch = .5; free(); life.hp = fight ? 60 : 70; saveLife(); faintT = 0; player.inv = 2; events.onFaint?.(); if (who.mom) say(who.mom, fight ? 'むちゃするから！　……おにぎり、もっていきな。' : 'だいじょうぶ？　すこし ねていなさい。', 5); toast('うちに はこばれた', fight ? '村の みんなは まだ 戦っている。\nげんかんを 出て、もどろう！' : 'お母さんが、ぬれタオルを のせてくれていた。', 4.5); }
 
-const fade = f => { $('fade').classList.add('on'); setTimeout(() => { f(); setTimeout(() => $('fade').classList.remove('on'), 120); }, 420); };
+/* ---------- えらぶ画面（店・ねる など） ---------- */
+function menu(title, text, items) {                                  // items: [[ことば, 右の字, できるか, すること]…]
+  const c = $('cardIn'); c.innerHTML = '<small></small><h3></h3><p></p><div class="list"></div><div class="cbtn"></div>'; c.querySelector('small').textContent = `さいふ ${life.yen.toLocaleString()}円`; c.querySelector('h3').textContent = title; c.querySelector('p').textContent = text;
+  for (const [t, r, ok, f] of items) { const b = document.createElement('button'); b.innerHTML = '<span></span><i></i>'; b.firstChild.textContent = t; b.lastChild.textContent = r; b.disabled = !ok; b.addEventListener('click', () => { closeMenu(); f(); }); c.querySelector('.list').append(b); } const q = document.createElement('button'); q.textContent = 'とじる'; q.addEventListener('click', closeMenu); c.querySelector('.cbtn').append(q); $('card').hidden = false; menuOn = true; player.lock = true; sfx('page');
+}
+let menuOn = false; function closeMenu() { if (!menuOn) return; menuOn = false; $('card').hidden = true; if (!mode) free(); }
+const buy = (t, yen, f) => [t, yen ? yen + '円' : 'ただ', life.yen >= yen, () => { earn(-yen); sfx(yen ? 'yen' : 'ok'); f(); }];
+const snack = (food, hp, title, text) => () => { player.lock = true; player.pose = 'eat'; player.hold = ''; sfx('eat'); busy = 1.8; setTimeout(() => { free(); eat(food); heal(hp); sfx('heal'); toast(title, text, 3.5); }, 1700); };
+const SHOP = { conbini: () => menu('ヒナタマート', '「いらっしゃいませ。あたため ますか？」', [buy('おにぎり（体力＋25）', 130, () => { fun('shop'); snack(20, 25, 'おにぎり', 'しゃけ だった。')(); }), buy('ラムネ（体力＋10）', 120, () => { fun('shop'); snack(5, 10, 'ラムネ', 'しゅわしゅわ。ビー玉が からん。')(); }), buy('からあげ弁当（体力＋60）', 480, () => { fun('shop'); snack(60, 60, 'からあげ弁当', 'おなかが、ずっしり。')(); }), buy('きずぐすり（体力 ぜんかい）', 700, () => { fun('shop'); heal(999); sfx('heal'); toast('きずぐすり', 'しみる！　……けど、もう いたくない。', 3.5); })]), super: () => menu('スーパーひなた', 'きょうの お買い得', [buy('すいか（体力＋40）', 380, snack(30, 40, 'すいか', '切って そのまま がぶり。')), buy('コロッケ（体力＋20）', 80, snack(16, 20, 'コロッケ', 'あつあつ、さくさく。')), buy('麦茶（体力＋8）', 90, snack(3, 8, '麦茶', 'ごくごく。夏の 味。')), buy('お花（お墓まいり用）', 200, () => { life.flower = (life.flower || 0) + 1; saveLife(); toast('お花を 買った', 'お墓に そなえよう。', 3); })]) };
+export const PRICE = { keitora: 1200, keicar: 1800, van: 2600, sedan: 3500, tractor: 4000, sports: 8000, bus: 12000 };
+const carShop = () => menu('ヒナタモータース', '日向町では 10さいから 車に のれます（ゲームの 中だけ）', Object.entries(PRICE).map(([k, yen]) => life.cars.includes(k) ? [DRIVE[k].name, life.car === k ? 'つかっている' : 'のりかえる', life.car !== k, () => { deliver(k); toast(DRIVE[k].name, '店の まえに 出しておいたよ。', 3.5); }] : [`${DRIVE[k].name}　最高 ${Math.round(DRIVE[k].top * 3.6)}km/h`, yen.toLocaleString() + '円', life.yen >= yen, () => { earn(-yen); life.cars.push(k); deliver(k); fun('car'); jingle(); toast(`${DRIVE[k].name}を 買った！`, '店の まえに 出しておいたよ。\n敵に 体当たりも できるぞ。', 5); }]));
+const deliver = k => putCar(k, CA.x + 16, CA.z + 13.5, Math.PI / 2);
+
+/* ---------- うちの くらし ---------- */
+const MEAL = { asa: ['ごはんと みそしる', 'たまごやきが、あまくて おいしい。'], hiru: ['そうめん', 'みょうがと しょうが。つるつる いける。'], yoru: ['カレーライス', '夏やさいの カレー。おかわりした。'] };
+function dinner() { if (life.food > 96 && life.hp >= MAXHP) { say(who.mom, 'さっき 食べたばかりでしょ。', 3); return; } const t = inRoom('home', 'table'); warpTo(t.x, t.z, Math.PI, 0); cam.yaw = .6; cam.pitch = .45; player.lock = true; player.pose = 'floor'; player.hold = ''; const m = MEAL[time.hour < 10.5 ? 'asa' : time.hour < 16 ? 'hiru' : 'yoru'], p = player.pos, L = []; for (const [n, dx] of [[0xf8f6f0, -.24], [0xb04a28, 0], [0xf0e0a0, .24]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.09, .06, .07, 12), new THREE.MeshLambertMaterial({ color: n })); b.position.set(p.x + dx, .42, p.z - .68); scene.add(b); L.push(b); } say(who.mom, 'はい、めしあがれ。', 3); let n = 0; const iv = setInterval(() => { sfx('eat'); if (++n > 2) clearInterval(iv); }, 900); busy = 3.6; setTimeout(() => { L.forEach(b => scene.remove(b)); free(); player.pos.z += .9; eat(60); heal(55); sfx('heal'); fun('meal'); toast(m[0], m[1] + '\nごちそうさまでした。', 4); }, 3500); }
+function bed() { menu('ふとん', 'おひさまの においが する。', [['朝まで ぐっすり ねる', '体力 ぜんかい', true, () => sleep()], ['1時間 ひるねする', '体力＋30', time.hour < 22, () => { layDown(); setTimeout(() => fade(() => { time.set(Math.min(28.5, time.hour + 1)); heal(30); up(); }), 1500); }]]); }
+const layDown = () => { const b = inRoom('home', 'bed'); warpTo(b.x - .25, b.z - .1, 0, 0); player.lock = true; player.pose = 'lie'; player.hold = ''; player.lift = .22; cam.yaw = 1.1; cam.pitch = .6; busy = 4; sfx('snore'); }, up = () => { free(); const b = inRoom('home', 'bed'); player.pos.set(b.x + 1.1, 0, b.z + .9); busy = 0; };
+function sleep() { if (events.busy()) { say(who.mom, 'いまは ねてる 場合じゃ ないわよ！', 3); return; } layDown(); setTimeout(() => sfx('snore'), 1300); setTimeout(() => fade(() => morning()), 2300); }
+export function morning(text) { time.set(6.5); events.newDay(); diary.newDay(); life.day++; life.hp = MAXHP; life.food = Math.max(35, life.food - 30); saveLife(); setRoom('home'); layDown(); up(); cam.yaw = .7; cam.pitch = .42; fun('sleep'); toast('あさ 6時半', text || 'ラジオ体操の 音楽が きこえる。\nきょうも いい天気だ。', 4); }
+function tv() { player.lock = true; player.pose = 'floor'; player.hold = ''; const t = inRoom('home', 'tv'); warpTo(t.x + 1.15, t.z, -Math.PI / 2, 0); cam.yaw = 1.2; cam.pitch = .25; busy = 3; player.lock = true; player.pose = 'floor'; sfx('tv'); setTimeout(() => sfx('tv'), 1400); setTimeout(() => { free(); fun('tv'); toast('襲来予報', events.forecast(), 6); }, 2800); }
+
+/* ---------- 電車で となり町へ ---------- */
+function trainRide() { const d = time.hour; if (life.yen < 200) { toast('きっぷ', 'となり町まで 200円。おこづかいが たりない。', 3); return; } earn(-200); sfx('coin'); player.lock = true; player.hide = true; busy = 9; train.t = Math.min(train.t, 2.2); fun('train'); setTimeout(() => fade(() => { toast('となり町', pick(['えいがを 見て、クレープを 食べた。', '大きな 本屋で、図鑑を たちよみした。', 'デパートの 屋上で、ソフトクリーム。']) + '\n帰りの 電車は、夕日が きれいだった。', 5); }), 4200); setTimeout(() => fade(() => { player.hide = false; time.set(Math.min(28, d + 1.5)); eat(15); heal(20); const [x, z] = props.platform.L(4, 0); warpTo(x, z, props.ry0 + Math.PI, props.platform.y); free(); busy = 0; }), 7600); }
+
+/* ---------- 場所と できること ---------- */
+const at = (x, z, r, k = null) => p => room.key === k && Math.hypot(p.x - x, p.z - z) < r, nightish = () => time.hour > 18.6 || time.hour < 5.2, timed = (sec, f) => { busy = sec; f(); };
+const DRINK = ['ラムネ', '麦茶', 'みかんジュース', 'サイダー', 'コーヒー牛乳', 'りんごジュース'], LOTS = [['大吉', '待ち人、もう近くに来ている。'], ['中吉', '寄り道に、よいことあり。'], ['小吉', '夕立に注意。でも虹が出る。'], ['吉', '大きな虫、とれる。'], ['末吉', '宿題は、あしたから本気出す。']];
+const KUJI = [['一等！', '特大の スーパーボールと 1000円！　店のおばちゃんも 大よろこび。', 1000], ['二等', '紙ひこうきと 200円を もらった。', 200], ['三等', 'きなこ棒。つまようじの先が赤い。50円 もどってきた！', 50], ['はずれ', 'ちいさなガムをもらった。これはこれで、うれしい。', 0], ['はずれ', '「またおいで」と、おばちゃんが笑った。', 0]];
+function pray(text, title, snd, f) { player.lock = true; player.pose = 'pray'; player.hold = ''; player.face = f; sfx(snd); setTimeout(() => sfx('clap'), snd === 'bell' ? 1100 : 100); busy = 2.6; setTimeout(() => { free(); toast(title, text, 5); }, 2500); }
+let SPOTS = []; const G = (id, x, z, r = 2, k = null, y) => ({ id, x, z, y, k, ok: at(x, z, r, k), label: GAMES[id].name, go: () => startGame(id) }), D = (x, z, r, label, go, k = null, icon) => ({ x, z, k, icon, ok: at(x, z, r, k), label, go });
+function spots() {
+  const R = (room, n, id, r = 1.5) => { const q = inRoom(room, n); return G(id, q.x, q.z, r, room, 0); }, Q = (rm, n, label, go, r = 1.4) => { const q = inRoom(rm, n); return D(q.x, q.z, r, label, go, rm); }, S = props.swing.position, { school: SC, ground: GR, pool: PO } = PLACE, L = props.platform.L, [hx, hz] = L(13, -.4), [tx, tz] = props.choku, bl = [PZ.x + 3.5, PZ.z - 3.1], ak = AKIYA;
+  const br = GAMES.dive, [sk, sz] = [GAMES.soko, 0]; void br; void sk; void sz;
+  SPOTS = [
+    /* 学校 */ G('run50', GR.x - 27, GR.z + 8, 2.6), G('pk', props.goalE - 12, GR.z, 2.6), G('daruma', SC.x + 16, SC.z - 8.6, 2.4), G('paper', props.roof.x + 6, props.roof.z + 3.6, 2.2, null, props.roof.y), R('class', 'quiz', 'calc'), R('gym', 'basket', 'hoop', 2), R('gym', 'jump', 'tobi', 2), G('swim', PO.x, PO.z + 11.2, 2.4), Q('class', 'roof', '屋上へ のぼる', () => { sfx('door'); fade(() => { setRoom(null); const r = props.roof; warpTo(r.x + 12, r.z + 2, 0, r.y); cam.pitch = .3; fun('view'); }); }), D(SC.x + 12, SC.z + .4, 1.8, '階段を おりる', () => { sfx('door'); goIn('class', 'roof'); }, null, 'door'),
+    /* 店 */ G('cart', SU.x + 2, SU.z + 14.4, 2.2), G('load', SU.x + 20, SU.z - 15, 2.4), R('super', 'reg', 'regi'), R('super', 'sale', 'sale', 1.9), Q('super', 'shop', '買いものをする', SHOP.super, 1.8), Q('conbini', 'shop', '買いものをする', SHOP.conbini, 1.6), Q('conbini', 'reg', '買いものをする', SHOP.conbini, 1.3), R('conbini', 'work', 'order', 1.2), R('hall', 'stamp', 'stamp', 1.6),
+    Q('hall', 'mado', '窓口で きく', () => toast('住民の窓口', `いまの 住民：${npcs.length + 1}人　お墓：${12 + life.graves.length}基\n守った回数 ${life.wins}回・負けた回数 ${life.loses}回`, 6)), Q('hall', 'tel', '襲来の 予報を 見る', () => { fun('tv'); toast('防災の けいじばん', events.forecast(), 6); }),
+    Q('cars', 'buy', '車を 買う・えらぶ', carShop, 1.9), ...[0, 1, 2, 3].map(i => Q('cars', 'car' + i, '車を 見る', carShop, 3)),
+    /* 駅と町 */ R('station', 'gate', 'kippu', 1.3), Q('station', 'home', 'ホームへ 出る', () => goOut(true), 1.3), G('hassha', hx, hz, 1.8, null, props.platform.y), { x: L(0, 0)[0], z: L(0, 0)[1], k: null, hide: 1, ok: p => room.key === null && canBoard(p), label: '電車に のる（200円）', go: trainRide }, G('race', -6, 77.6, 2.4), G('news', -78, 12.8, 2.2), G('kimo', -88, 22.6, 2.4), G('bell2', bl[0] - 2.2, bl[1] + 1.6, 1.5), G('cat', -76, 9.6, 1.5), G('bat', props.home.x + 1.6, props.home.z + 2.2, 2.4), G('drive', CA.x - 3, CA.z - 15, 2.6), { ...D(bl[0], bl[1] - .4, 1.4, '半鐘を 鳴らす（襲来！）', () => { player.lock = true; player.hold = ''; player.pose = 'cheer'; player.face = Math.PI; sfx('hansho'); busy = 2.8; setTimeout(() => { free(); fun('bell'); if (!events.busy()) events.start(events.next_()); }, 2700); }, null, 'bell') },
+    D(20, -18.2, 2, 'くじを引く（50円）', () => { if (life.yen < 50) { toast('くじ', 'おこづかいが たりない。ミニゲームで かせごう。', 3); return; } earn(-50); timed(1.8, () => { sfx('coin'); setTimeout(() => { fun('kuji'); const k = Math.random() < .08 ? KUJI[0] : pick(KUJI.slice(1)); if (k[2]) earn(k[2]); toast(k[0], k[1], 5); k === KUJI[0] ? jingle() : sfx('caught'); }, 700); }); }), D(28.8, -19.6, 1.6, '飲み物を買う（120円）', () => { if (life.yen < 120) { toast('自動販売機', 'おこづかいが たりない。', 3); return; } earn(-120); timed(2.4, () => { sfx('coin'); setTimeout(() => sfx('can'), 500); setTimeout(() => sfx('pop'), 1500); const lucky = Math.random() < .14; setTimeout(() => { fun('ramune'); heal(12); eat(4); toast(pick(DRINK), lucky ? 'ピピピピ……「あたり」！　120円 もどってきた。' : 'ごくごく。のどの奥まで、夏がしみた。', 4); if (lucky) { earn(120); sfx('caught'); } }, 1700); }); }),
+    G('hiya', 38.4, -18.2, 1.9), G('soft', GS.x + 2, GS.z - 7.6, 2.1), G('tomato', tx + 3.2, tz, 2), D(ST.x + 24, ST.z - 9.7, 1.3, '電話をかける', () => { player.lock = true; player.hold = ''; player.pose = 'talk'; player.face = 0; sfx('coin'); setTimeout(() => sfx('bite'), 700); busy = 3; setTimeout(() => { free(); fun('phone'); toast('もしもし？', pick(['「うん、元気。きょうはカブトムシをさがすの」', '「え？　巨人？　うん、さっき来たよ」', '「おばあちゃんち？　歩いて 10分。また 行くね」']), 5); }, 2900); }), D(ST.x + 22, ST.z - 9.9, 1.2, '手紙を出す', () => timed(1.2, () => { sfx('swish'); setTimeout(() => sfx('can'), 350); fun('post'); toast('てがみ', '「てんこうした 友だちへ。きょうも町は平和です」', 4); })),
+    D(-11.6, 24, 1.5, 'ベンチで休む', () => setMode(rest())), D(SH.x, SH.z - 1.7, 2.2, '鈴を鳴らす', () => { fun('shrine'); const k = pick(LOTS); if (k[0] === '大吉') earn(200); pray(k[1] + (k[0] === '大吉' ? '\n帰り道で 200円 ひろった。' : ''), 'おみくじ：' + k[0], 'bell', Math.PI); }), D(props.jizo[0] - 1.6, props.jizo[1], 1.8, '手を合わせる', () => { fun('jizo'); pray('風がふいて、よだれかけが少しゆれた。', 'お地蔵さん', 'land', Math.PI / 2); }), { x: props.grave.x + 6, z: props.grave.z, k: null, ok: p => room.key === null && Math.abs(p.x - props.grave.x - 10) < 13 && Math.abs(p.z - props.grave.z - 1) < 5.5, label: 'お墓まいりを する', go: () => { fun('grave'); const g = events.nearGrave(player.pos), fl = life.flower > 0; if (fl) { life.flower--; saveLife(); } pray(g ? `${g.t}\n${g.d}日目「${g.n}」で 村が 負けた日の お墓。\n……本人は となりで 手を ふっている。` : 'ご先祖さま、きょうも 村を 見ていてください。', fl ? 'お花を そなえた' : 'お墓まいり', 'clap', Math.PI); if (fl) heal(20); } },
+    /* 川と田んぼ */ G('dive', ...divePt(), 2.2), G('tractor', -56, 136, 2.6), G('soko', ...sokoPt(), 2.6), G('mushi', -141, -196, 3), G('pump', BB.x - 10, BB.z + 1.4, 1.5), G('swing', S.x, S.z + 1.4, 2), G('seed', BB.x - 1.9, BB.z + 2.2, 2), G('senko', BB.x + 3.4, BB.z + 7.6, 1.6), G('cray', CRAY.x, CRAY.z, 2.2), { ...G('stone', PLACE.ground.x, 0), hide: 1, ok: p => stonePt(p) }, { ...G('fish', 0, 0), hide: 1, ok: p => room.key === null && shore(p, performance.now() / 1000) !== null },
+    /* うち */ Q('home', 'table', 'ごはんを 食べる', dinner, 1.5), Q('home', 'bed', 'ふとん', bed, 1.5), Q('home', 'tv', 'テレビを 見る', tv, 1.3), R('home', 'desk', 'kanji', 1.2), R('home', 'kitchen', 'egg', 1.1), R('home', 'bath', 'bath', 1.4), Q('home', 'fridge', '冷蔵庫を あける', () => menu('れいぞうこ', 'ひんやり。', [buy('麦茶（体力＋8）', 0, snack(3, 8, '麦茶', 'うちの 麦茶が いちばん。')), buy('きのうの すいか（体力＋20）', 0, snack(14, 20, 'すいか', 'よく ひえてる。'))]), 1.1), G('water', HO.x - 3, HO.z + 9, 1.7), G('wash', props.garage.x + 3.4, props.garage.z + 2.4, 1.8),
+    { x: 0, z: 0, k: null, hide: 1, ok: p => room.key === null && !player.bike && Math.hypot(p.x - props.bike.position.x, p.z - props.bike.position.z) < 1.7, label: '自転車にのる', go: () => { player.bike = true; fun('bike'); sfx('bikebell'); } }, { x: 0, z: 0, k: null, hide: 1, ok: p => room.key === null && nearMine(p), label: () => `${DRIVE[mine.c.kind].name}に のる`, go: () => { ride(); hint(''); } }
+  ];
+  badges();
+}
+import { BRIDGE, W } from './map.js';
+const divePt = () => { const c = Math.cos(BRIDGE.ry), s = Math.sin(BRIDGE.ry); return [BRIDGE.x - c + s * 1.3, BRIDGE.z + s + c * 1.3]; }, sokoPt = () => { const [x, z] = W(1540, 888); return [x - 12, z + 6.5]; }, stonePt = p => room.key === null && Math.hypot(p.x + 41.9, p.z - 75) < 7 && shore(p, performance.now() / 1000) !== null;
+function rest() { return { label: () => '立つ', hint: 'ひと休み…（時間が早く進む）', enter() { player.lock = true; player.pose = 'sit'; player.hold = ''; player.pos.set(-13, surfaceAt(-11.5, 24, 90).y - .02, 24); player.face = Math.PI / 2; cam.yaw = 2.2; cam.pitch = .06; fun('rest'); }, exit() { player.pos.x = -11.4; }, act() { setMode(null); }, update(dt) { time.sec += dt * 11; heal(dt * 2); } }; }
+/* ミニゲームの 場所の しるし */
+let marks = []; const MC = ['#ffffff', '#c8824a', '#c9d3dc', '#ffc93a'];
+function badge(m) { const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'); g.translate(48, 44); g.fillStyle = '#16262fe0'; g.beginPath(); g.arc(0, 0, 36, 0, 7); g.moveTo(-10, 32); g.lineTo(0, 48); g.lineTo(10, 32); g.fill(); g.lineWidth = 6; g.strokeStyle = MC[m]; g.beginPath(); g.arc(0, 0, 33, 0, 7); g.stroke(); g.fillStyle = MC[m]; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 8.5 : 20; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function badges() { const T = [0, 1, 2, 3].map(badge), M = T.map(t => new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false, toneMapped: false })); marks = SPOTS.filter(s => s.id && !s.hide).map(s => { const m = new THREE.Sprite(M[0]); m.visible = false; m.userData = { s, M, y: s.y ?? surfaceAt(s.x, s.z, 90).y }; scene.add(m); return m; }); }
+function updateBadges(now, on) { const p = player.pos; for (const m of marks) { const { s, M, y } = m.userData, d = Math.hypot(s.x - p.x, s.z - p.z); m.visible = on && s.k === room.key && d < 70 && Math.abs(y - p.y) < 30; if (!m.visible) continue; m.material = M[log.game[s.id]?.m || 0]; const k = Math.min(1.5, .55 + d * .016, Math.hypot(eye.position.x - s.x, eye.position.z - s.z) * .1); m.scale.setScalar(k); m.position.set(s.x, y + (s.k ? 1.95 : 2.2) + k * .3 + Math.sin(now * 2.4 + s.x) * .07, s.z); } }
+
 export function initPlay(s, camera) {
-  scene = s; { const p = W(-30, -72); G0 = heightAt(p.x, p.z); } initVillagers(s, camera); setCarSource(nearestCar); events.initEvents(s, { hint, gauge, fun, fade, cancel: () => { if (mode) setMode(null); busy = 0; }, done: k => log.fun[k], unbike: () => dismount(), photo: diary.photo }); initFx(s); initBugs(s);
-  fl = new THREE.Group(); const b = new THREE.Mesh(new THREE.SphereGeometry(.055, 10, 8), new THREE.MeshLambertMaterial({ color: 0xe04030 })), b2 = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .2, 5), new THREE.MeshLambertMaterial({ color: 0xffffff })); b2.position.y = .1; fl.add(b, b2); fl.visible = false; scene.add(fl);
-  line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 9 }, () => new THREE.Vector3())), new THREE.LineBasicMaterial({ color: 0xe8eeee, transparent: true, opacity: .6 })); line.frustumCulled = false; line.visible = false; scene.add(line);
-  catchM = { fish: model('fish', scene), cray: model('crayfish', scene) }; for (const m of Object.values(catchM)) { m.visible = false; m.scale.setScalar(1.5); }
-  slice = model('slice'); slice.scale.setScalar(1.3); slice.position.set(0, .0, .06); slice.visible = false; player.bones.rf.add(slice);
-  stone = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 6).scale(1, .4, 1), new THREE.MeshLambertMaterial({ color: 0x77736a })); stone.visible = false; scene.add(stone);
-  player.onLand = (kind, h) => {
-    const p = player.pos; if (kind === 'dive' || kind === 'water') { if (kind === 'water' && h < .6) { sfx('splash'); return; } if (kind === 'water') return; splash(p.x, p.z, h > 1.6 ? 3 : 1.4); sfx(h > 1.6 ? 'bigsplash' : 'splash'); if (h > 1.9) { fun('dive'); toast('ざっぶーん！', '川の水は、びっくりするほど冷たかった。', 4); } } else { sfx('land'); }
-  };
+  scene = s; eye = camera; buildRooms(s); initTraffic(s, camera); initVillagers(s, camera); setCarSource(() => { const a = nearestCar(), b = tractorNear(); return b[0] < a[0] ? b : a; }); initFx(s); initBugs(s); initAsobi(s); spots();
+  events.initEvents(s, { hint, gauge, fun, fade, hurt, morning, cancel: () => { cancelMode(); busy = 0; }, done: k => log.fun[k], unbike: () => { if (player.bike) dismount(); }, photo: diary.photo, free });
+  hook.caught = (k, cm) => { const o = log.fish[k] || [0, 0]; log.fish[k] = [o[0] + 1, Math.max(o[1], cm)]; save(); };
+  train.onHit = (side, v) => { if (hurt(20, 0, side * Math.min(13, v))) { player.pos.z += side * 1.1; toast('あぶない！', '線路に 入っちゃ だめ！', 3); } };
+  cars.onHit = (c, side) => { if (c.v > 6) hurt(8, Math.cos(c.a) * side * 5, -Math.sin(c.a) * side * 5); sfx('horn'); };
+  player.onLand = (kind, h) => { const p = player.pos; if (kind === 'dive' || kind === 'water') { if (kind === 'water' && h < .6) { sfx('splash'); return; } if (kind === 'water') return; splash(p.x, p.z, h > 1.6 ? 3 : 1.4); sfx(h > 1.6 ? 'bigsplash' : 'splash'); } else { sfx('land'); if (h > 7 && !player.fight) hurt(Math.min(40, (h - 5) * 4)); } };
+  player.onSkid = () => {};
 }
-function setLine(a, b, sag) { const q = line.geometry.attributes.position; for (let i = 0; i < 9; i++) { const t = i / 8; q.setXYZ(i, lerp(a.x, b.x, t), lerp(a.y, b.y, t) - Math.sin(t * Math.PI) * sag, lerp(a.z, b.z, t)); } q.needsUpdate = true; }
-const rodTip = () => { player.bones.rod.updateWorldMatrix(true, false); return player.bones.rod.localToWorld(tip.set(0, 2.5, .12)); };
-function gotFish(k) {
-  const f = FISH[k], cm = Math.round(rr(...f.cm) * 10) / 10, o = log.fish[k] || [0, 0], first = !o[0], rec = cm > o[1]; log.fish[k] = [o[0] + 1, Math.max(o[1], cm)]; save(); sfx('caught'); buzz(60);
-  toast((first ? '【はじめて】' : '') + f.name, k === 'boot' ? '……だれの長ぐつだろう。' : `${cm}cm${rec && !first ? '　じこベスト！' : ''}　川へ返してあげた。`.replace('川へ', k === 'zari' ? '水路へ' : '川へ'), 4.5);
-}
-const weighted = t => { const ks = Object.keys(t).filter(k => t[k].w && (!t[k].when || t[k].when())); let r = Math.random() * ks.reduce((s, k) => s + t[k].w, 0); for (const k of ks) if ((r -= t[k].w) < 0) return k; return ks[0]; };
 
-/* ---------- 釣り ---------- */
-function fishing() {
-  let st, t, biteAt, tx, tz, sx, sz, got = 0;
-  const cast = () => { st = 'cast'; t = 0; player.swing = .8; sfx('swish'); hint('えさを投げた…'); };
-  return {
-    label: () => st === 'bite' ? 'あげる！' : st === 'wait' ? 'あげる' : '…', hint: '',
-    enter() { const p = player.pos, z = riverZ(p.x), d = z > p.z ? 1 : -1; face(d > 0 ? .35 : Math.PI - .35); cam.yaw = player.face + Math.PI - .55; cam.pitch = .22; player.lock = true; player.pose = 'fish'; player.hold = 'rod'; tx = p.x + 1.4; tz = riverZ(p.x + 1.4) - d * .6; fl.visible = line.visible = true; cast(); },
-    exit() { fl.visible = line.visible = catchM.fish.visible = false; },
-    act() {
-      if (st === 'bite') { got = weighted(FISH); st = 'up'; t = 0; splash(tx, tz, 1); sfx('splash'); hint(''); }
-      else if (st === 'wait') { st = 'again'; t = 0; sfx('miss'); hint('はやすぎた！　うきが しずむまで待とう'); }
-    },
-    update(dt, now) {
-      t += dt; const a = rodTip(); const Y0 = waterAt(tx); let y = Y0 + Math.sin(now * 2) * .012;
-      if (st === 'cast') { const k = Math.min(1, t / .8); if (k < .05) { sx = a.x; sz = a.z; } fl.position.set(lerp(a.x, tx, k), lerp(a.y, Y0, k * k) + Math.sin(k * Math.PI) * 1.2, lerp(a.z, tz, k)); if (k === 1) { st = 'wait'; t = 0; biteAt = rr(2.2, 6.5); ring(tx, tz, .7); sfx('plip'); hint('うきが ぐっと しずんだら「あげる！」'); } }
-      else if (st === 'wait') { if (t > biteAt - 1.1 && Math.sin(now * 17) > .5) { y -= .035; if (Math.random() < dt * 4) ring(tx, tz, .35); } fl.position.set(tx, y, tz); if (t > biteAt) { st = 'bite'; t = 0; sfx('bite'); buzz([40, 30, 80]); hint('いまだ！'); splash(tx, tz, .4); } }
-      else if (st === 'bite') { fl.position.set(tx + Math.sin(now * 23) * .05, Y0 - .16, tz); if (t > 1.15) { st = 'again'; t = 0; sfx('miss'); hint('にげられた……'); } }
-      else if (st === 'again') { fl.position.set(tx, y, tz); if (t > 1.3) cast(); }
-      else if (st === 'up') { const k = Math.min(1, t / .55), p = player.pos, hx = p.x + Math.sin(player.face) * .75, hz = p.z + Math.cos(player.face) * .75; fl.position.set(lerp(tx, hx, k), lerp(Y0, p.y + 1.35, k), lerp(tz, hz, k)); const f = catchM.fish; f.visible = got !== 'boot'; f.position.copy(fl.position); f.position.y -= .3; f.rotation.set(-Math.PI / 2 + .1, Math.sin(now * 14) * .5, 0); if (k === 1 && got) { gotFish(got); got = 0; } if (t > 3.2) { f.visible = false; cast(); } }
-      setLine(a, fl.position, st === 'wait' ? .25 : .05);
-    }
-  };
-}
-/* ---------- ザリガニ釣り：ボタンを押しつづけて、ゆっくり引き上げる ---------- */
-function crayfish() {
-  let st, t, at, hold = false, k = 0, x, z, g0 = 0;
-  const drop = () => { st = 'wait'; t = 0; at = rr(1.8, 5); k = 0; gauge(null); hint('するめに よってくるのを待つ…'); };
-  return {
-    label: () => st === 'grab' ? 'ひっぱる' : '…', enter() { const p = player.pos; player.lock = true; player.pose = 'crouch'; player.hold = 'rod'; const dz = laneZ(p.x) + DITCH_Z - 69, d = p.z < dz ? 1 : -1; g0 = heightAt(p.x, dz) + .02; face(d > 0 ? 0 : Math.PI); cam.yaw = player.face + Math.PI - .7; cam.pitch = .5; x = p.x; z = dz; line.visible = true; drop(); }, exit() { line.visible = catchM.cray.visible = false; },
-    act() { hold = true; if (st === 'wait') { hint('まだだよ。じっと待つ…'); at += .6; } }, up() { hold = false; if (st === 'grab' && k > .05) { st = 'lost'; t = 0; sfx('plip', .8); hint('はなして にげた！'); gauge(null); } },
-    update(dt, now) {
-      t += dt; const c = catchM.cray, a = rodTip(), e = new THREE.Vector3(x, g0 + .15 + k * .75, z); c.visible = st === 'grab' || st === 'show' || (st === 'wait' && t > at - 1.2); c.position.set(x + (st === 'wait' ? (at - t) * .4 : 0), g0 + .1 + k * .75 - .06, z); c.rotation.set(st === 'wait' ? 0 : -1.2 + Math.sin(now * 9) * .1, st === 'wait' ? Math.PI / 2 : 0, 0);
-      if (st === 'wait' && t > at) { st = 'grab'; t = 0; sfx('bite'); buzz(50); gauge(0); hint('つかんだ！　ボタンを おしつづけて'); }
-      if (st === 'grab') { if (hold) k += dt / 1.7; else if (t > 3) { st = 'lost'; t = 0; hint('いっちゃった……'); gauge(null); } gauge(Math.min(1, k)); if (k >= 1) { st = 'show'; t = 0; gauge(null); splash(x, z, .4, g0 + .2); gotFish('zari'); hint(''); } }
-      if ((st === 'lost' && t > 1.3) || (st === 'show' && t > 2.6)) drop(); setLine(a, e, .05);
-    }
-  };
-}
-/* ---------- ゲージを止める遊び ---------- */
-function timing(o) {
-  let st = 'aim', t = 0, v = 0; const self = {
-    label: () => st === 'aim' ? o.go : '…', hint: o.hint, enter() { player.lock = true; o.enter?.(); $('gaugeMark').hidden = false; $('gaugeMark').style.left = o.mark * 100 + '%'; gauge(0); }, exit() { o.exit?.(); },
-    act() { if (st !== 'aim') return; st = 'fly'; const q = Math.max(0, 1 - Math.abs(v - o.mark) / .55); $('gaugeMark').hidden = true; gauge(null); hint(''); t = 0; o.shoot(q, () => { st = 'aim'; t = 0; $('gaugeMark').hidden = false; hint(o.hint); }); },
-    update(dt, now) { t += dt; if (st === 'aim') { v = Math.abs((t * o.speed) % 2 - 1); gauge(v); } o.update?.(dt, now); }
-  }; return self;
-}
-function skipping() {
-  let hops = null, i = 0, t = 0, x, z, dist, end;
-  return timing({ go: 'なげる', hint: '白い線で止めると よく はねる', mark: .78, speed: 1.35, enter() { face(1.15 + W(-32, 30).r); cam.yaw = player.face + Math.PI - .35; cam.pitch = .16; player.hold = ''; }, exit() { stone.visible = false; },
-    shoot(q, fin) {
-      const n = q < .3 ? 0 : Math.round(q ** 2.2 * 13 + rr(0, 2.4)); hops = [4.2]; for (let k = 0; k < n; k++) hops.push(3.4 * .87 ** k + .2); i = 0; t = 0; x = player.pos.x + .5; z = player.pos.z + .3; dist = 0; stone.visible = true; player.swing = 1; sfx('swish');
-      end = () => { stone.visible = false; sfx('splash'); splash(x, z, .5); const rec = best('stone', n); fun('stone'); toast(n ? `${n}回 はねた！` : 'ぼちゃん。', n > 11 ? '川の神さまも、きっと見ていた。' : n > 6 ? (rec ? 'じこベスト！' : 'いい石だった。') : n ? '平たい石をさがそう。' : 'まっすぐ沈んだ。', 3); hops = null; setTimeout(fin, 1300); };
-    },
-    update(dt) {
-      if (!hops) return; const L = hops[i], T = i ? Math.max(.12, .36 * .93 ** i) : .45; t += dt / T; const k = Math.min(1, t), nx = x + L * k, first = i === 0, tz = first ? lerp(z, riverZ(x + L) - 1, k) : lerp(z, riverZ(nx), .25 * k);
-      stone.position.set(nx, first ? lerp(player.pos.y + .75, waterAt(nx), k) : waterAt(nx) + Math.sin(k * Math.PI) * .42 * .86 ** i, tz); stone.rotation.y += dt * 40; if (k === 1) { x = nx; z = tz; ring(x, z, .8); sfx('plip', 1 + i * .06); spark(x, waterAt(x) + .02, z, 1, 1.5, 0, 0xaac4cc, .3, .06); i++; t = 0; if (i >= hops.length) end(); }
-    } });
-}
-function melon() {
-  let s = null, fin, o0; return timing({ go: 'ぷっ！', hint: 'すいかの種を どこまで飛ばせるかな', mark: .84, speed: 1.55, enter() { o0 = put(-31.9, -70.9, G0 + .03); cam.yaw = 1.0 + o0.r; cam.pitch = .14; player.pose = 'sit'; player.hold = ''; slice.visible = true; }, exit() { slice.visible = false; stone.visible = false; stone.scale.setScalar(1); put(-31.9, -69.6, G0); },
-    shoot(q, f) { sfx('spit'); s = { t: 0, d: 1.2 + q ** 1.6 * 7.6 + rr(-.2, .4) }; fin = f; stone.visible = true; stone.scale.setScalar(.35); },
-    update(dt) { if (!s) return; s.t += dt / (.35 + s.d * .07); const k = Math.min(1, s.t); stone.position.set(o0.x + Math.sin(o0.r) * s.d * k, G0 + lerp(1.1, .02, k) + Math.sin(k * Math.PI) * s.d * .13, o0.z + Math.cos(o0.r) * (.2 + s.d * k)); if (k === 1) { const d = Math.round(s.d * 100) / 100, rec = best('seed', d); s = null; fun('seed'); sfx('land'); toast(`${d.toFixed(2)}m`, d > 8 ? 'おばあちゃんが、手をたたいて笑った。' : rec ? 'じこベスト！' : 'あまくて、つめたい。もうひとくち。', 3); setTimeout(fin, 1200); } } });
-}
-/* ---------- ブランコ ---------- */
-function swing() {
-  let th = .12, w = 0, last = 0, r0 = 0; const L = 2.75, s = props.swing;
-  return { label: () => 'こぐ', hint: '前へ動きだすときに「こぐ」', enter() { player.lock = true; player.pose = 'sit'; player.hold = ''; r0 = s.rotation.y; face(r0); cam.yaw = 2.4 + r0; cam.pitch = .08; player.camDist = 5.6; }, exit() { player.camDist = 4.6; put(-20, -99.5); s.rotation.x = 0; },
-    act() { const good = w > 0 && Math.abs(th) < .95; w += good ? .6 : -.04; sfx(good ? 'swish' : 'creak'); },
-    update(dt) { w += (-9.8 / L * Math.sin(th) - w * .045) * dt; th += w * dt; if (Math.abs(th) > 1.25) { th = Math.sign(th) * 1.25; w = 0; } if (last < 0 !== w < 0) { sfx('creak'); const d = Math.round(Math.abs(th) * 57.3); if (d > 25) { fun('swing'); if (best('swing', d) && d > 55) toast(`${d}度！`, '足の先が、空にさわった。', 2.5); } } last = w; s.rotation.x = -th; const q = s.position; player.pos.set(q.x + Math.sin(r0) * Math.sin(th) * L, q.y - Math.cos(th) * L - .53, q.z + Math.cos(r0) * Math.sin(th) * L); player.tilt = -th; } };
-}
-/* ---------- 線香花火 ---------- */
-function senko() {
-  let t = 0; const hand = new THREE.Vector3();
-  return { label: () => '…', hint: 'しずかに 見つめる', enter() { player.lock = true; player.pose = 'crouch'; player.hold = ''; const o = put(-30, -67.5, G0, .3); cam.yaw = 1.25 + o.r; cam.pitch = .16; player.camDist = 2.8; }, exit() { player.camDist = 4.6; },
-    update(dt, now) {
-      t += dt; player.bones.rf.updateWorldMatrix(true, false); player.bones.rf.localToWorld(hand.set(0, -.04, .02)); const y = hand.y - .22, k = t < 3 ? .1 : t < 9 ? .9 : t < 15 ? .55 : t < 20 ? .2 : 0;
-      if (t < 20.5) { spark(hand.x, y, hand.z, 0, 0, 0, t < 3 ? 0xff7a30 : 0xffb060, .06, .1 + Math.sin(now * 20) * .015, 0); for (let i = 0; i < 9; i++) if (Math.random() < k * dt * 34) { const a = rr(0, 6.28), b = rr(-1, 1), s = rr(.6, 1.6) * (t < 9 ? 1.2 : .8), q = Math.sqrt(1 - b * b); for (let j = 0; j < 4; j++) spark(hand.x, y, hand.z, Math.cos(a) * q * s * (1 - j * .16), b * s * (1 - j * .16), Math.sin(a) * q * s * (1 - j * .16), 0xffc878, rr(.12, .3), .035, 1.5, 3); if (Math.random() < .5) sfx('spark'); } for (let j = 0; j < 2; j++) spark(lerp(hand.x, hand.x, .5), lerp(hand.y, y, Math.random()), hand.z, 0, 0, 0, 0x553322, .05, .02, 0); }
-      else if (t < 20.7) { spark(hand.x, y, hand.z, 0, 0, 0, 0xff6020, .5, .09, 9.8); t = 20.8; } if (t > 22.5) { fun('senko'); toast('ぽとり。', '最後の火の玉が落ちて、\n虫の声が大きくなった。', 5); setMode(null); }
-    } };
-}
-function rest() { return { label: () => '立つ', hint: 'ひと休み…（時間が早く進む）', enter() { player.lock = true; player.pose = 'sit'; player.hold = ''; const o = put(-58, -15.55); player.pos.y -= .06; cam.yaw = .5 + o.r; cam.pitch = .06; fun('rest'); }, exit() { put(-58, -13.6); }, act() { setMode(null); }, update(dt) { time.sec += dt * 11; } }; }
-
-/* ---------- その場でできること ---------- */
-const timed = (sec, f) => { busy = sec; f(); };
-function pray(text, title, snd) { player.lock = true; player.pose = 'pray'; player.hold = ''; sfx(snd); setTimeout(() => sfx('clap'), snd === 'bell' ? 1100 : 100); busy = 2.6; setTimeout(() => { player.lock = false; player.pose = null; player.hold = 'net'; toast(title, text, 5); }, 2500); }
-const DRINK = ['ラムネ', '麦茶', 'みかんジュース', 'サイダー', 'コーヒー牛乳', 'りんごジュース'];
-const LOTS = [['大吉', '待ち人、もう近くに来ている。'], ['中吉', '寄り道に、よいことあり。'], ['小吉', '夕立に注意。でも虹が出る。'], ['吉', '大きな虫、とれる。'], ['末吉', '宿題は、あしたから本気出す。']];
-const KUJI = [['一等！', '特大のスーパーボールをもらった。店のおばちゃんも大よろこび。'], ['二等', '紙ひこうきをもらった。'], ['三等', 'きなこ棒をもらった。つまようじの先が赤い。もう一本！'], ['はずれ', 'ちいさなガムをもらった。これはこれで、うれしい。'], ['はずれ', '「またおいで」と、おばちゃんが笑った。']];
-const river = p => { const d = riverDist(p.x, p.z); return d > 4.4 && d < 9 && Math.abs(p.x) > 5 && Math.abs(p.x + 62) > 4 && Math.abs(p.x + 120) > 4 && Math.abs(p.x - 140) > 4; };
-const at = (x, z, r) => { const w = W(x, z); return p => Math.hypot(p.x - w.x, p.z - w.z) < r; }, turn = (u, v, f) => face(W(u, v).r + f), nightish = () => time.hour > 18.6 || time.hour < 5.2;
-const SPOTS = [
-  { ok: at(-20, -100.6, 1.9), label: 'ブランコにのる', go: () => setMode(swing()) },
-  { ok: at(-31.9, -69.6, 2.3), label: () => nightish() ? '線香花火をする' : 'すいかを食べる', go: () => setMode(nightish() ? senko() : melon()) },
-  { ok: at(-40, -70.6, 1.9), label: '井戸水をくむ', go: () => timed(1.3, () => { fun('pump'); sfx('pump'); props.pumpT = 1; }) },
-  { ok: (a => b => a[0](b) || a[1](b))([at(21.8, -19.4, 1.8), at(-200, -15, 1.8)]), label: '飲み物を買う', go: () => timed(2.4, () => { sfx('coin'); setTimeout(() => sfx('can'), 500); setTimeout(() => sfx('pop'), 1500); const lucky = Math.random() < .14; setTimeout(() => { fun('ramune'); toast(pick(DRINK), lucky ? 'ピピピピ……「あたり」！　もう一本もらった。' : 'ごくごく。のどの奥まで、夏がしみた。', 4); if (lucky) sfx('caught'); }, 1700); }) },
-  { ok: at(11, -18, 2.1), label: 'くじを引く', go: () => timed(1.8, () => { sfx('coin'); setTimeout(() => { fun('kuji'); const k = Math.random() < .08 ? KUJI[0] : pick(KUJI.slice(1)); toast(k[0], k[1], 5); k === KUJI[0] ? jingle() : sfx('caught'); }, 700); }) },
-  { ok: at(0, SHRINE.z - 3.6, 2), label: '鈴を鳴らす', go: () => { fun('shrine'); turn(0, -190, Math.PI); const k = pick(LOTS); pray(k[1], 'おみくじ：' + k[0], 'bell'); } },
-  { ok: at(-203, 63, 1.9), label: '手を合わせる', go: () => { fun('jizo'); turn(-204, 63, -Math.PI / 2); pray('風がふいて、よだれかけが少しゆれた。', 'お地蔵さん', 'land'); } },
-  { ok: at(-58, -14.7, 1.6), label: 'ベンチで休む', go: () => setMode(rest()) },
-  { ok: p => Math.hypot(p.x - props.bike.position.x, p.z - props.bike.position.z) < 1.7, label: '自転車にのる', go: () => { player.bike = true; fun('bike'); sfx('bikebell'); } },
-  { ok: p => Math.abs(p.x + 32) < 10 && p.z < riverZ(p.x) && riverDist(p.x, p.z) > 4 && riverDist(p.x, p.z) < 10.5, label: '水切りをする', go: () => setMode(skipping()) },
-  { ok: at(-33.4, -2.9, 1.9), label: '冷やし中華を食べる', go: () => meal('eat', 'eat', '冷やし中華', 'すっぱくて、つめたくて、からしが鼻にぬけた。\n大将「おかわりは ただだぞ」', 0) },
-  { ok: at(112, -14, 1.9), label: 'トマトを食べる', go: () => meal('tomato', 'eat', '朝どれトマト', 'がぶっ。川のにおいと、太陽の味がした。', .1) },
-  { ok: at(30, -5.2, 2.6), label: 'ソフトクリームを買う', go: () => meal('ice', 'coin', 'ソフトクリーム', 'とけるのと、食べるのの、きょうそうだ。', Math.PI) },
-  { ok: at(6.9, -13.9, 1.2), label: '電話をかける', go: () => { player.lock = true; player.hold = ''; player.pose = 'talk'; turn(6.9, -15, Math.PI); sfx('coin'); setTimeout(() => sfx('bite'), 700); busy = 3; setTimeout(() => { free(); fun('phone'); toast('もしもし？', pick(['「うん、元気。きょうはカブトムシをさがすの」', '「え？　巨人？　うん、さっき来たよ」', '「あと一週間いてもいい？……やった！」']), 5); }, 2900); } },
-  { ok: at(5, -13.4, 1.4), label: '手紙を出す', go: () => timed(1.2, () => { sfx('swish'); setTimeout(() => sfx('can'), 350); fun('post'); toast('てがみ', '「おかあさんへ。きょうも村は平和です」', 4); }) },
-  { ok: at(-8.6, -16.2, 1.9), label: '半鐘を鳴らす', go: () => { player.lock = true; player.hold = ''; player.pose = 'cheer'; turn(-8.6, -17, Math.PI); sfx('hansho'); busy = 2.8; setTimeout(() => { free(); fun('bell'); if (!events.busy()) events.start(events.next_()); }, 2700); } },
-  { ok: river, label: '釣りをする', go: () => setMode(fishing()) },
-  { ok: p => Math.abs(uv(p.x, p.z)[1] - DITCH_Z) < 1.9 && Math.abs(p.x) > 3.4 && Math.abs(p.x) < 148, label: 'ザリガニ釣り', go: () => setMode(crayfish()) }
-];
-const free = () => { player.lock = false; player.pose = null; player.hold = 'net'; };
-function meal(k, snd, title, text, f) { player.lock = true; player.hold = ''; player.pose = 'eat'; face(f + W(player.pos.x, player.pos.z).r); sfx(snd); setTimeout(() => sfx('eat'), 700); busy = 2.7; setTimeout(() => { free(); fun(k); toast(title, text, 5); }, 2600); }
-let cur = null, bug = null, npc = null, evb = null;
-export function act() {
-  if (busy > 0) return; if (mode) { mode.act?.(); return; } if (evb) { if (!evb.wait) evb.go(); return; }
-  if (player.bike) { if (atStand() && !player.air2) { player.air2 = true; fun('air'); sfx('pump'); toast('空気まんたん！', 'ケンさん「これで びゅんびゅんだ」\n自転車が はやくなった。', 4); } else sfx('bikebell'); return; }
-  if (npc) { fun('talk'); npc.talk(); return; }
-  if (cur && !bug) { cur.go(); return; }
+let cur = null, bug = null, npc = null, evb = null, door = null;
+function swingNet() {
   if (player.swing > 0) return; player.swing = 1; sfx('swish');
-  setTimeout(() => {
-    const k = netHit(player.pos, player.face); if (!k) return; const d = BUGS[k], first = !log.bugs[k]; log.bugs[k] = (log.bugs[k] || 0) + 1; save(); first ? jingle() : sfx('caught'); buzz(50); toast((first ? '【はじめて】' : '') + d.name + (first ? '' : `　${log.bugs[k]}ひき目`), d.note, first ? 5 : 3);
-  }, 170);
+  setTimeout(() => { const k = netHit(player.pos, player.face); if (!k) return; const d = BUGS[k], first = !log.bugs[k]; log.bugs[k] = (log.bugs[k] || 0) + 1; save(); first ? jingle() : sfx('caught'); buzz(50); const g = inGame(); if (g?.on && g.def.net) { g.add(1, d.name, 'ok'); return; } toast((first ? '【はじめて】' : '') + d.name + (first ? '' : `　${log.bugs[k]}ひき目`), d.note, first ? 5 : 3); }, 170);
 }
+export function act() {
+  if (fading() || faintT > 0 || menuOn) return; if (mode) { const g = inGame(); if (g?.on && g.def.net) swingNet(); else mode.act?.(); return; } if (evb) { if (!evb.wait) evb.go(); return; } if (busy > 0) return;
+  if (player.car) { sfx('horn'); return; }
+  if (player.bike) { if (atStand() && !player.air2) { player.air2 = true; fun('air'); sfx('pump'); toast('空気まんたん！', 'ケンさん「これで びゅんびゅんだ」\n自転車が はやくなった。', 4); } else sfx('bikebell'); return; }
+  if (npc) { fun('talk'); npc.talk(); return; } if (bug) { swingNet(); return; } if (door) { useDoor(); return; } if (cur) { cur.go(); return; } swingNet();
+}
+function useDoor() { if (room.key === 'home' && events.busy() && events.comeBack()) { sfx('door'); return; } if (room.key) goOut(); else { if (player.fight) return; goIn(door); } }
 export const actUp = () => { mode?.up?.(); events.release(); };
-const stand = W(30, -5), atStand = () => Math.hypot(player.pos.x - stand.x, player.pos.z - stand.z) < 8;
-export function sub() { if (events.canRush()) { events.rush(); return; } if (mode) setMode(null); else if (player.bike) dismount(); else if (busy <= 0 && jump()) sfx('hop'); }
+const atStand = () => Math.hypot(player.pos.x - GS.x, player.pos.z - GS.z) < 9;
+export function sub() { if (events.canRush()) { events.rush(); return; } if (fading() || menuOn) return; const g = inGame(); if (g) { if (g.free && !player.car && !player.bike && jump()) sfx('hop'); return; } if (mode) setMode(null); else if (player.car) { getOff(); } else if (player.bike) dismount(); else if (busy <= 0 && jump()) sfx('hop'); }
+export function dodge() { if (!player.fight || mode) return; if (roll()) { sfx('dash'); events.onDodge?.(); } }
+export const subUp = () => events.subUp?.(), leave = () => getOffAll();
+export const special = () => events.special?.();
 function dismount() { player.bike = false; props.bike.rotation.x = props.bike.rotation.z = 0; player.pos.x += Math.cos(player.face) * .7; player.pos.z -= Math.sin(player.face) * .7; }
-const top = W(HILL.u, HILL.v); let seenFw = 0, wet = 0;
+
+let seenFw = 0, wet = 0, doorT = 0, lt = 0;
 export function updatePlay(dt, now, camera, h, active) {
-  const p = player.pos; if (busy > 0) busy -= dt; updateFx(dt, now, camera.position, h); updateVillagers(dt, now, camera, active); if (!active) return;
-  events.updateEvents(dt, now, !mode && !player.bike && busy <= 0);
-  updateBugs(dt, p, player.speed, () => {}); mode?.update?.(dt, now);
-  if (player.bike) { if (player.kind === 'water' || player.kind === 'paddy') dismount(); }
-  if (props.pumpT > 0) { props.pumpT -= dt / 1.2; props.pump.rotation.x = Math.sin(Math.min(1, 1 - props.pumpT) * Math.PI) * .7; if (props.pumpT < .8) for (let i = 0; i < 3; i++) spark(W(-40, -71.16).x + rr(-.02, .02), G0 + .78, W(-40, -71.16).z, rr(-.1, .1), -.4, .25, 0xa8c8d4, .35, .06); if (props.pumpT <= 0) toast('井戸水', '手がきーんとするくらい、つめたい。', 3); }
-  if (time.hour > 20.3 && time.hour < 22.5 && weather.rain < .2) { seenFw += dt; if (seenFw > 4 && !log.fun.hanabi) { fun('hanabi'); toast('花火大会', '南の山のむこうに、大きな花がひらいた。', 5); } }
-  if (weather.rain > .7 && !events.busy()) { wet += dt; if (wet > 3 && !log.fun.rain) { fun('rain'); toast('夕立だ！', '土のにおいが、ふわっと上がってきた。\nすぐにやむよ。', 5); } }
-  if (!log.fun.view && Math.hypot(p.x - top.x, p.z - top.z) < 7) { fun('view'); toast('てっぺん', '川も、田んぼも、ぜんぶ見える。', 5); }
-  const on = events.busy(); evb = on ? events.button() : null; bug = mode || player.bike || evb ? null : nearestBug(p); cur = mode || player.bike || player.air || on ? null : SPOTS.find(s => s.ok(p)) || null;
-  npc = mode || player.bike || on || bug || busy > 0 ? null : nearestNpc(p, cur ? 1.15 : 1.9);
-  const lab = mode ? mode.label() : player.bike ? (atStand() && !player.air2 ? '空気を入れる' : 'ベル') : evb ? evb.label : npc ? 'はなす' : bug ? 'つかまえる！' : cur ? (typeof cur.label === 'function' ? cur.label() : cur.label) : 'あみをふる'; button($('act'), lab); $('act').classList.toggle('hot', !!(cur || bug || mode || npc || evb)); $('act').classList.toggle('wait', !!evb?.wait);
-  const s = events.canRush() ? 'とばす' : mode ? 'やめる' : player.bike ? 'おりる' : 'ジャンプ'; button($('sub'), s);
+  const p = player.pos, on = events.busy(); if (busy > 0) busy -= dt; updateFx(dt, now, camera.position, h); updateTraffic(dt, now, npcs, on); updateVillagers(dt, now, camera, active); updateBadges(now, active && !on && !mode && !player.car); if (!active) return;
+  events.updateEvents(dt, now, !mode && busy <= 0 && !menuOn && !fading() && faintT <= 0);
+  updateBugs(dt, p, player.speed, () => {}); mode?.update?.(dt, now); const g = inGame(); if (g) { const f = g.view(camera, dt) || 56; if (camera.fov !== f) { camera.fov = f; camera.updateProjectionMatrix(); } } $('stick').style.visibility = g && !g.free ? 'hidden' : ''; if (faintT > 0) faintT -= dt * .1;
+  life.food = Math.max(0, life.food - dt * .09); if (!on && !mode && life.hp < MAXHP && life.hp > 0 && life.food > 15) life.hp = Math.min(MAXHP, life.hp + dt * (room.key === 'home' ? 2.2 : .5)); if ((lt += dt) > 2) { lt = 0; saveLife(); }
+  if (player.bike && (player.kind === 'water' || player.kind === 'paddy')) dismount();
+  if (props.pumpT > 0 && !mode) props.pump.rotation.x = 0; if (!mode && props.pump.rotation.x) props.pump.rotation.x = 0;
+  if (time.hour > 20.3 && time.hour < 22.5 && weather.rain < .2 && !room.key) { seenFw += dt; if (seenFw > 4 && !log.fun.hanabi) { fun('hanabi'); toast('花火大会', '南の山のむこうに、大きな花がひらいた。', 5); } }
+  if (weather.rain > .7 && !on && !room.key) { wet += dt; if (wet > 3 && !log.fun.rain) { fun('rain'); toast('夕立だ！', '土のにおいが、ふわっと上がってきた。\nすぐにやむよ。', 5); } }
+  const idle = !mode && !player.bike && !player.car; evb = on && !mode ? events.button() : null; bug = !idle || evb || room.key ? null : nearestBug(p); door = !idle || fading() || (evb && !room.key) ? null : doorAt(p);
+  cur = !idle || player.air || on || menuOn ? null : SPOTS.find(s => s.ok(p)) || null; if (on && room.key && cur === null && idle) cur = SPOTS.find(s => s.k === room.key && /れいぞう|冷蔵|ごはん/.test(typeof s.label === 'string' ? s.label : '') && s.ok(p)) || null; npc = !idle || on || bug || busy > 0 ? null : nearestNpc(p, cur || door ? 1.05 : 1.9);
+  if (door && !cur && room.key === null && !evb && p.x < 900) { const o = ROOMS[door].out, d = Math.hypot(p.x - o[0], p.z - o[1]); doorT = d < .9 && player.speed > 1 ? doorT + dt : 0; }
+  const name = mode ? mode.label() : player.car && !evb ? 'クラクション' : player.bike ? (atStand() && !player.air2 ? '空気を入れる' : 'ベル') : room.key && on && door ? '戦いに もどる' : evb && !room.key ? evb.label : npc ? 'はなす' : bug ? 'つかまえる！' : door ? (room.key ? 'そとへ 出る' : ROOMS[door].enter) : cur ? (typeof cur.label === 'function' ? cur.label() : cur.label) : 'あみをふる';
+  if (room.key && evb) evb = null; const A = $('act'); button(A, name || '…'); A.classList.toggle('hot', !!(cur || bug || mode || npc || evb || door)); A.classList.toggle('wait', !!evb?.wait); A.hidden = !!mode && !name;
+  const s = events.canRush() ? 'とばす' : g ? (g.free && !player.car && !player.bike ? 'ジャンプ' : '') : mode ? 'やめる' : player.car || player.bike ? 'おりる' : 'ジャンプ'; $('sub').hidden = !s; if (s) button($('sub'), s);
+  const F = player.fight && !mode; $('b3').hidden = $('b4').hidden = !F; if (F) { button($('b3'), 'よける'); button($('b4'), '必殺'); const k = events.power?.() ?? 0; $('b4').style.setProperty('--k', k); $('b4').classList.toggle('full', k >= 1); }
 }
+export { SPOTS, goHome, room, goIn, goOut }; void rr; void spark; void puff; void model; void heightAt; void BA; void CO; void TW; void ICON; void KIND;

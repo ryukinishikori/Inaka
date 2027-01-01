@@ -1,7 +1,7 @@
 // 地面・草・稲・川の水・遠い木：シェーダーで描くもの
 import * as THREE from './three.js';
 import { TEX, time, wind, foliage, unique } from './assets.js';
-import { heightAt, riverZ, rnd } from './terrain.js';
+import { heightAt, rnd } from './terrain.js';
 
 export const quality = { grass: 1, tree: 1 };
 const SIZE = 704, PX = 1408, CZ = 70, MUV = '/704.+vec2(.5,.4005682)';   // 704m四方（中心は z=70）を1408×1408の地図で持つ
@@ -132,7 +132,7 @@ export function waterMesh(verts, dirs, mat) {
 }
 
 /* ---------- 木：近くは立体、遠くはBlenderで撮った写真 ---------- */
-const MAXN = 64, NEAR = 48, uNear = { value: new THREE.Vector4(NEAR, NEAR, NEAR, NEAR) }, uEye = { value: new THREE.Vector2() }; let lastQ = 0; export const treeList = () => all; let near = [], all = [], last = new THREE.Vector3(1e9, 0, 0);
+const MAXN = 44, NEAR = 42, uNear = { value: new THREE.Vector4(NEAR, NEAR, NEAR, NEAR) }, uEye = { value: new THREE.Vector2() }; let lastQ = 0; export const treeList = () => all; let near = [], all = [], last = new THREE.Vector3(1e9, 0, 0);
 // list: {x,y,z,s,ry,type}  type 0,1=杉 2,3=広葉樹
 export function buildTrees(scene, list, GEO, MAT) {
   all = list; const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1).translate(0, .5, 0); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.setAttribute('normal', q.attributes.normal);

@@ -26,8 +26,8 @@ export function spark(x, y, z, vx, vy, vz, c, life, size, grav = 9.8, drag = 0) 
   const i = next; next = (next + 1) % N; P.set([x, y, z], i * 3); V.set([vx, vy, vz], i * 3); col.set(c); C.set([col.r, col.g, col.b], i * 3); L.set([life, size], i * 2); K.set([grav, drag, 1 / life], i * 3);
 }
 export function puff(x, y, z, size, life, c) { const i = pi; pi = (pi + 1) % PN; pP.set([x, y, z], i * 3); col.set(c); pC.set([col.r, col.g, col.b], i * 3); pL.set([life, size, life], i * 3); pV.set([rr(-.6, .6) * size * .4, rr(.3, .9) * Math.min(1.5, size * .6), rr(-.6, .6) * size * .4], i * 3); }
-export function splash(x, z, k = 1, y = waterAt(x)) { for (let i = 0; i < 26 * k; i++) { const a = Math.random() * 6.28, r = rr(.3, 1.6) * Math.sqrt(k); spark(x, y, z, Math.cos(a) * r, rr(1, 3.4) * Math.sqrt(k), Math.sin(a) * r, 0x9ab4bc, rr(.3, .7), .06); } ring(x, z, k, y); }
-export function ring(x, z, k = 1, y = waterAt(x)) { let b = rings[0]; for (const r of rings) if (r.t > b.t) b = r; b.t = 0; b.k = k; b.m.position.set(x, y + .02, z); b.m.visible = true; }
+export function splash(x, z, k = 1, y = waterAt(x, z)) { for (let i = 0; i < 26 * k; i++) { const a = Math.random() * 6.28, r = rr(.3, 1.6) * Math.sqrt(k); spark(x, y, z, Math.cos(a) * r, rr(1, 3.4) * Math.sqrt(k), Math.sin(a) * r, 0x9ab4bc, rr(.3, .7), .06); } ring(x, z, k, y); }
+export function ring(x, z, k = 1, y = waterAt(x, z)) { let b = rings[0]; for (const r of rings) if (r.t > b.t) b = r; b.t = 0; b.k = k; b.m.position.set(x, y + .02, z); b.m.visible = true; }
 const shells = []; let fwT = 0, done = null;
 const HUE = [0xff5a4a, 0xffc04a, 0x7affa0, 0x6ab8ff, 0xd890ff, 0xfff0c0];
 export function burst(x, y, z, k = 1, n = 150, sz = 2.1) {

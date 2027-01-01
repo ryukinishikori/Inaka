@@ -15,12 +15,12 @@
 <body>
 <div id="app">
 <canvas id="c"></canvas>
-<div id="veil"></div><div id="flash"></div>
+<div id="veil"></div><div id="flash"></div><div id="hurt"></div>
 <div id="fade"></div>
 <div id="stick"><div id="knob"></div></div>
 <div id="says"></div>
 <div id="hud">
-  <div id="clock"></div>
+  <div id="stat"><div id="clock"></div><div id="hp"><i id="hpIn"></i><b id="hpN"></b></div><div id="purse"><span id="yen"></span><span id="food"><i id="foodIn"></i></span></div></div>
   <div id="btns">
     <button id="bookBtn" aria-label="絵日記をひらく"><span id="count" hidden></span></button>
     <button id="muteBtn" aria-label="音の切り替え"></button>
@@ -28,17 +28,24 @@
 </div>
 <div id="toast" role="status"></div>
 <div id="stamp"><small>絵日記に かいた</small><b></b></div>
-<div id="boss" hidden><p><span id="bossName"></span><span id="bossNum"></span></p><div><div id="bossIn"></div></div></div>
+<div id="boss" hidden><p><span id="bossName"></span><span id="bossNum"></span></p><div><div id="bossIn"></div></div><p class="vl"><span>村</span></p><div class="vb"><div id="villIn"></div></div></div>
 <div id="hint" hidden></div>
 <div id="gauge" hidden><div id="gaugeIn"></div><div id="gaugeMark" hidden></div></div>
+<div id="nums"></div><div id="combo" hidden><b></b><span>コンボ</span></div>
 <button id="sub"></button>
 <button id="act"></button>
+<button id="b3" hidden></button>
+<button id="b4" hidden></button>
+<div id="gm" hidden><div id="gmTop"><b id="gmName"></b><span id="gmTime"></span><span id="gmScore"></span><button id="gmQuit">やめる</button></div><div id="gmPop"></div>
+  <div id="gmAsk" hidden><p id="gmQ"></p><div id="gmPick"></div></div><div id="gmLane" hidden><i></i></div></div>
+<div id="card" hidden><div id="cardIn"></div></div>
+<div id="down" hidden><b>ばたんきゅー</b><span>気を うしなった……</span></div>
 <div class="bars"><i></i><i></i></div>
 <div id="cap"></div>
 <div id="alarm" hidden><b id="alarmBig"></b><div><span id="alarmSub"></span><small id="alarmNum"></small></div></div>
 <div id="book" hidden>
   <div class="note">
-    <header><h2>ぼくの絵日記</h2><div class="prog"><i id="totalIn"></i></div><span id="total"></span><button id="homeBtn">バス停へ もどる</button><button id="closeBtn" aria-label="とじる">とじる</button></header>
+    <header><h2>ぼくの絵日記</h2><div class="prog"><i id="totalIn"></i></div><span id="total"></span><button id="homeBtn">うちへ かえる</button><button id="closeBtn" aria-label="とじる">とじる</button></header>
     <nav id="tabs"></nav>
     <div id="page"><p id="tip"></p><div id="cards"></div></div>
     <div id="pg" hidden>
@@ -51,7 +58,7 @@
 <div id="title">
   <h1><span>ぼくの夏の</span><span>帰り道</span></h1>
   <p id="msg">よみこみ中…</p>
-  <p class="how">スマホは よこむきで。　左で歩く　・　右をなぞって見まわす　・　右下のボタンで遊ぶ</p>
+  <p class="how">スマホは よこむきで。　左で歩く　・　右をなぞって見まわす　・　★の場所で ミニゲーム</p>
 </div>
 </div>
 <script type="module">

@@ -92,7 +92,7 @@ export function loadAssets(progress) {
   MAT.scale = P({ map: tex('scale'), normalMap: nrm('scale'), ...N(1.4), specular: 0x3a4038, shininess: 26 }); MAT.skinwet = P({ map: tex('skinwet'), normalMap: nrm('skinwet'), ...N(.9), specular: 0x9a8a84, shininess: 60 });
   MAT.bone = P({ map: TEX.plaster, normalMap: TEX.plaster_n, ...N(.8), specular: 0x222018, shininess: 12, emissive: 0x2c3040 }); MAT.spine = L({ emissive: 0x4ab8ff, emissiveIntensity: 0, side: THREE.DoubleSide }); MAT.kage = L({ side: THREE.DoubleSide }); MAT.meteor = new THREE.MeshBasicMaterial({ vertexColors: true, map: TEX.stone });
   MAT.teatop = L({ map: TEX.canopy, normalMap: TEX.canopy_n, ...N(1.2) });
-  for (const f of ['models', 'models2', 'models3']) track(new GLTFLoader().loadAsync(`assets/${f}.glb`).then(g => {
+  for (const f of ['models', 'models2', 'models3', 'models4', 'models5']) track(new GLTFLoader().loadAsync(`assets/${f}.glb`).then(g => {
     g.scene.updateMatrixWorld(true);
     g.scene.traverse(o => {
       if (!o.isMesh) return;
@@ -100,6 +100,8 @@ export function loadAssets(progress) {
       (GEO[r.name] ||= []).push({ geo: o.geometry, mat: o.material.name.replace(/[._]\d{3}$/, '') });
     });
   }));
+  MAT.sign3 = L({ map: tex('sign3', { repeat: false }) }); MAT.clean = L({ normalMap: TEX.plaster_n, ...N(.35) }); MAT.sand = L({ map: TEX.dirt, normalMap: TEX.dirt_n }); MAT.gravel2 = L({ map: TEX.gravel, normalMap: TEX.gravel_n }); MAT.gravel2.color.setRGB(1.5, 1.42, 1.3);
+  track(fetch('assets/rooms.json').then(r => r.json()).then(j => { DATA.rooms = j; }));
   track(fetch('assets/landform.json').then(r => r.json()).then(j => { DATA.land = j; }));
   for (const n of CAST) {
     const hero = n === 'boy', m = MAT['p_' + n] = (hero ? P : L)({ map: tex('p_' + n, { repeat: false }), vertexColors: false }); if (hero) { m.normalMap = tex('p_boy_n', { srgb: false, repeat: false }); m.normalScale.set(1, 1); m.specular.set(0x1a1816); m.shininess = 16; TEX.p_boy.anisotropy = 8; } m.color.setScalar(1.22); m.emissive.setScalar(n === 'giant' || n === 'alien' ? .34 : .16); m.emissiveMap = m.map;
