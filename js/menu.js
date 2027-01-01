@@ -1,0 +1,41 @@
+// メニュー：音・うちへ かえる・あそびかた・画質 と、開発者メニュー
+import { openWin, closeWin, drawWin, el, btn } from './win.js';
+import { sfx } from './audio.js';
+import { life, saveLife, MAXHP, LS } from './store.js';
+import { time, weather } from './daynight.js';
+import { player, warpTo, cam } from './player.js';
+import { KIND, ORDER } from './kinds.js';
+import { PLACE } from './terrain.js';
+import { props } from './world.js';
+import { setRoom } from './rooms.js';
+import { ITEMS, MAX, bag, saveBag, give } from './bag.js';
+import { BUGS } from './bugs.js';
+import { FISH } from './asobi.js';
+import { caught, register, size } from './zukan.js';
+import { toast } from './memories.js';
+import * as events from './events.js';
+let A = {}; export const initMenu = a => { A = a; };
+const sec = (root, t, L, cls = '') => { root.append(el('h4', '', t)); const g = el('div', 'bt ' + cls); g.append(...L); root.append(g); return g; }, say = (t, s = '') => toast(t, s, 2.5);
+const HOW = [['歩く', '画面の 左がわを なぞる。大きく 動かすと 走る。'], ['見まわす', '画面の 右がわを なぞる。'], ['なにかを する', '右下の 大きな 丸ボタン。近くに できることが あると 黄色に かわる。'], ['絵日記の ヒント', '右上の 紙。矢印と きょりが 行き先。紙を さわると つぎの ヒント。'], ['虫とり', '虫に ゆっくり 近づいて「つかまえる！」。走ると にげる。'], ['つり', '川や 池の 水ぎわで。うきが しずんだら「あげる！」。'], ['図鑑', 'はじめての 生きものは「登録する」。5しゅるいごとに ごほうび。'], ['体力', 'へったら もちものの 食べものを 食べるか、うちで ねる。']];
+const FIGHT = [['ぼくたちは 青い輪、敵は 赤い輪', '左上の 丸い レーダーでも、敵の いる 方が わかる。'], ['うつ・なぐる（大ボタン）', 'おしっぱなしで つづけて こうげき。カギかっこ の ついた 敵を ねらう。近いと なぐる。'], ['よける', '足もとが 赤く ひかったら すぐ おす。ぎりぎりで よけると「見切り」で こうげきが 強くなる。'], ['ジャンプ', '地面を 走ってくる 輪は、とんで よける。'], ['必殺', '丸い ゲージが いっぱいに なったら。村の みんなが いっせいに うつ。'], ['ながれ', '① 群れを たおす → ② 親玉の こうげきを よけて ひるませ、とびつく → ③ 連打で とどめ。'], ['村の まもり', '青い ゲージが 0に なると 負け。敵を 早く たおすほど へりにくい。']];
+const help = L => root => { const d = el('dl', 'how2'); for (const [a, b] of L) d.append(el('dt', '', a), el('dd', '', b)); root.append(d); };
+export function openMenu(tab) {
+  openWin({ title: 'メニュー', cls: 'menuw', tab, sub: () => `${life.day}日目`, tabs: [{ k: 'main', t: 'せってい', draw: main }, { k: 'how', t: 'あそびかた', draw: help(HOW) }, { k: 'fight', t: '戦いかた', draw: help(FIGHT) }, { k: 'dev', t: '開発者', draw: dev }] });
+}
+function main(root) {
+  sec(root, '音', [btn(A.muted() ? '音を 出す' : '音を けす', () => { A.mute(); drawWin(); })]); sec(root, 'いどう', [btn('うちへ かえる', () => { closeWin(); A.home(); })]);
+  sec(root, '画質（重いときは 自動で 下がります）', [['きれい', 0], ['ふつう', 2], ['かるい', 4]].map(([t, n]) => btn(t, () => { A.quality(n); sfx('ok'); drawWin(); }, A.q() === n ? 'on' : '')));
+  sec(root, '戦いの れんしゅう', [btn('つぎの 戦いで あそびかたを 出す', () => { LS.set('natsu-tut', 0); sfx('ok'); say('つぎの 戦いで', 'あそびかたを もう一度 出します。'); closeWin(); })]);
+}
+/* ---------- 開発者メニュー ---------- */
+const warp = (x, z, f = 0, y) => { A.stop(); closeWin(); setRoom(null); warpTo(x, z, f, y); cam.pitch = .14; };
+function dev(root) {
+  const on = events.busy(); root.append(el('p', 'sm', 'ためしに 動かすための メニューです。襲来を すきな ときに よべます。'));
+  if (on) sec(root, `襲来の 進行（いま：${KIND[events.ev.kind]?.name || ''}）`, [btn('映像を とばす', () => { closeWin(); events.dev('skip'); }), btn('親玉まで すすめる', () => { closeWin(); events.dev('boss'); }), btn('親玉を ひるませる', () => { closeWin(); events.dev('stag'); }), btn('必殺を ためる', () => { closeWin(); events.dev('power'); }), btn('勝つ', () => { closeWin(); events.dev('win'); }), btn('負ける', () => { closeWin(); events.dev('lose'); }), btn('すぐ やめる', () => { closeWin(); events.dev('stop'); })]);
+  sec(root, '襲来を よぶ', ORDER.map(k => btn(KIND[k].name, () => { closeWin(); A.stop(); events.dev('stop'); if (events.start(k)) return; say('いまは よべません'); }, 'red')), 'wide');
+  sec(root, '時間', [['朝 7時', 7], ['昼 11時', 11], ['夕方 17時', 17.2], ['夕焼け 18時半', 18.5], ['夜 21時', 21]].map(([t, h]) => btn(t, () => { time.set(h); events.ev.day = { a: true, b: true }; sfx('ok'); closeWin(); }))); sec(root, '天気', [btn('晴れ', () => { weather.force = 0; closeWin(); }), btn('夕立', () => { weather.force = 1; closeWin(); }), btn('自動に もどす', () => { weather.force = null; closeWin(); })]);
+  sec(root, 'ぼく', [btn('おこづかい ＋10000円', () => { life.yen += 10000; saveLife(); sfx('yen'); drawWin(); }), btn('体力 まんたん', () => { life.hp = MAXHP; life.food = 100; saveLife(); sfx('heal'); }), btn(events.god() ? '無敵：オン' : '無敵：オフ', () => { events.god(!events.god()); drawWin(); }, events.god() ? 'on' : ''), btn('もちものを ぜんぶ 9こ', () => { for (const k in ITEMS) bag.n[k] = MAX; saveBag(); sfx('ok'); say('もちもの', 'ぜんぶ 9こに しました。'); }), btn('虫と 魚を 1ぴきずつ 登録', () => { for (const [kind, T] of [['bug', BUGS], ['fish', FISH]]) { const k = Object.keys(T).find(q => !A.isReg(kind, q)); if (k) { caught(kind, k, size(T[k]), life.day); register(kind, k); A.mark(kind, k); } } sfx('ok'); drawWin(); })]);
+  const P = PLACE, S = [['うち', P.home.x + 1, P.home.z + 10.5], ['展望台', null], ['滝', null], ['学校', P.school.x, P.school.z + 12], ['神社', P.shrine.x, P.shrine.z + 6], ['駅', P.station.x + 20, P.station.z - 14], ['駄菓子屋', 20, -14], ['赤い橋', 180.5, -89], ['おばあちゃんち', P.baa.x, P.baa.z + 10], ['南の 田んぼ', -14, 120], ['車屋', P.cars.x, P.cars.z + 14], ['お墓', props.grave.x + 8, props.grave.z + 4]];
+  sec(root, 'ワープ', S.map(([t, x, z]) => btn(t, () => { if (on) { say('襲来中は ワープできません'); return; } if (t === '展望台') { const d = props.deck, [a, b] = d.L(-.5, 1.2); warp(a, b, d.ry - Math.PI / 2, d.up); } else if (t === '滝') { const f = A.fall(); warp(f[0], f[1], f[2]); } else warp(x, z); })));
+}
+void give;

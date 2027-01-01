@@ -30,7 +30,7 @@ export class Game {
     $('cardIn').querySelector('h3').textContent = d.name; $('cardIn').querySelector('p').textContent = d.rule;
   }
   begin() {
-    if (this.st === 'count' || this.st === 'run') return; show('card', false); this.clean(); this.st = 'count'; this.ct = 2.7; this.cn = 4; this.t = 0; this.score = 0; this.left = this.def.sec || 0; this.over = false; this.cam = null; this.sm = true; player.lock = true; player.pose = null; player.auto = 0; show('gm', true); show('gmAsk', false); show('gmLane', false); this.pop('');
+    if (this.st === 'count' || this.st === 'run') return; show('card', false); this.clean(); this.st = 'count'; this.ct = 2.7; this.cn = 4; this.t = 0; this.score = 0; this.left = this.def.sec || 0; this.over = false; this.cam = null; this.fov = 0; this.sm = true; player.lock = true; player.pose = null; player.auto = 0; show('gm', true); show('gmAsk', false); show('gmLane', false); this.pop('');
     $('gmName').textContent = this.def.name; $('gmScore').textContent = ''; $('gmTime').textContent = ''; this.def.setup?.(this); player.lock = true;
   }
   finish(v) {
@@ -83,7 +83,7 @@ export class Game {
     for (const o of this.objs) if (o.userData.pin) { o.userData.pin.position.y = 2.6 + Math.sin(now * 4) * .2; o.userData.pin.rotation.y = now * 2; }
   }
   view(camera, dt) {                                                  // 固定カメラ
-    if (!this.cam || this.st === 'card' || this.st === 'off') { this.sm = true; return; } const [a, b, c, d, e, f, fov] = this.cam, k = this.sm ? 1 : 1 - Math.exp(-dt * 6); this.cp.x += (a - this.cp.x) * k; this.cp.y += (b - this.cp.y) * k; this.cp.z += (c - this.cp.z) * k; this.cl.x += (d - this.cl.x) * k; this.cl.y += (e - this.cl.y) * k; this.cl.z += (f - this.cl.z) * k; this.sm = false; camera.position.copy(this.cp); camera.lookAt(this.cl); return fov;
+    if (!this.cam || this.st === 'card' || this.st === 'off') { this.sm = true; return this.fov && this.st !== 'card' ? this.fov : undefined; } const [a, b, c, d, e, f, fov] = this.cam, k = this.sm ? 1 : 1 - Math.exp(-dt * 6); this.cp.x += (a - this.cp.x) * k; this.cp.y += (b - this.cp.y) * k; this.cp.z += (c - this.cp.z) * k; this.cl.x += (d - this.cl.x) * k; this.cl.y += (e - this.cl.y) * k; this.cl.z += (f - this.cl.z) * k; this.sm = false; camera.position.copy(this.cp); camera.lookAt(this.cl); return fov;
   }
 }
 
@@ -93,23 +93,23 @@ export { rr, pick, clamp, sfx, cam, V3 };
 export const shuffle = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [b[i], b[j]] = [b[j], b[i]]; } return b; };
 // ゲージを止める。shots 回。o.shot(g, q(0〜1), i, next)
 export const aim = o => ({
-  ...o, btn: g => g.gs === 'aim' ? o.go : '', hud: g => `${Math.min(o.shots, g.i + 1)}/${o.shots}　${o.total ? o.total(g) : fmt(o, g.score)}`, setup(g) { g.i = 0; g.gt = 0; g.gs = 'aim'; o.setup?.(g); },
-  act(g) { if (g.gs !== 'aim') return; g.gs = 'fly'; const q = clamp(1 - Math.abs(g.gv - g.mk) / (o.width || .5)); g.gauge(null); o.shot(g, q, g.i, () => { g.i++; if (g.i >= o.shots) g.finish(g.score); else { g.gs = 'aim'; g.gt = Math.random(); o.again?.(g); } }); },
-  update(g, dt, now) { if (g.gs === 'aim') { g.gt += dt; const sp = (o.speed || 1.3) * (1 + g.i * (o.faster || 0)); g.mk = o.mark ?? .8; g.gv = Math.abs((g.gt * sp) % 2 - 1); g.gauge(g.gv, g.mk); } o.update?.(g, dt, now); }
+  ...o, btn: g => g.gs === 'aim' ? o.go : '', hud: g => `${Math.min(o.shots, g.i + 1)}/${o.shots}　${o.total ? o.total(g) : fmt(o, g.score)}`, setup(g) { g.i = 0; g.mi = -1; g.gt = 0; g.gs = 'aim'; o.setup?.(g); },
+  act(g) { if (g.gs !== 'aim') return; g.gs = 'fly'; const q = clamp(1 - Math.abs(g.gv - g.mk) / ((o.width || .5) * .86)); g.gauge(null); o.shot(g, q, g.i, () => { g.i++; if (g.i >= o.shots) g.finish(g.score); else { g.gs = 'aim'; g.gt = Math.random(); o.again?.(g); } }); },
+  update(g, dt, now) { if (g.gs === 'aim') { g.gt += dt; const sp = (o.speed || 1.3) * 1.18 * (1 + g.i * (o.faster || .07)); if (g.mi !== g.i) { g.mi = g.i; g.mk = g.i ? clamp((o.mark ?? .8) + rr(-.2, .14), .45, .94) : o.mark ?? .8; } g.gv = Math.abs((g.gt * sp) % 2 - 1); g.gauge(g.gv, g.mk); } o.update?.(g, dt, now); }
 });
 // 3つから選ぶ。gen(i) → {q, a, x:[はずれ,はずれ]}
 export const quiz = o => ({
-  sec: 30, ...o, btn: '', setup(g) { g.i = 0; g.cool = 0; o.setup?.(g); }, start(g) { o.start?.(g); this.next(g); }, next(g) { const { q, a, x } = o.gen(g.i++, g), L = o.keep ? [a, ...x].sort() : shuffle([a, ...x]); g.ans = L.indexOf(a); g.ask(q, L, (i, b) => { if (g.cool > 0) return; if (i === g.ans) { b.classList.add('ok'); g.add(1, '○', 'ok'); sfx('ok'); g.cool = .22; o.good?.(g); } else { b.classList.add('ng'); g.add(o.minus || 0, '×', 'ng'); sfx('ng'); g.cool = .9; o.bad?.(g); } }); },
-  update(g, dt, now) { if (g.cool > 0 && (g.cool -= dt) <= 0) this.next(g); o.update?.(g, dt, now); }
+  sec: 30, ...o, btn: '', setup(g) { g.i = 0; g.cool = 0; o.setup?.(g); }, start(g) { o.start?.(g); this.next(g); }, next(g) { const { q, a, x } = o.gen(g.i++, g), L = o.keep ? [a, ...x].sort() : shuffle([a, ...x]); g.ans = L.indexOf(a); g.ask(q, L, (i, b) => { if (g.cool > 0) return; if (i === g.ans) { b.classList.add('ok'); g.add(1, '○', 'ok'); sfx('ok'); g.cool = .22; o.good?.(g); } else { b.classList.add('ng'); g.add(o.minus || 0, '×', 'ng'); sfx('ng'); g.cool = .9; o.bad?.(g); } }); g.qT = g.qt = Math.max(o.tmin || 2.2, (o.tq || 5) - g.i * .12); },
+  update(g, dt, now) { if (g.cool > 0) { if ((g.cool -= dt) <= 0) this.next(g); } else if (g.qt > 0) { g.qt -= dt; $('gmQ').style.setProperty('--q', Math.max(0, g.qt / g.qT).toFixed(3)); if (g.qt <= 0) { g.pop('時間ぎれ！', 'ng'); sfx('ng'); g.cool = .5; } } o.update?.(g, dt, now); }
 });
-// 連打
-export const mash = o => ({ sec: 10, ...o, setup(g) { g.n = 0; g.pow = 0; o.setup?.(g); }, act(g) { g.n++; g.pow = Math.min(1, g.pow + .16); o.tap ? o.tap(g) : g.score++; }, update(g, dt, now) { g.pow = Math.max(0, g.pow - dt * .9); o.update?.(g, dt, now); } });
+// 連打。とばしすぎると 息が 切れて、しばらく 動けない
+export const mash = o => ({ sec: 10, ...o, setup(g) { g.n = 0; g.pow = 0; g.heat = 0; g.rest = 0; o.setup?.(g); }, act(g) { if (g.rest > 0) return; g.n++; g.pow = Math.min(1, g.pow + .16); g.heat += .068; if (g.heat >= 1) { g.rest = 1.5; g.pop(o.tired || '息ぎれ！', 'ng'); sfx('ng'); return; } o.tap ? o.tap(g) : g.score++; }, update(g, dt, now) { g.pow = Math.max(0, g.pow - dt * .9); g.heat = Math.max(0, g.heat - dt * (g.rest > 0 ? .62 : .55)); if (g.rest > 0) g.rest -= dt; g.gauge(Math.min(1, g.heat), .9); o.update?.(g, dt, now); } });
 // 流れてくる しるしに あわせて押す。notes: [秒, 種類]（種類 1=押す 0=押さない）
 export const beat = o => ({
   ...o, btn: o.go || 'トン！', hud: g => `${Math.round(g.score)}点`, setup(g) { g.notes = (typeof o.notes === 'function' ? o.notes(g) : o.notes).map(([t, k = 1, x]) => ({ t: t + 1.6, k, x, el: null })); g.combo = 0; g.full = g.notes.filter(n => n.k).length; o.setup?.(g); },
   start(g) { const L = $('gmLane'); L.querySelectorAll('b').forEach(e => e.remove()); show('gmLane', true); for (const n of g.notes) { const b = n.el = document.createElement('b'); b.className = n.k ? '' : 'no'; b.textContent = n.k ? o.mark || '●' : '✕'; L.append(b); } },
-  act(g) { let b = null, e = .2; for (const n of g.notes) if (!n.done && Math.abs(n.t - g.t) < e) { e = Math.abs(n.t - g.t); b = n; } if (!b) { g.combo = 0; o.hit(g, 0, null); return; } b.done = true; b.el.remove(); if (!b.k) { g.combo = 0; g.add(-5 * 100 / g.full, 'それは ちがう！', 'ng'); sfx('ng'); o.hit(g, -1, b); return; } const q = e < .075 ? 1 : .6; g.combo++; g.add(q * 100 / g.full, q === 1 ? 'ぴったり！' : 'いいね', q === 1 ? 'ok' : ''); o.hit(g, q, b); },
-  update(g, dt, now) { const W = $('gmLane').clientWidth || 300; let live = 0; for (const n of g.notes) { if (n.done) continue; const d = n.t - g.t; if (d < -.22) { n.done = true; n.el.remove(); if (n.k) { g.combo = 0; o.hit(g, 0, n); } continue; } live++; n.el.style.transform = `translateX(${46 + d * 150}px)`; n.el.style.opacity = d * 150 > W - 60 ? 0 : 1; } o.update?.(g, dt, now); if (!live && !g.over) { g.over2 = (g.over2 || 0) + dt; if (g.over2 > .5) { g.over2 = 0; g.finish(Math.max(0, Math.round(g.score))); } } }
+  act(g) { let b = null, e = .17; for (const n of g.notes) if (!n.done && Math.abs(n.t - g.t) < e) { e = Math.abs(n.t - g.t); b = n; } if (!b) { g.combo = 0; g.score = Math.max(0, g.score - 40 / g.full); g.pop('からぶり', 'ng'); o.hit(g, 0, null); return; } b.done = true; b.el.remove(); if (!b.k) { g.combo = 0; g.add(-5 * 100 / g.full, 'それは ちがう！', 'ng'); sfx('ng'); o.hit(g, -1, b); return; } const q = e < .06 ? 1 : .55; g.combo++; g.add(q * 100 / g.full, q === 1 ? 'ぴったり！' : 'いいね', q === 1 ? 'ok' : ''); o.hit(g, q, b); },
+  update(g, dt, now) { const W = $('gmLane').clientWidth || 300; let live = 0; for (const n of g.notes) { if (n.done) continue; const d = n.t - g.t; if (d < -.18) { n.done = true; n.el.remove(); if (n.k) { g.combo = 0; o.hit(g, 0, n); } continue; } live++; n.el.style.transform = `translateX(${46 + d * 185}px)`; n.el.style.opacity = d * 185 > W - 60 ? 0 : 1; } o.update?.(g, dt, now); if (!live && !g.over) { g.over2 = (g.over2 || 0) + dt; if (g.over2 > .5) { g.over2 = 0; g.finish(Math.max(0, Math.round(g.score))); } } }
 });
 // ゆれる箱を つみあげる
 export const stack = o => ({
@@ -117,18 +117,18 @@ export const stack = o => ({
   make(g, u, y) { const m = o.make(g); m.position.set(g.o[0] + g.ax * u, g.gy + y + o.h / 2, g.o[1] + g.az * u); m.rotation.y = g.o[2]; return m; }, next(g) { g.m = this.make(g, 0, g.top + 2.2); g.ph = rr(0, 6); },
   act(g) { if (!g.m || g.fall) return; g.fall = { u: g.u, v: 0, y: g.top + 2.2 }; sfx('swish'); },
   update(g, dt) {
-    const [x, z, a] = g.o, n = g.score; g.ph += dt * (1.5 + n * .13); if (!g.fall) { g.u = Math.sin(g.ph) * (1.5 + Math.min(1, n * .06)); g.m.position.set(x + g.ax * g.u, g.gy + g.top + 2.2 + o.h / 2, z + g.az * g.u); }
-    else { const f = g.fall; f.v += 16 * dt; f.y -= f.v * dt; if (!f.out && f.y <= g.top) { const e = f.u - g.cx, lim = o.w * .5; if (Math.abs(e) > lim) { f.out = Math.sign(e); f.v = 1; sfx('ng'); g.pop('あっ！', 'ng'); } else { f.y = g.top; const fine = Math.abs(e) < o.w * .09; g.cx = fine ? g.cx : f.u; g.top += o.h; g.add(1, fine ? 'ぴったり！' : 'のった！', fine ? 'ok' : ''); sfx(fine ? 'ok' : 'land'); g.m.position.set(x + g.ax * (fine ? g.cx : f.u), g.gy + f.y + o.h / 2, z + g.az * (fine ? g.cx : f.u)); g.fall = null; if (g.score >= 20) { g.drop(g.m); g.finish(20); return; } this.next(g); g.look(x + Math.sin(a) * (7 + g.top * .25), g.gy + 2 + g.top * .8, z + Math.cos(a) * (7 + g.top * .25), x, g.gy + .8 + g.top * .72, z); return; } } g.m.position.set(x + g.ax * f.u, g.gy + f.y + o.h / 2, z + g.az * f.u); if (f.out) { f.u += f.out * dt * 1.4; g.m.rotation.z -= f.out * dt * 3; if (f.y < -.2) { sfx('crash', .5); g.finish(g.score); } } }
+    const [x, z, a] = g.o, n = g.score; g.ph += dt * (1.8 + n * .16); if (!g.fall) { g.u = Math.sin(g.ph) * (1.5 + Math.min(1, n * .06)); g.m.position.set(x + g.ax * g.u, g.gy + g.top + 2.2 + o.h / 2, z + g.az * g.u); }
+    else { const f = g.fall; f.v += 16 * dt; f.y -= f.v * dt; if (!f.out && f.y <= g.top) { const e = f.u - g.cx, lim = o.w * .42; if (Math.abs(e) > lim) { f.out = Math.sign(e); f.v = 1; sfx('ng'); g.pop('あっ！', 'ng'); } else { f.y = g.top; const fine = Math.abs(e) < o.w * .07; g.cx = fine ? g.cx : f.u; g.top += o.h; g.add(1, fine ? 'ぴったり！' : 'のった！', fine ? 'ok' : ''); sfx(fine ? 'ok' : 'land'); g.m.position.set(x + g.ax * (fine ? g.cx : f.u), g.gy + f.y + o.h / 2, z + g.az * (fine ? g.cx : f.u)); g.fall = null; if (g.score >= 20) { g.drop(g.m); g.finish(20); return; } this.next(g); g.look(x + Math.sin(a) * (7 + g.top * .25), g.gy + 2 + g.top * .8, z + Math.cos(a) * (7 + g.top * .25), x, g.gy + .8 + g.top * .72, z); return; } } g.m.position.set(x + g.ax * f.u, g.gy + f.y + o.h / 2, z + g.az * f.u); if (f.out) { f.u += f.out * dt * 1.4; g.m.rotation.z -= f.out * dt * 3; if (f.y < -.2) { sfx('crash', .5); g.finish(g.score); } } }
   }
 });
 // だるまさんがころんだ。押しているあいだ進み、見られているときに動いたら もどされる
 export const freeze = o => ({
-  low: true, unit: '秒', dig: 1, limit: 75, ...o, btn: 'すすむ', hud: g => `あと ${Math.max(0, o.dist - g.d).toFixed(0)}m`, setup(g) { g.d = 0; g.v = 0; g.hold = false; g.ps = 'say'; g.pt2 = 0; g.T = 2.4; o.setup(g); this.place(g); }, act(g) { g.hold = true; }, up(g) { g.hold = false; },
+  low: true, unit: '秒', dig: 1, limit: 95, ...o, btn: 'すすむ', hud: g => `あと ${Math.max(0, o.dist - g.d).toFixed(0)}m`, setup(g) { g.d = 0; g.v = 0; g.hold = false; g.ps = 'say'; g.pt2 = 0; g.T = 2.4; o.setup(g); this.place(g); }, act(g) { g.hold = true; }, up(g) { g.hold = false; },
   place(g) { const [x0, z0, x1, z1] = o.path, k = g.d / o.dist, x = x0 + (x1 - x0) * k, z = z0 + (z1 - z0) * k; player.pos.set(x, surfaceAt(x, z, 90).y, z); player.face = Math.atan2(x1 - x0, z1 - z0); },
   update(g, dt, now) {
     g.v += ((g.hold ? 3.1 : 0) - g.v) * (1 - Math.exp(-dt * (g.hold ? 5 : 7))); g.d += g.v * dt; player.auto = g.v; this.place(g); g.pt2 += dt; const k = g.pt2 / g.T;
-    if (g.ps === 'say') { const n = Math.min(o.words.length, Math.ceil(k * o.words.length)); if (n !== g.wn) { g.wn = n; g.pop(o.words.slice(0, n), 'yo'); sfx('blip', o.pitch || 1.4, 3); } o.turn(g, 0, dt); if (k >= 1) { g.ps = 'look'; g.pt2 = 0; g.T = rr(1, 2); g.pop(o.caught, 'ng'); sfx('bite'); } }
-    else { o.turn(g, 1, dt); if (g.pt2 > .32 && g.v > .55) { g.d = Math.max(0, g.d - 7); g.v = 0; g.hold = false; g.pop('みつかった！　もどって', 'ng'); sfx('ng'); g.ps = 'say'; g.pt2 = -.6; g.T = rr(1.7, 3.2); g.wn = 0; } else if (k >= 1) { g.ps = 'say'; g.pt2 = 0; g.T = pick([1.1, 1.7, 2.4, 3.4]); g.wn = 0; } }
+    if (g.ps === 'say') { const n = Math.min(o.words.length, Math.ceil(k * o.words.length)); if (n !== g.wn) { g.wn = n; g.pop(o.words.slice(0, n), 'yo'); sfx('blip', o.pitch || 1.4, 3); } o.turn(g, 0, dt); if (k >= 1) { g.ps = 'look'; g.pt2 = 0; g.T = rr(.9, 1.9); g.pop(o.caught, 'ng'); sfx('bite'); } }
+    else { o.turn(g, 1, dt); if (g.pt2 > .27 && g.v > .5) { g.d = Math.max(0, g.d - 7); g.v = 0; g.hold = false; g.pop('みつかった！　もどって', 'ng'); sfx('ng'); g.ps = 'say'; g.pt2 = -.6; g.T = rr(1.7, 3.2); g.wn = 0; } else if (k >= 1) { g.ps = 'say'; g.pt2 = 0; g.T = pick([.75, .95, 1.3, 1.9, 2.8]); g.wn = 0; } }
     o.update?.(g, dt, now); if (g.d >= o.dist) g.finish(g.t); else if (g.t > o.limit) g.finish(null);
   }
 });

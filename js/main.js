@@ -8,7 +8,7 @@ import { resetInput } from './input.js';
 import { view, onLayout, goLandscape } from './view.js';
 import { buildSky, updateTime, clockText, time } from './daynight.js';
 import { heightAt } from './terrain.js';
-import { surfaceAt } from './physics.js';
+import { surfaceAt, blocked } from './physics.js';
 import * as audio from './audio.js';
 import { buildMemories, updateMemories, SPOTS, setOnFound } from './memories.js';
 import * as play from './play.js';
@@ -22,6 +22,10 @@ import { initHud } from './hud.js';
 import { props } from './world.js';
 import * as diary from './diary.js';
 import { ICON } from './ui.js';
+import { winOpen, onWin } from './win.js';
+import { pumpSketch } from './pencil.js';
+import { openMenu, initMenu } from './menu.js';
+import { isReg } from './zukan.js';
 import { initPost, draw, look, GRADE } from './post.js';
 
 const $ = id => document.getElementById(id);
@@ -59,50 +63,61 @@ player.onStep = audio.footstep;
 
 // 重いスマホでは、草 → 細かさ → 影 の順に自動で軽くする
 const shadowSize = n => { sun.shadow.mapSize.set(n, n); sun.shadow.map?.dispose(); sun.shadow.map = null; };
-const steps = [() => { quality.grass = .6; shadowSize(2048); look.mirror = false; }, () => { ratio = Math.min(ratio, 1.5); resize(); }, () => { quality.grass = .35; quality.tree = .7; shadowSize(1024); look.ao = false; }, () => { ratio = Math.min(ratio, 1.2); resize(); look.bloom = false; }, () => { sun.castShadow = false; look.on = false; quality.grass = .2; quality.tree = .5; ratio = Math.min(ratio, 1); resize(); }];
+let level = 0; const steps = [() => { quality.grass = .6; shadowSize(2048); look.mirror = false; }, () => { ratio = Math.min(ratio, 1.5); resize(); }, () => { quality.grass = .35; quality.tree = .7; shadowSize(1024); look.ao = false; }, () => { ratio = Math.min(ratio, 1.2); resize(); look.bloom = false; }, () => { sun.castShadow = false; look.on = false; quality.grass = .2; quality.tree = .5; ratio = Math.min(ratio, 1); resize(); }];
 const perf = { t: 0, n: 0, lock: false };
 function watchSpeed(real) {
   if (real > 1.5) { perf.t = perf.n = 0; return; }   // 別アプリから戻ったときなどは数えない
   perf.t += real; perf.n++;
   if (perf.t < 3) return;
-  if (perf.n / perf.t < 32 && steps.length && !perf.lock) steps.shift()();
+  if (perf.n / perf.t < 32 && level < steps.length && !perf.lock) steps[level++]();
   perf.t = perf.n = 0;
 }
 
+function setQuality(n) { Object.assign(quality, { grass: 1, tree: 1 }); Object.assign(look, { on: true, mirror: true, ao: true, bloom: true }); sun.castShadow = true; ratio = Math.min(devicePixelRatio, 2); shadowSize(3072); level = 0; while (level < n) steps[level++](); if (!n) resize(); }
 let playing = false, bookOpen = false, last = performance.now(), clock = '';
 $('msg').textContent = 'タップして はじめる';
 $('title').addEventListener('click', () => {
   audio.startAudio(); goLandscape(); playing = true; resetInput(); perf.t = perf.n = 0; $('title').classList.add('off');
 });
 diary.initDiary(play); setOnFound(diary.check); diary.onShow(v => { bookOpen = v; resetInput(); });
-$('bookBtn').insertAdjacentHTML('afterbegin', ICON.book);
-const press = (id, down, up) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); if (!playing || bookOpen) return; try { b.setPointerCapture(e.pointerId); } catch { /* 無視 */ } audio.resumeAudio(); down(); }); for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => up?.()); b.addEventListener('contextmenu', e => e.preventDefault()); };
-press('act', play.act, play.actUp); press('sub', play.sub, play.subUp); press('b3', play.dodge); press('b4', play.special);
-addEventListener('keydown', e => { if (e.repeat || !playing || bookOpen) return; if (e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); play.act(); } if (e.code === 'Space') { e.preventDefault(); play.sub(); } if (e.code === 'ShiftLeft' || e.code === 'KeyQ') play.dodge(); if (e.code === 'KeyR') play.special(); });
+onWin(() => resetInput()); for (const [id, k] of [['bookBtn', 'book'], ['bagBtn', 'bag'], ['zukBtn', 'zukan'], ['menuBtn', 'menu']]) $(id).insertAdjacentHTML('afterbegin', ICON[k]);
+const open = f => () => { if (playing && !bookOpen && !winOpen() && !events.canRush() && !play.fainted()) { audio.startAudio(); f(); } }; $('bagBtn').addEventListener('click', open(() => play.openBag())); $('zukBtn').addEventListener('click', open(() => play.openZukan())); $('menuBtn').addEventListener('click', open(() => openMenu()));
+const home = () => { if (events.busy() || play.fainted()) return; play.cancelMode(); play.leave(); setRoom(null); goHome(); };
+initMenu({ muted: audio.isMuted, mute: () => { audio.toggleMute(); audio.startAudio(); }, home, quality: setQuality, q: () => level, stop: () => { play.cancelMode(); play.leave(); }, isReg, mark: play.markGot, fall: play.fallPoint });
+play.initHints(() => diary.todo());
+const press = (id, down, up) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); if (!playing || bookOpen || winOpen()) return; try { b.setPointerCapture(e.pointerId); } catch { /* 無視 */ } audio.resumeAudio(); down(); }); for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => up?.()); b.addEventListener('contextmenu', e => e.preventDefault()); };
+press('act', play.act, play.actUp); press('sub', play.sub, play.subUp); press('b3', play.dodge); press('b4', play.special); press('b5', play.snackNow);
+addEventListener('keydown', e => { if (e.repeat || !playing || bookOpen || winOpen()) return; if (e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); play.act(); } if (e.code === 'Space') { e.preventDefault(); play.sub(); } if (e.code === 'ShiftLeft' || e.code === 'KeyQ') play.dodge(); if (e.code === 'KeyR') play.special(); if (e.code === 'KeyF') play.snackNow(); });
 addEventListener('keyup', e => { if (e.code === 'KeyE' || e.code === 'Enter') play.actUp(); });
-$('bookBtn').addEventListener('click', () => playing && diary.show(!bookOpen));
-$('homeBtn').addEventListener('click', () => { diary.show(false); if (events.busy() || play.fainted()) return; play.cancelMode(); play.leave(); setRoom(null); goHome(); });
+$('bookBtn').addEventListener('click', () => playing && !winOpen() && diary.show(!bookOpen));
+$('homeBtn').addEventListener('click', () => { diary.show(false); home(); });
 $('gmQuit').addEventListener('click', () => play.cancelMode());
-const muteLabel = () => { $('muteBtn').innerHTML = audio.isMuted() ? ICON.off : ICON.on; };
-$('muteBtn').addEventListener('click', () => { audio.toggleMute(); audio.startAudio(); muteLabel(); }); muteLabel();
 document.addEventListener('visibilitychange', () => { resetInput(); document.hidden ? audio.pauseAudio() : audio.resumeAudio(); });
 addEventListener('pointerup', audio.resumeAudio);   // iPhoneで音が止まったとき、触れば戻る
 
 function tick(dt, real, now) {
-  updatePlayer(dt, camera, playing && !bookOpen);
-  const film = events.cine(camera, dt); updateTime(playing && !bookOpen && !events.busy() && !play.inGame() ? Math.min(real, .25) : 0, now / 1000, player.pos, camera, renderer.domElement.height);
+  const go = playing && !bookOpen && !winOpen(); if (winOpen()) dt = 0;
+  updatePlayer(dt, camera, go);
+  const film = events.cine(camera, dt); updateTime(go && !events.busy() && !play.inGame() ? Math.min(real, .25) : 0, now / 1000, player.pos, camera, renderer.domElement.height);
   updateWorld(now / 1000, camera, film ? camera.position : player.pos);
-  if (playing && !bookOpen) updateMemories(now / 1000);
-  play.updatePlay(dt, now / 1000, camera, renderer.domElement.height, playing && !bookOpen);
+  if (go) updateMemories(now / 1000);
+  play.updatePlay(dt, now / 1000, camera, renderer.domElement.height, go);
   if (playing) { audio.updateAudio(dt, player.pos); watchSpeed(real); }
 }
 function paintFrame(now = 0) { look.inside = player.pos.x > 900; draw(scene, camera, now / 1000); }
+// 絵日記の 絵は、ぼくが ちゃんと 写る ところから
+const lens = new THREE.PerspectiveCamera(46, 16 / 9, .3, 1000), BACK = { f_deck: 1, f_sunset: 1, f_stars: 1, f_fall: 1, f_view: 1, f_hanabi: 1 };
+function portrait(s) {
+  const p = player.pos, inn = p.x > 900, zoo = s.kind === 'zoo', back = BACK[s.id], D = inn ? 2.5 : back ? 3.4 : 2.45, f0 = back ? cam.yaw : player.face, L = back ? [.45, -.45, .8, -.8, 0] : [.65, -.65, 1, -1, 1.5, -1.5, .2, 2.4, -2.4, 3.1]; let a = f0 + L[0]; for (const q of L) { const A = f0 + q, x = Math.sin(A), z = Math.cos(A); let ok = true; for (let t = .8; t <= D + .4 && ok; t += .4) if (blocked(p.x + x * t, p.y + 1.25, p.z + z * t) || heightAt(p.x + x * t, p.z + z * t) > p.y + 1 && !inn) ok = false; if (ok) { a = A; break; } }
+  const sx = Math.sin(a), sz = Math.cos(a), e = zoo ? 0 : .42; lens.fov = back ? 56 : 46; lens.aspect = camera.aspect; lens.position.set(p.x + sx * D, p.y + (back ? 1.9 : 1.35), p.z + sz * D); lens.lookAt(p.x + sz * e - sx * (back ? 6 : 0), p.y + (back ? .9 : .92), p.z - sx * e - sz * (back ? 6 : 0)); lens.updateProjectionMatrix(); lens.updateMatrixWorld();
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const real = (now - last) / 1000, dt = Math.min(.05, Math.max(0, real)); last = now;
   const h0 = time.hour; tick(dt * pace.step(real), real, now); if (h0 >= 28 && time.hour < 6) { diary.newDay(); life.day++; saveLife(); }
   const c = clockText(); if (c !== clock) $('clock').textContent = clock = c;
-  paintFrame(now); diary.snap(renderer.domElement);
+  const shot = diary.due(); if (shot) { try { if (shot.kind === 'asis') paintFrame(now); else { const boy = player.root, v = boy?.visible; portrait(shot); if (shot.kind === 'zoo' && boy) boy.visible = false; look.inside = player.pos.x > 900; draw(scene, lens, now / 1000); if (boy) boy.visible = v; } diary.take(shot, renderer.domElement); } catch (e) { console.warn(e); } } pumpSketch(shot ? 1 : 5);
+  paintFrame(now);
 }
 requestAnimationFrame(frame);
 window.__game = { paintFrame, look, S: (x, z) => surfaceAt(x, z, 90).y, setRoomT: setRoom, tick, H: heightAt, player, cam, renderer, scene, camera, time, perf, audio, diary, SPOTS, play, bugsLive, events, npcs, who, cars, train, mine, life, room, ROOMS, goIn, goOut, pace, get bikeObj() { return props.bike; } };   // 動作確認用

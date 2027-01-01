@@ -22,7 +22,7 @@ let found = new Set(), marks = [], timer = 0;
 try { const a = JSON.parse(localStorage.getItem(KEY) || '[]'); if (Array.isArray(a)) found = new Set(a.filter(id => SPOTS.some(s => s.id === id))); } catch { /* こわれた記録は無視 */ }
 
 export function buildMemories(scene) {
-  const g = new THREE.OctahedronGeometry(.13);
+  const g = new THREE.SphereGeometry(.05, 10, 8);
   for (const s of SPOTS) {
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xfff0a0, transparent: true, fog: false }));
     s.y = surfaceAt(s.x, s.z, 90).y;
@@ -40,8 +40,8 @@ export function updateMemories(now) {
   const p = player.pos;
   SPOTS.forEach((s, i) => {
     const m = marks[i], done = found.has(s.id), d = Math.hypot(p.x - s.x, p.z - s.z);
-    m.visible = !done && d < 14;                       // 近づくと小さな光が見える
-    if (m.visible) { m.rotation.y = now * 1.5; m.position.y = s.y + 1.1 + Math.sin(now * 2) * .12; m.material.opacity = Math.min(1, (14 - d) / 5); }
+    m.visible = !done && d < 7;                       // ごく近くで、ホタルほどの 光が見える
+    if (m.visible) { m.rotation.y = now * 1.5; m.position.y = s.y + 1.1 + Math.sin(now * 2) * .12; m.material.opacity = Math.min(.9, (7 - d) / 4); }
     if (done || player.lock || d > s.r || Math.abs(p.y - s.y) > .9) return;
     found.add(s.id);
     try { localStorage.setItem(KEY, JSON.stringify([...found])); } catch { /* 保存できなくても遊べる */ }

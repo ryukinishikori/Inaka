@@ -22,22 +22,28 @@
 <div id="hud">
   <div id="stat"><div id="clock"></div><div id="hp"><i id="hpIn"></i><b id="hpN"></b></div><div id="purse"><span id="yen"></span><span id="food"><i id="foodIn"></i></span></div></div>
   <div id="btns">
-    <button id="bookBtn" aria-label="絵日記をひらく"><span id="count" hidden></span></button>
-    <button id="muteBtn" aria-label="音の切り替え"></button>
+    <button id="bagBtn" aria-label="もちもの"><small>もちもの</small></button>
+    <button id="zukBtn" aria-label="図鑑"><small>図鑑</small></button>
+    <button id="bookBtn" aria-label="絵日記をひらく"><small>絵日記</small><span id="count" hidden></span></button>
+    <button id="menuBtn" aria-label="メニュー"><small>メニュー</small></button>
   </div>
 </div>
+<button id="tipCard" aria-label="絵日記のヒント"><i id="tipIc"></i><span class="tx"><small>絵日記の ヒント</small><b id="tipT"></b><span id="tipX"></span></span><span id="tipW"><i id="tipA"></i><em id="tipD"></em></span></button>
+<div id="near" hidden></div>
 <div id="toast" role="status"></div>
 <div id="stamp"><small>絵日記に かいた</small><b></b></div>
 <div id="boss" hidden><p><span id="bossName"></span><span id="bossNum"></span></p><div><div id="bossIn"></div></div><p class="vl"><span>村</span></p><div class="vb"><div id="villIn"></div></div></div>
 <div id="hint" hidden></div>
 <div id="gauge" hidden><div id="gaugeIn"></div><div id="gaugeMark" hidden></div></div>
 <div id="nums"></div><div id="combo" hidden><b></b><span>コンボ</span></div>
+<button id="b5" hidden><i></i><span></span></button>
 <button id="sub"></button>
 <button id="act"></button>
 <button id="b3" hidden></button>
 <button id="b4" hidden></button>
 <div id="gm" hidden><div id="gmTop"><b id="gmName"></b><span id="gmTime"></span><span id="gmScore"></span><button id="gmQuit">やめる</button></div><div id="gmPop"></div>
   <div id="gmAsk" hidden><p id="gmQ"></p><div id="gmPick"></div></div><div id="gmLane" hidden><i></i></div></div>
+<div id="scopeUi" hidden><p id="scopeT"></p></div>
 <div id="card" hidden><div id="cardIn"></div></div>
 <div id="down" hidden><b>ばたんきゅー</b><span>気を うしなった……</span></div>
 <div class="bars"><i></i><i></i></div>
@@ -49,16 +55,19 @@
     <nav id="tabs"></nav>
     <div id="page"><p id="tip"></p><div id="cards"></div></div>
     <div id="pg" hidden>
-      <div id="pgPic"></div>
-      <div class="pgr"><p id="pgDate"></p><h3 id="pgTitle"></h3><p id="pgText"></p><u id="pgMaru"></u></div>
+      <div class="pgl"><div id="pgPic"></div><p><span id="pgRec"></span><u id="pgMaru"></u></p></div>
+      <div class="pgr" id="pgr"><p id="pgDate"></p><h3 id="pgTitle"></h3><p id="pgText"></p><p id="pgSen"></p></div>
       <div class="pgb"><button id="pgPrev">まえ</button><button id="pgBack">もくじ</button><button id="pgNext">つぎ</button></div>
     </div>
   </div>
 </div>
+<div id="win" hidden>
+  <div class="wbox"><header><h2 id="winT"></h2><span id="winSub"></span><button id="winX">とじる</button></header><nav id="winTabs"></nav><div id="winBody"></div></div>
+</div>
 <div id="title">
   <h1><span>ぼくの夏の</span><span>帰り道</span></h1>
   <p id="msg">よみこみ中…</p>
-  <p class="how">スマホは よこむきで。　左で歩く　・　右をなぞって見まわす　・　★の場所で ミニゲーム</p>
+  <p class="how">スマホは よこむきで。　左で歩く　・　右をなぞって見まわす　・　右上の ヒントを たよりに 遊ぼう</p>
 </div>
 </div>
 <script type="module">
