@@ -12,7 +12,7 @@ import { poseBike, grips, seatY, seatZ } from './bike.js';
 export const START = { x: PLACE.home.x + 1, z: PLACE.home.z + 10.5, yaw: .5 };
 export const player = { pos: new THREE.Vector3(START.x, 0, START.z), face: 0, speed: 0, kind: 'grass', phase: 0, vy: 0, air: false, fell: 0, jumps: 0,
   onStep: null, onLand: null, lock: false, stun: 0, shake: 0, lift: 0, tool: null, bike: false, car: null, pose: null, swing: 0, hold: 'net', bones: null, camDist: 4.6,
-  fight: false, dodge: 0, inv: 0, atk: null, fly: null, run: 1, tilt: 0, top: 0 };
+  fight: false, dodge: 0, inv: 0, atk: null, fly: null, run: 1, spring: 1, tilt: 0, top: 0 };
 export const cam = { yaw: START.yaw, pitch: .14, look: 0 };
 export const vel = { x: 0, z: 0 };
 let body, B, dist = 4.6; const target = new THREE.Vector3();
@@ -27,7 +27,7 @@ export function warpTo(x, z, face = 0, y) { const p = player.pos; p.set(x, y ?? 
 export function goHome() { warpTo(START.x, START.z, 0); cam.yaw = START.yaw; }
 export function jump() {
   if (player.lock || player.stun > 0 || player.fly) return false; if (player.fight) { if (player.jumps > 1) return false; player.jumps++; player.vy = player.jumps > 1 ? 7.2 : 8; player.air = true; player.fell = Math.max(player.fell, player.pos.y); player.flip = player.jumps > 1 ? 1 : 0; player.atk = null; return true; }
-  if (player.air) return false; player.vy = player.kind === 'water' ? 3.4 : 4.7; player.air = true; player.fell = player.pos.y; return true;
+  if (player.air) return false; player.vy = (player.kind === 'water' ? 3.4 : 4.7) * player.spring; player.air = true; player.fell = player.pos.y; return true;
 }
 export function dodge() {
   if (player.lock || player.stun > 0 || player.dodge > 0 || player.fly) return false; const [mx, my] = moveVector(), s = Math.sin(cam.yaw), c = Math.cos(cam.yaw), l = Math.hypot(mx, my); let a = player.face + Math.PI; if (l > .1) a = Math.atan2(mx * c + my * s, -mx * s + my * c);

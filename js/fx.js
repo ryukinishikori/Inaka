@@ -45,7 +45,7 @@ export function updateFx(dt, now, cam, h) {
   const want = weather.force ?? (weather.today && hr > 14.3 && hr < 15.5 ? 1 : 0); if (want && weather.rain < .05 && !weather.said) { weather.said = true; sfx('thunder'); } if (!want) weather.said = false;
   weather.rain += (want - weather.rain) * (1 - Math.exp(-dt * .7)); weather.wet = Math.max(weather.rain, (weather.wet || 0) - dt * .02); weather.rainbow = Math.max(0, Math.min(1, weather.wet * 2.2)) * (1 - Math.min(1, weather.rain * 2)) * (hr > 15 && hr < 17.8 ? 1 : 0); if (weather.bow) weather.rainbow = Math.max(weather.rainbow, .9);
   rain.visible = weather.rain > .03; rain.material.uniforms.t.value = now % 1000; rain.material.uniforms.c.value.copy(cam); rain.material.uniforms.a.value = weather.rain;
-  bow.visible = weather.rainbow > .01; bow.material.uniforms.a.value = weather.rainbow; bow.position.set(cam.x + 560, -70, cam.z - 330); bow.lookAt(cam.x, -70, cam.z);
+  bow.visible = weather.rainbow > .01; bow.material.uniforms.a.value = weather.rainbow * (weather.niji ? .25 : 1); bow.position.set(cam.x + 560, -70, cam.z - 330); bow.lookAt(cam.x, -70, cam.z);
   // 夜の花火大会 19:50〜22:30
   if (hr > 19.8 && hr < 22.5 && weather.rain < .2) { fwT -= dt; if (fwT < 0) { fwT = rr(.5, 1.7); const x = rr(-110, 110), z = 330 + rr(-20, 20); shells.push({ x, z, y: 30, top: rr(88, 132), t: 0 }); if (Math.random() < .5) sfx('whistle'); } }
   for (let i = shells.length - 1; i >= 0; i--) { const s = shells[i]; s.t += dt / 1.3; const y = 30 + (s.top - 30) * (1 - (1 - Math.min(1, s.t)) ** 2); spark(s.x, y, s.z, rr(-1, 1), -4, 0, 0xffc890, .4, 1.3, 2); if (s.t >= 1) { burst(s.x, s.top, s.z, rr(.8, 1.25)); setTimeout(() => sfx('boom', .8), 900); shells.splice(i, 1); } }

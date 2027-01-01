@@ -1,9 +1,9 @@
 // 仮想スティック（左）と視点ドラッグ（右）。パソコンでは WASD / 矢印キーも使える
-export const input = { x: 0, y: 0, lookX: 0, lookY: 0 };
+export const input = { x: 0, y: 0, lookX: 0, lookY: 0 }, tap = { hit: () => false, go() {} };      // tap=左下の 地図を ちょんと さわったとき
 import { point, view } from './view.js';
 const cv = document.getElementById('c'), stick = document.getElementById('stick'), knob = document.getElementById('knob');
 const R = 52, keys = new Set();
-let moveId = null, lookId = null, ox = 0, oy = 0, lx = 0, ly = 0;
+let mapT = 0, moveId = null, lookId = null, ox = 0, oy = 0, lx = 0, ly = 0;
 
 function setStick(dx, dy) {
   const l = Math.hypot(dx, dy), k = l > R ? R / l : 1;
@@ -23,19 +23,19 @@ cv.addEventListener('pointerdown', e => {
   try { cv.setPointerCapture(e.pointerId); } catch { /* 無視してよい */ }
   const [cx, cy] = point(e);
   if (cx < view.w * .45 && moveId === null) {
-    moveId = e.pointerId; ox = cx; oy = cy;
+    moveId = e.pointerId; ox = cx; oy = cy; mapT = tap.hit(cx, cy) ? e.timeStamp : 0;
     stick.style.left = ox + 'px'; stick.style.top = oy + 'px'; stick.classList.add('on');
   } else if (lookId === null) { lookId = e.pointerId; lx = cx; ly = cy; }
 });
 cv.addEventListener('pointermove', e => {
   const [cx, cy] = point(e);
-  if (e.pointerId === moveId) setStick(cx - ox, cy - oy);
+  if (e.pointerId === moveId) { if (Math.hypot(cx - ox, cy - oy) > 12) mapT = 0; setStick(cx - ox, cy - oy); }
   else if (e.pointerId === lookId) {
     input.lookX += cx - lx; input.lookY += cy - ly;
     lx = cx; ly = cy;
   }
 });
-const up = e => { if (e.pointerId === moveId) endMove(); else if (e.pointerId === lookId) lookId = null; };
+const up = e => { if (e.pointerId === moveId) { endMove(); if (mapT && e.type === 'pointerup' && e.timeStamp - mapT < 450) tap.go(); mapT = 0; } else if (e.pointerId === lookId) lookId = null; };
 cv.addEventListener('pointerup', up);
 cv.addEventListener('pointercancel', up);
 cv.addEventListener('contextmenu', e => e.preventDefault());

@@ -17,7 +17,7 @@ button{font:inherit;border:0;color:inherit;background:none;padding:0;cursor:poin
 svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:block}
 
 /* 操作 */
-#stick{position:absolute;width:104px;height:104px;margin:-52px 0 0 -52px;border-radius:50%;left:calc(var(--sl) + 82px);top:calc(100% - var(--sb) - 82px);
+#stick{position:absolute;width:104px;height:104px;margin:-52px 0 0 -52px;border-radius:50%;left:calc(var(--sl) + 168px);top:calc(100% - var(--sb) - 74px);
  border:1.5px solid #ffffff70;background:radial-gradient(#ffffff08,#ffffff1c);pointer-events:none;opacity:.4;transition:opacity .3s}
 #stick.on{opacity:.95}
 #knob{position:absolute;left:50%;top:50%;width:42px;height:42px;margin:-21px;border-radius:50%;background:#fffc;box-shadow:0 2px 8px #0004}
@@ -142,11 +142,17 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
 
 #gmQ::after{content:"";position:absolute;left:8px;right:8px;bottom:3px;height:3px;border-radius:2px;background:#d0502e;transform:scaleX(var(--q));transform-origin:0 0}
 /* 右上：絵日記の ヒント */
-#tipCard{position:absolute;right:calc(var(--sr) + 12px);top:calc(var(--st) + 52px);width:204px;display:flex;align-items:center;gap:7px;padding:5px 8px 6px 9px;text-align:left;background:#fbf6e8e6;border-radius:3px;box-shadow:0 2px 8px #0003;font-family:var(--te);color:var(--ink);transform-origin:100% 0;transition:opacity .3s}
-#tipCard::before{content:"";position:absolute;left:50%;top:-5px;width:46px;height:10px;margin-left:-23px;background:#f0c86790;transform:rotate(-2deg)}
-#tipCard.in .tx,#tipCard.in #tipIc{animation:tip .45s both}@keyframes tip{from{opacity:0;transform:translateY(5px)}}#tipCard.dim{opacity:.62;pointer-events:none}
-#tipIc{color:#3d6b58;flex:none}#tipIc svg{width:19px}.tx{flex:1;min-width:0}.tx small{display:block;font:700 8.5px/1.2 var(--ui);color:#3d6b58}.tx b{display:block;font-size:12px;line-height:1.35;font-weight:600}.tx span{display:block;font-size:10.5px;line-height:1.35;color:#5c5846;word-break:auto-phrase}
-#tipW{flex:none;width:30px;text-align:center}#tipA{display:block;width:16px;height:16px;margin:0 auto 2px;background:var(--shu);clip-path:polygon(50% 0,92% 92%,50% 70%,8% 92%)}#tipD{font:700 9.5px/1 var(--ui);color:var(--shu);font-variant-numeric:tabular-nums}
+#tipCard{position:absolute;right:calc(var(--sr) + 12px);top:calc(var(--st) + 50px);max-width:176px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:5px;padding:2px 9px 3px 7px;text-align:left;background:#16262f8c;color:#fff;border-radius:13px;font-family:var(--ui);transition:opacity .3s}
+#tipCard::before{content:"";position:absolute;inset:-9px -12px}
+#tipCard.in #tipT,#tipCard.in #tipIc{animation:tip .45s both}@keyframes tip{from{opacity:0;transform:translateY(5px)}}#tipCard.dim{opacity:0;pointer-events:none}
+#tipIc{color:var(--kin)}#tipIc svg{width:14px}#tipT{font-size:11px;line-height:1.7;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tipX{display:none;grid-column:1/4;font-size:11px;line-height:1.45;padding:1px 2px 3px;word-break:auto-phrase}#tipCard.open{max-width:204px;background:#16262fd0}#tipCard.open #tipX{display:block}#tipCard.open #tipT{white-space:normal}#tipCard.aim #tipIc,#tipCard.aim #tipT{color:#ffe27a}
+#tipW{display:flex;align-items:center;gap:3px}#tipW[hidden]{display:none}#tipA{display:block;width:11px;height:11px;background:#ffcf4a;clip-path:polygon(50% 0,92% 92%,50% 70%,8% 92%)}#tipD{font:700 10.5px/1 var(--ui);font-style:normal;font-variant-numeric:tabular-nums}
+#mini{position:absolute;left:calc(var(--sl) + 8px);bottom:calc(var(--sb) + 6px);width:100px;height:100px;pointer-events:none;filter:drop-shadow(0 2px 5px #0006)}.film #mini,.fight #mini{display:none}
+#map{position:absolute;inset:0;z-index:6;background:#cfd8a8;overflow:hidden}#mapC{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#map h2{position:absolute;left:calc(var(--sl) + 12px);top:calc(var(--st) + 10px);margin:0;padding:4px 14px 5px;background:var(--paper);border-radius:4px;box-shadow:0 2px 8px #0004;font:600 16px/1.3 var(--te);pointer-events:none}#map h2 small{display:block;font:500 10.5px/1.3 var(--ui);color:#6d6a5c}
+#map button{background:var(--paper);box-shadow:0 2px 8px #0004;font-weight:700;color:var(--ai)}#mapX{position:absolute;right:calc(var(--sr) + 12px);top:calc(var(--st) + 10px);min-height:44px;padding:0 18px;border-radius:6px;font-size:14px}
+#mapB{position:absolute;right:calc(var(--sr) + 12px);bottom:calc(var(--sb) + 12px);display:grid;gap:8px}#mapB button{width:48px;height:48px;border-radius:50%;font-size:22px;line-height:1}#mapB #mapMe{font-size:11px;line-height:1.2}
+#mapCard{position:absolute;left:50%;bottom:calc(var(--sb) + 12px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:7px 8px 7px 16px;background:var(--paper);border-radius:8px;box-shadow:0 4px 16px #0005;white-space:nowrap}#mapCard b{font:600 15px var(--te)}#mapCard>span{font-size:12px;color:#6d6a5c;font-variant-numeric:tabular-nums}#mapCard div{display:flex;gap:6px}#mapCard button{min-height:44px;padding:0 13px;border-radius:6px;font-size:13px;box-shadow:none;border:1px solid #223a4e40}#mapCard .go{background:var(--ai);color:#fff}#mapCard .pn{width:38px;padding:0;position:relative}#mapCard .pn::after{content:"";position:absolute;left:50%;top:46%;width:18px;height:18px;margin:-9px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--c);box-shadow:inset 0 0 0 5px var(--c),inset 0 0 0 9px #fff}
 #near{position:absolute;left:0;top:0;padding:1px 8px 2px;border-radius:9px;background:#16262f94;color:#fff;font-size:10.5px;font-weight:700;pointer-events:none;white-space:nowrap}
 #combo{top:calc(var(--st) + 150px)}
 

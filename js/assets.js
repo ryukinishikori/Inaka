@@ -6,7 +6,7 @@ export const time = { value: 0 };           // 風や水の動き
 export const wind = { value: 1 };
 const loader = new THREE.TextureLoader(), jobs = [];
 export const TEX = {}, MAT = {}, GEO = {}, PEOPLE = {};
-export const CAST = ['boy', 'girl', 'jii', 'baa', 'obaa', 'ossan', 'obasan', 'gasu', 'cook', 'shobo', 'neesan', 'giant', 'alien'];
+export const CAST = ['boy', 'girl', 'jii', 'baa', 'obaa', 'ossan', 'obasan', 'gasu', 'cook', 'shobo', 'neesan', 'giant', 'alien', 'orihime', 'hikoboshi'];
 export const DATA = {};
 let done = 0, onProgress = () => {};
 const track = p => { jobs.push(p.then(v => { done++; onProgress(done / jobs.length); return v; })); return p; };
@@ -101,9 +101,9 @@ export function loadAssets(progress) {
   MAT.ajisai = foliage(L({ map: card('ajisai') }), { sway: .02, size: 256 });
   card('tuft'); tex('rice'); card('trees'); for (const i of [1, 2, 3, 4]) card('cloud' + i);
   MAT.scale = P({ map: tex('scale'), normalMap: nrm('scale'), ...N(1.4), specular: 0x3a4038, shininess: 26 }); MAT.skinwet = P({ map: tex('skinwet'), normalMap: nrm('skinwet'), ...N(.9), specular: 0x9a8a84, shininess: 60 });
-  MAT.bone = P({ map: TEX.plaster, normalMap: TEX.plaster_n, ...N(.8), specular: 0x222018, shininess: 12, emissive: 0x2c3040 }); MAT.spine = L({ emissive: 0x4ab8ff, emissiveIntensity: 0, side: THREE.DoubleSide }); MAT.kage = L({ side: THREE.DoubleSide }); MAT.meteor = new THREE.MeshBasicMaterial({ vertexColors: true, map: TEX.stone });
+  MAT.bone = P({ map: TEX.plaster, normalMap: TEX.plaster_n, ...N(.8), specular: 0x222018, shininess: 12, emissive: 0x2c3040 }); MAT.spine = L({ emissive: 0x4ab8ff, emissiveIntensity: 0, side: THREE.DoubleSide });
   MAT.teatop = L({ map: TEX.canopy, normalMap: TEX.canopy_n, ...N(1.2) });
-  for (const f of ['models', 'models2', 'models3', 'models4', 'models5', 'models6']) track(new GLTFLoader().loadAsync(`assets/${f}.glb`).then(g => {
+  for (const f of ['models', 'models2', 'models3', 'models4', 'models5', 'models6', 'models7']) track(new GLTFLoader().loadAsync(`assets/${f}.glb`).then(g => {
     g.scene.updateMatrixWorld(true);
     g.scene.traverse(o => {
       if (!o.isMesh) return;
@@ -113,9 +113,10 @@ export function loadAssets(progress) {
   }));
   MAT.sign3 = L({ map: tex('sign3', { repeat: false }) }); MAT.clean = L({ normalMap: TEX.plaster_n, ...N(.35) }); MAT.siding = L({ map: tex('siding'), normalMap: nrm('siding'), ...N(1) }); MAT.siding.color.setScalar(1.25); MAT.sand = L({ map: TEX.dirt, normalMap: TEX.dirt_n }); MAT.gravel2 = L({ map: TEX.gravel, normalMap: TEX.gravel_n }); MAT.gravel2.color.setRGB(1.5, 1.42, 1.3);
   track(fetch('assets/rooms.json').then(r => r.json()).then(j => { DATA.rooms = j; }));
+  track(fetch('assets/obake.json').then(r => r.json()).then(j => { DATA.obake = j; }));
   track(fetch('assets/landform.json').then(r => r.json()).then(j => { DATA.land = j; }));
   for (const n of CAST) {
-    const hero = n === 'boy', m = MAT['p_' + n] = (hero ? P : L)({ map: tex('p_' + n, { repeat: false }), vertexColors: false }); if (hero) { m.normalMap = tex('p_boy_n', { srgb: false, repeat: false }); m.normalScale.set(1, 1); m.specular.set(0x1a1816); m.shininess = 16; TEX.p_boy.anisotropy = 8; } m.color.setScalar(1.22); m.emissive.setScalar(n === 'giant' || n === 'alien' ? .34 : .16); m.emissiveMap = m.map;
+    const hero = n === 'boy', m = MAT['p_' + n] = (hero ? P : L)({ map: tex('p_' + n, { repeat: false }), vertexColors: false }); if (hero) { m.normalMap = tex('p_boy_n', { srgb: false, repeat: false }); m.normalScale.set(1, 1); m.specular.set(0x1a1816); m.shininess = 16; TEX.p_boy.anisotropy = 8; } m.color.setScalar(1.22); m.emissive.setScalar(['giant', 'alien', 'orihime', 'hikoboshi'].includes(n) ? .34 : .16); m.emissiveMap = m.map;
     track(new GLTFLoader().loadAsync(`assets/people/${n}.glb`).then(g => { g.scene.traverse(o => { if (o.isMesh) o.material = m; }); PEOPLE[n] = g.scene; }));
   }
   return Promise.all(jobs);

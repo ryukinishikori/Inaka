@@ -13,7 +13,7 @@ const near = (map, x, z) => map.get(key(Math.floor(x / CELL), Math.floor(z / CEL
 const out = { y: 0, kind: 'grass' };
 export function surfaceAt(x, z, curY) {
   out.y = heightAt(x, z); out.kind = 'grass'; if (x > 900) out.kind = 'stone'; else if (riverDist(x, z) < 16 && out.y < waterAt(200, z) - .2) out.kind = 'water'; else if (pondR(x, z) < 1.1 && out.y < waterAt(-60, 90) - .2) out.kind = 'water'; else if (onRoad(x, z)) { out.y += .06; out.kind = 'stone'; }
-  for (const p of near(plats, x, z)) { if (!within(p, x, z)) continue; const y = typeof p.y === 'function' ? p.y(x, z) : p.y; if (y >= out.y && y <= curY + .75) { out.y = y; out.kind = p.kind; } }
+  for (const p of near(plats, x, z)) { if (!within(p, x, z)) continue; const y = typeof p.y === 'function' ? p.y(x, z, curY) : p.y; if (y >= out.y && y <= curY + .75) { out.y = y; out.kind = p.kind; } }
   return out;
 }
 export const onRoad = (x, z) => near(roads, x, z).some(p => within(p, x, z));

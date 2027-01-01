@@ -1,7 +1,7 @@
 // もちもの・図鑑・メニューで いっしょに使う「窓」
 import { sfx } from './audio.js';
-const $ = id => document.getElementById(id); let cur = null, notify = () => {};
-export const onWin = f => { notify = f; }, winOpen = () => !!cur;
+const $ = id => document.getElementById(id); let cur = null, held = false, notify = () => {};
+export const onWin = f => { notify = f; }, winOpen = () => !!cur || held, hold = v => { held = v; notify(v); };      // hold = 地図など、ほかの 画面が ひらいている
 export const el = (tag, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== '') e.textContent = text; return e; };
 export const btn = (text, f, cls = '') => { const b = el('button', cls, text); b.addEventListener('click', f); return b; };
 // def: { title, cls, tab, tabs: [{ k, t, n(), draw(el) }], sub() }

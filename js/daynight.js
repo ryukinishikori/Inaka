@@ -29,7 +29,9 @@ const KEY = [
 ].map(k => k.map((v, i) => [1, 2, 3, 5, 7, 8].includes(i) ? new THREE.Color(v) : v));
 
 // 襲来のときの空。k=0（ふだん）→1（その色に染まる）
-const MC = {}; export const mood = { k: 0, want: 0, flash: 0, a: 0, s: null, set(s) { this.s = s; for (const n of ['top', 'low', 'sun', 'hem', 'far', 'cloud']) MC[n] = new THREE.Color(s[n]); }, off() { this.want = 0; } };
+const MC = {}; let CYC = null; // 不気味な ホタル（k=赤さ off=消える）と、きもだめしの 暗さ
+export const firefly = { k: 0, off: 0 }, gloom = { k: 0, want: 0 };
+export const mood = { k: 0, want: 0, flash: 0, a: 0, s: null, tint: new THREE.Color(1, 1, 1), set(s) { this.s = s; for (const n of ['top', 'low', 'sun', 'hem', 'far', 'cloud']) MC[n] = new THREE.Color(s[n]); CYC = s.cyc?.map(c => c.map(v => new THREE.Color(v))) || null; }, off() { this.want = 0; } };
 let scene, sun, hemi, dome, stars, glow, flies, pools;
 export const uTime = { value: 0 };
 const dir = new THREE.Vector3(), cV = new THREE.Vector3(), cA = new THREE.Color(), cB = new THREE.Color();
@@ -38,15 +40,16 @@ export function buildSky(s, sunLight, hemiLight) {
   scene = s; sun = sunLight; hemi = hemiLight;
   dome = new THREE.Mesh(new THREE.SphereGeometry(900, 24, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sd: { value: new THREE.Vector3() }, sc: { value: new THREE.Color() }, night: { value: 0 }, ecl: { value: 0 }, boil: { value: 0 }, t: uTime, grey: { value: 0 } },
+    uniforms: { top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sd: { value: new THREE.Vector3() }, sc: { value: new THREE.Color() }, night: { value: 0 }, ecl: { value: 0 }, boil: { value: 0 }, t: uTime, grey: { value: 0 }, milky: { value: 0 } },
     vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `uniform vec3 top,low,sd,sc; uniform float night,t,grey,ecl,boil; varying vec3 d;
+    fragmentShader: `uniform vec3 top,low,sd,sc; uniform float night,t,grey,ecl,boil,milky; varying vec3 d;
       float hs(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y); }
       void main(){ vec3 n=normalize(d); vec3 c=mix(low,top,pow(clamp(n.y*1.5,0.,1.),.6)); float a=max(dot(n,sd),0.);
       if(n.y>.02){ vec2 q=n.xz/(n.y+.12)*1.4+vec2(t*.004,0.); float w=ns(q*vec2(1.,2.6)+ns(q*2.)*1.5)*.5+ns(q*vec2(3.,7.))*.28+ns(q*vec2(8.,17.))*.14; w=smoothstep(.46,.86,w)*smoothstep(.02,.3,n.y)*(1.-night*.85); c=mix(c,mix(low,vec3(1.),.55)*(.75+.25*(1.-night)),w*.5); }
       if(boil>.01&&n.y>0.){ vec2 q=n.xz/(n.y+.16)*1.1+vec2(t*.02,t*.045); float w=ns(q+ns(q*1.7+t*.03)*1.6)*.6+ns(q*3.1-t*.05)*.28+ns(q*7.)*.12; float e=smoothstep(.36,.72,w); c=mix(c,mix(top*.55,low*1.35,pow(1.-abs(w-.5)*2.,5.)),boil*smoothstep(0.,.14,n.y)*(.35+.6*e)); }
       c=mix(c,vec3(dot(c,vec3(.33)))*.8,grey); c+=sc*(pow(a,14.)*.16*(1.-night)+pow(a,180.)*.35)*(1.-grey); c=mix(c,mix(mix(sc*3.4+vec3(1.1,.85,.5),vec3(1.05,1.08,1.15),night),sc*1.5,boil),smoothstep(.9988,.9991,a)*(1.-grey)*(1.-boil*.6));
       if(ecl>.01){ float r=acos(clamp(a,0.,1.)); c+=vec3(1.,.55,.4)*exp(-max(0.,r-.075)*16.)*.9*ecl*step(.075,r); c=mix(c,vec3(0.),ecl*(1.-smoothstep(.073,.077,r))); }
+      if(milky>.01&&n.y>-.05){ vec3 ax=normalize(vec3(.62,.34,-.7)); float q=dot(n,ax); vec2 m=vec2(atan(dot(n,normalize(cross(ax,vec3(0.,1.,0.)))),n.y)*3.,q*7.); float f=ns(m*1.4+ns(m*2.6)*1.3+t*.01)*.6+ns(m*5.)*.28+ns(m*13.)*.12; float b=exp(-q*q*26.); float dk=smoothstep(.42,.66,ns(m*vec2(1.3,2.6)+7.))*exp(-q*q*110.); float s=step(.985,hs(floor(m*vec2(30.,26.))))*b; c+=(mix(vec3(.16,.2,.46),vec3(.95,.84,.8),f*f)*b*f*(1.-dk*.75)*.62+s*.7)*milky*smoothstep(-.05,.2,n.y); }
       gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -62,9 +65,9 @@ export function buildSky(s, sunLight, hemiLight) {
   // 家や街灯のぼんやりした光
   const spot = (blink) => new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { t: uTime, amt: { value: 0 }, h: { value: 500 } },
-    vertexShader: `attribute vec3 col; attribute float size; uniform float t,h; varying vec3 c; varying float b;
-      void main(){ c=col; vec3 p=position; ${blink ? `float k=position.x*3.1+position.z*1.7; p+=vec3(sin(t*.5+k),sin(t*.8+k*2.)*.5,cos(t*.43+k))*1.3; b=pow(max(0.,sin(t*1.5+k*5.)),2.);` : 'b=1.;'}
+    uniforms: { t: uTime, amt: { value: 0 }, h: { value: 500 }, odd: { value: 0 } },
+    vertexShader: `attribute vec3 col; attribute float size; uniform float t,h,odd; varying vec3 c; varying float b;
+      void main(){ c=mix(col,fract(position.x*.7)<.8?vec3(1.,.05,.1):vec3(.45,.08,1.),odd); vec3 p=position; ${blink ? `float k=position.x*3.1+position.z*1.7; p+=vec3(sin(t*.5+k),sin(t*.8+k*2.)*.5,cos(t*.43+k))*1.3; b=pow(max(0.,sin(t*1.5+k*5.*(1.-odd*.9))),2.);` : 'b=1.;'}
       vec4 m=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m; gl_PointSize=min(size*h/-m.z,${blink ? '60.' : '420.'}); b*=clamp((190.+m.z)/60.,0.,1.); }`,
     fragmentShader: `uniform float amt; varying vec3 c; varying float b; void main(){ float r=length(gl_PointCoord-.5)*2.; float a=pow(max(0.,1.-r),2.2)*amt*b; if(a<.004) discard; gl_FragColor=vec4(c*a*${blink ? '2.6' : '.5'},1.); }`
   });
@@ -114,12 +117,13 @@ export function updateTime(dt, now, player, camera, height) {
   scene.fog.color.copy(u.low.value).lerp(u.top.value, .22); const lum = (scene.fog.color.r + scene.fog.color.g + scene.fog.color.b) / 3; scene.fog.color.lerp(cA.setScalar(lum * .8), rain * .7); scene.fog.density = .0018 + rain * .004;
   sky.top.value.copy(u.top.value).lerp(cA, rain * .7); sky.low.value.copy(u.low.value).lerp(cA, rain * .7); sky.sunCol.value.copy(sun.color).multiplyScalar(1 - rain); sky.amb.value = Math.max(.12, 1 - night * .85) * (1 - rain * .35); wind.value = 1 + rain * 1.6;
 
-  const Z_ = mood; Z_.k += clamp(Z_.want - Z_.k, -.03, .012) * (dtReal(now) * 40); Z_.k = clamp(Z_.k); const K = Z_.s ? Z_.k : 0, ms = Z_.s || {}; Z_.flash = Math.max(0, Z_.flash - .06);
+  const Z_ = mood; Z_.k += clamp(Z_.want - Z_.k, -.03, .012) * (dtReal(now) * 40); Z_.k = clamp(Z_.k); const K = Z_.s ? Z_.k : 0, ms = Z_.s || {}; if (CYC && K > .001) { const t = now * .3, i = Math.floor(t), a = CYC[i % CYC.length], b = CYC[(i + 1) % CYC.length], f = smooth(.15, .85, t - i); MC.top.lerpColors(a[0], b[0], f); MC.low.lerpColors(a[1], b[1], f); MC.sun.copy(MC.low).lerp(cA.setScalar(1), .5); MC.far.copy(MC.top).lerp(MC.low, .25); } if (ms.low) Z_.tint.copy(MC.low); Z_.flash = Math.max(0, Z_.flash - .06);
   if (K > .001) {
     u.top.value.lerp(MC.top, K); u.low.value.lerp(MC.low, K); u.sc.value.lerp(MC.sun, K * .62); hemi.color.lerp(cA.copy(MC.hem).lerp(cB.setScalar((MC.hem.r + MC.hem.g + MC.hem.b) / 3), .72), K); hemi.groundColor.lerp(cA.multiplyScalar(.42), K); hemi.intensity += (ms.hemI - hemi.intensity) * K; farMat.color.lerp(MC.far, K); for (const m of cloudMats) { m.color.lerp(MC.cloud, K); m.opacity *= Math.max(0, 1 - K * 1.06); }
     scene.fog.color.lerp(cA.copy(MC.low).lerp(MC.top, .45), K); scene.fog.density += ((ms.fogD || .003) * .55 - scene.fog.density) * K; sky.top.value.lerp(MC.top, K); sky.low.value.lerp(MC.low, K); sky.sunCol.value.lerp(MC.sun, K); u.grey.value *= 1 - K;
   }
-  u.boil.value = K; u.ecl.value = ms.eclipse ? K : 0; hemi.intensity += Z_.flash * 5 * (Math.random() > .3 ? 1 : .2);
+  u.boil.value = ms.milky ? K * .25 : K; u.milky.value = Math.max(night * .55 * (1 - K) * (1 - rain), ms.milky ? K * 1.5 : 0); u.ecl.value = ms.eclipse ? K : 0; hemi.intensity += Z_.flash * 5 * (Math.random() > .3 ? 1 : .2);
+  gloom.k += clamp(gloom.want - gloom.k, -.02, .02); const gk = gloom.k; if (gk > .001) { hemi.intensity *= 1 - gk * .45; scene.fog.color.lerp(cA.setRGB(.012, .006, .018), gk); scene.fog.density += .032 * gk; u.top.value.multiplyScalar(1 - gk * .75); u.low.value.multiplyScalar(1 - gk * .75); }
   // 太陽（昼）と月（夜）。入れかわる瞬間は光を弱める
   const isDay = h < 19.3 && h >= 5, p = isDay ? (h - 4.6) / 14.9 : (h - 18.6) / 11;
   const ang = Math.PI * p, el = Math.sin(ang) * (isDay ? 1.05 : .75);
@@ -128,12 +132,13 @@ export function updateTime(dt, now, player, camera, height) {
   u.sd.value.copy(dir); sky.sunDir.value.copy(dir); u.night.value = isDay ? 0 : 1;
   sun.intensity = num(4) * (1 - weather.rain * .85) * clamp(Math.abs(h - 19.3) * 3) * clamp(Math.abs(h - 29) * 3 + .25);
   if (K > .001) { sun.color.lerp(MC.sun, K * .62); sun.intensity += (ms.sunI - sun.intensity) * K; }
-  if (dir.y < .2) dir.setY(.2).normalize();
+  sun.intensity *= 1 - gk * .5; if (dir.y < .2) dir.setY(.2).normalize();
   const q = 110 / sun.shadow.mapSize.x * 2, ya = Math.atan2(player.x - camera.position.x, player.z - camera.position.z), sx = Math.round((player.x + Math.sin(ya) * 34) / q) * q, sz = Math.round((player.z + Math.cos(ya) * 34) / q) * q;   // 見ている方向へずらして、遠くまで影を出す
   sun.target.position.set(sx, player.y, sz); sun.position.copy(sun.target.position).addScaledVector(dir, 120); sun.target.updateMatrixWorld();
 
   const inn = player.x > 900;                             // 建物の中：外の光は使わず、部屋の灯りだけ
   if (inn) { const e = clamp(night * 1.2); hemi.color.set(0xfff6e8).lerp(cA.set(0xffe2b4), e); hemi.groundColor.set(0xd2c8ba); hemi.intensity = 3.9 - e * .7; sun.color.set(0xfff4e0); sun.intensity = 1.9; dir.set(.35, 1, .45).normalize(); sun.target.position.set(player.x, 0, player.z); sun.position.copy(sun.target.position).addScaledVector(dir, 60); sun.target.updateMatrixWorld(); scene.fog.density = 0; sky.amb.value = .8; }
+  if (inn && gk > .001) { hemi.intensity *= 1 - gk * .8; hemi.color.lerp(cA.set(0x6a86c8), gk); hemi.groundColor.lerp(cA.set(0x2a1a30), gk); sun.intensity *= 1 - gk * .86; sun.color.lerp(cA.set(0x7a90d8), gk); }
   dome.visible = stars.visible = !inn; scene.background = inn ? DARK : null;
   const lamp = inn ? 1 : Math.max(smooth(17.8, 19, h) * (1 - smooth(28, 29, h)), K > .5 ? (K - .5) * 1.8 : 0);
   MAT.shoji.emissiveIntensity = lamp * 1.1; MAT.glass.emissiveIntensity = lamp * .75; MAT.glowbox.emissiveIntensity = lamp * 2.2; MAT.vending.emissiveIntensity = .2 + lamp * 1.1;
@@ -141,7 +146,7 @@ export function updateTime(dt, now, player, camera, height) {
   for (const n of ['carbody', 'glass2', 'hull', 'glassufo', 'glass']) MAT[n].reflectivity = MAT[n].userData.r * sky.amb.value;
   glow.material.uniforms.amt.value = lamp; glow.visible = pools.visible = lamp > .01 && !inn;
   pools.material.color.setScalar(lamp * .11);
-  flies.material.uniforms.amt.value = night; flies.visible = night > .02 && !inn;
+  flies.material.uniforms.amt.value = night * (1 - firefly.off) * (1 + firefly.k * .5); flies.material.uniforms.odd.value = firefly.k; flies.visible = night > .02 && !inn;
   glow.material.uniforms.h.value = flies.material.uniforms.h.value = height;
   const sn = Math.max(night * (1 - K), ms.night ? K : 0); stars.material.opacity = sn * .9; stars.visible = sn > .02 && player.x < 900;
   look.sat = 1 - .3 * sn; look.haze = 1 - .35 * time.evening;

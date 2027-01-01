@@ -8,7 +8,7 @@ import { sfx } from './audio.js';
 import { life } from './store.js';
 
 const $ = id => document.getElementById(id), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), el = (t, c, p) => { const e = document.createElement(t); if (c) e.className = c; p?.append(e); return e; };
-const NAME = { giant: ['小巨人', '巨人', '大巨人'], alien: ['宇宙人', '円ばん', '大宇宙人'], kaiju: ['子怪獣', '怪獣'], hornet: ['はたらきバチ', '兵隊バチ', '大スズメバチ'], mecha: ['歩兵メカ', '重装メカ'], dokuro: ['がいこつ', '鬼火', '大がいこつ'], meteor: ['いん石', '大いん石'], orochi: ['子ヘビ', '大ヘビ'], tako: ['子ダコ', '大ダコ'], shadow: ['影', '大影'] };
+const NAME = { giant: ['小巨人', '巨人', '大巨人'], alien: ['宇宙人', '円ばん', '大宇宙人'], kaiju: ['子怪獣', '怪獣'], dokuro: ['がいこつ', '鬼火', '大がいこつ'], tako: ['子ダコ', '大ダコ'], tanabata: ['星の牛', 'かささぎ', '大牛'], suika: ['スイカ兵', 'ころがりスイカ', '大玉スイカ'], ryu: ['子竜', '竜'] };
 export const foeName = f => NAME[W.kind]?.[f.T.no ?? 0] || '敵';
 
 /* ---------- できごとの 記録（右上） ---------- */

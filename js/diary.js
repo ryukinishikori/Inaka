@@ -21,7 +21,7 @@ const night = () => time.hour > 20 || time.hour < 4, NOW = { hanabi: () => time.
 function old() { for (const k of Object.keys(P.img)) { const u = P.img[k], m = new Image(); m.onload = () => sketch(m, d => { putPic(k, d); delete P.img[k]; store(); }); m.onerror = () => { delete P.img[k]; }; if (hasPic(k)) { delete P.img[k]; continue; } m.src = u; } if (!$('book').hidden) render(); }
 onPics(() => { if (!$('book').hidden) { render(); if (!$('pg').hidden && open) view(open); } });
 export const todo = () => all().filter(e => !P.pg[e.id]);
-const TEASE = { giant: '空が 赤くなり、地面が 鳴る日', alien: '空が みどりに 光る日', kaiju: '鳥が いっせいに 逃げた日', hornet: 'セミが ぴたりと だまった日', mecha: '電柱の 灯りが 消えた日', dokuro: '昼なのに 星が 出た日', meteor: '太陽が ふたつに 見えた日', orochi: '川が さかさに 流れた日', tako: '田んぼの水が 引いた日', shadow: '太陽が 食べられた日' };
+const TEASE = { giant: '空が 赤くなり、地面が 鳴る日', alien: '空が みどりに 光る日', kaiju: '鳥が いっせいに 逃げた日', dokuro: '昼なのに 星が 出た日', tako: '田んぼの水が 引いた日', tanabata: '天の川が やけに 近い夜', suika: '空に スイカが 見えた日', ryu: '雲が 竜に 見えた日' };
 let CH = [], open = null, tab = 'inv', log, FISH, shots = [], onSnap = () => {};
 export function initDiary(play) {
   log = play.log; FISH = play.FISH; 

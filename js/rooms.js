@@ -7,10 +7,12 @@ import { props } from './world.js';
 import { PLACE, heightAt } from './terrain.js';
 import { sfx } from './audio.js';
 const { home: HO, super: SU, conbini: CO, hall: HA, school: SC, gym: GY, station: ST, cars: CA } = PLACE, $ = id => document.getElementById(id);
+// obake = お化け屋敷。ドアからは 入れない（ミニゲームで 入る）
 // out: 外のドアの前 [x, z, 出たときの向き, 広さ]
 export const ROOMS = {
   home: { name: 'ぼくの実家', out: [HO.x + 1, HO.z + 6.2, 0, 2.4], enter: 'ただいま' }, super: { name: 'スーパーひなた', out: [SU.x + 9, SU.z + 13, 0, 3.4], enter: 'みせに はいる' }, conbini: { name: 'ヒナタマート', out: [CO.x + 2, CO.z + 6.4, 0, 2.6], enter: 'みせに はいる' },
-  hall: { name: '日向町役場', out: [HA.x, HA.z + 9.6, 0, 2.6], enter: '役場に はいる' }, class: { name: '教室', out: [SC.x, SC.z + 8.3, 0, 2.6], enter: '校舎に はいる' }, gym: { name: '体育館', out: [GY.x, GY.z + 16.8, 0, 2.8], enter: '体育館に はいる' }, station: { name: '日向駅 待合室', out: [0, 0, N(), 2], enter: '駅舎に はいる' }, cars: { name: 'ヒナタモータース', out: [CA.x + 8, CA.z + 9, 0, 3], enter: '車屋に はいる' }
+  hall: { name: '日向町役場', out: [HA.x, HA.z + 9.6, 0, 2.6], enter: '役場に はいる' }, class: { name: '教室', out: [SC.x, SC.z + 8.3, 0, 2.6], enter: '校舎に はいる' }, gym: { name: '体育館', out: [GY.x, GY.z + 16.8, 0, 2.8], enter: '体育館に はいる' }, station: { name: '日向駅 待合室', out: [0, 0, N(), 2], enter: '駅舎に はいる' }, cars: { name: 'ヒナタモータース', out: [CA.x + 8, CA.z + 9, 0, 3], enter: '車屋に はいる' },
+  obake: { name: 'お化け屋敷', out: [9e5, 9e5, 0, 0], enter: '' }
 };
 function N() { return Math.PI; }
 export const room = { key: null, x: 0 }; const X0 = 3000, STEP = 120;
@@ -18,7 +20,7 @@ export const inRoom = (k, n) => { const r = ROOMS[k], s = r.d.spot[n]; return { 
 export function buildRooms(scene) {
   const [sx, sz] = props.platform.L(-11, -4.7); ROOMS.station.out = [sx, sz, Math.PI + PLACE_RY(), 1.9]; const [px, pz] = props.platform.L(-9.5, 1.4); ROOMS.station.side = [px, pz, PLACE_RY()];
   Object.entries(ROOMS).forEach(([k, r], i) => {
-    const d = r.d = DATA.rooms[k]; r.x = X0 + i * STEP; r.g = model('room_' + k, scene); r.g.position.set(r.x, 0, 0); r.g.visible = false; const W = d.w, D = d.d, [dx] = d.door; r.g.updateMatrixWorld(true); r.g.traverse(m => { if (m.isMesh) { m.castShadow = false; oneSide(m, r.x, W / 2, D / 2); } });
+    const d = r.d = k === 'obake' ? DATA.obake : DATA.rooms[k]; r.x = X0 + i * STEP; r.g = model('room_' + k, scene); r.g.position.set(r.x, 0, 0); r.g.visible = false; const W = d.w, D = d.d, [dx] = d.door; r.g.updateMatrixWorld(true); r.g.traverse(m => { if (m.isMesh) { m.castShadow = false; oneSide(m, r.x, W / 2, D / 2); } });
     for (const s of [-1, 1]) { addBox(r.x + s * (W / 2 + .5), 0, 1, D + 2, 99); addBox(r.x, s * (D / 2 + .5), W + 2, 1, 99); } for (const [x, z, w, h] of d.solid) addBox(r.x + x, z, w, h, 99); r.in = [r.x + dx, D / 2 - .75, Math.PI];
   });
 }

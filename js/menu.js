@@ -1,6 +1,6 @@
 // メニュー：音・うちへ かえる・あそびかた・画質 と、開発者メニュー
 import { openWin, closeWin, drawWin, el, btn } from './win.js';
-import { sfx } from './audio.js';
+import { sfx, bgmOn } from './audio.js';
 import { life, saveLife, MAXHP, LS } from './store.js';
 import { time, weather } from './daynight.js';
 import { player, warpTo, cam } from './player.js';
@@ -23,8 +23,9 @@ export function openMenu(tab) {
   openWin({ title: 'メニュー', cls: 'menuw', tab, sub: () => `${life.day}日目`, tabs: [{ k: 'main', t: 'せってい', draw: main }, { k: 'how', t: 'あそびかた', draw: help(HOW) }, { k: 'fight', t: '戦いかた', draw: help(FIGHT) }, { k: 'dev', t: '開発者', draw: dev }] });
 }
 function main(root) {
-  sec(root, '音', [btn(A.muted() ? '音を 出す' : '音を けす', () => { A.mute(); drawWin(); })]); sec(root, 'いどう', [btn('うちへ かえる', () => { closeWin(); A.home(); })]);
-  sec(root, '画質（重いときは 自動で 下がります）', [['きれい', 0], ['ふつう', 2], ['かるい', 4]].map(([t, n]) => btn(t, () => { A.quality(n); sfx('ok'); drawWin(); }, A.q() === n ? 'on' : '')));
+  sec(root, '音', [btn(A.muted() ? '音を 出す' : '音を けす', () => { A.mute(); drawWin(); }), btn(bgmOn() ? 'BGM：オン' : 'BGM：オフ', () => { bgmOn(!bgmOn()); sfx('ok'); drawWin(); }, bgmOn() ? 'on' : '')]); sec(root, 'いどう', [btn('うちへ かえる', () => { closeWin(); A.home(); })]);
+  sec(root, '画質（重いときは 自動で 下がります）', [['きれい（熱くなりやすい）', 0], ['ふつう（おすすめ）', 2], ['かるい', 4]].map(([t, n]) => btn(t, () => { A.quality(n); sfx('ok'); drawWin(); }, A.q() === n ? 'on' : '')));
+  sec(root, 'うごきの なめらかさ（60は 電池を たくさん 使い、熱くなります）', [[30, '30コマ（おすすめ）'], [60, '60コマ']].map(([n, t]) => btn(t, () => { A.fps(n); sfx('ok'); drawWin(); }, A.fps() === n ? 'on' : '')));
   sec(root, '戦いの れんしゅう', [btn('つぎの 戦いで あそびかたを 出す', () => { LS.set('natsu-tut', 0); sfx('ok'); say('つぎの 戦いで', 'あそびかたを もう一度 出します。'); closeWin(); })]);
 }
 /* ---------- 開発者メニュー ---------- */

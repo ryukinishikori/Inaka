@@ -34,16 +34,20 @@ export function lowpoly(name, pose, phase, cell) {
 
 /* ---------- 群れ ---------- */
 // unit: {u,v,h(高さ),s(大きさ),sp(速さ),st:'come'|'hit'|'gone', t}。at() で狙う場所を返す
-const FRONT = 104, BACK = 236;
+// front.k: 0=くいとめている → 1=村へ なだれこむ。両わき（wing）の群れは、戦場の 横を通って 村の中まで 入ってくる
+const FRONT = 104, BACK = 236; export const front = { k: 0 };
 class Mob {
-  constructor(env, n) { this.env = env; this.root = env.root; this.U = []; this.B = []; this.n = n; }
+  constructor(env, n) { this.env = env; this.root = env.root; this.U = []; this.B = []; this.n = n; this.Q = []; }
   batch(name, n, sh) { const b = new Batch(this.root, name, n, sh); this.B.push(b); return b; }
-  unit(o) { const q = { u: rr(-130, 130), v: rr(120, BACK), h: 0, s: 1, sp: 2, st: 'come', t: rr(0, 9), ph: rr(0, 6.28), dir: 1, ...o }; this.U.push(q); return q; }
+  unit(o) { const q = { u: rr(-130, 130), v: rr(120, BACK), h: 0, s: 1, sp: 2, st: 'come', t: rr(0, 9), ph: rr(0, 6.28), dir: 1, ...o }; q.wing = o.wing ?? Math.abs(q.u) > 52; q.deep = rr(70, 200); this.U.push(q); return q; }
   alive() { return this.U.filter(q => q.st === 'come' && !q.far); }
   at(q) { const [x, y, z] = ground(q.u, q.v); return wv(new V3(x, y + q.h + (q.tall || 1.5) * q.s * .6, z)); }
   hit(q) { if (q.st !== 'come') return; q.st = 'hit'; q.t = 0; const [x, y, z] = ground(q.u, q.v); this.onHit?.(q, new V3(x, y + q.h + (q.tall || 1.5) * q.s * .6, z)); }
-  back(q) { q.u = rr(-130, 130); q.v = BACK + rr(0, 20); q.st = 'come'; q.t = rr(0, 9); q.dead = 0; }
+  knock(n) { this.Q.push(...this.U.filter(q => q.st === 'come').sort((a, b) => a.v - b.v).slice(0, 26).sort(() => Math.random() - .5).slice(0, n).map((q, i) => [q, .1 + i * .14])); }      // だれかが 敵をたおすと、大群も くずれる
+  pick(x, z, yaw) { let b = null, m = 1e9; for (const q of this.U) { if (q.st !== 'come') continue; const [X, Z] = toW(q.u, q.v), d = Math.hypot(X - x, Z - z), a = Math.abs(Math.atan2(Math.sin(Math.atan2(X - x, Z - z) - yaw), Math.cos(Math.atan2(X - x, Z - z) - yaw))), k = d + a * 60; if (d < 120 && a < .7 && k < m) { m = k; b = q; } } return b; }
+  back(q) { q.u = (q.wing ? pick([-1, 1]) * rr(56, 130) : rr(-50, 50)); q.v = BACK + rr(0, 20); q.st = 'come'; q.t = rr(0, 9); q.dead = 0; }
   update(dt, now) {
+    for (let i = this.Q.length - 1; i >= 0; i--) if ((this.Q[i][1] -= dt) < 0) this.hit(this.Q.splice(i, 1)[0][0]);
     for (const b of this.B) b.begin();
     for (const q of this.U) {
       q.t += dt; if (q.st === 'come') { this.move(q, dt, now); q.fade = Math.min(1, (q.fade ?? 1) + dt); } else if (q.st === 'hit' && q.t > (this.dur || 1.2)) { q.st = 'gone'; q.t = 0; this.onGone?.(q); } else if (q.st === 'gone' && q.t > 1.5 && this.env.refill()) this.back(q);
@@ -51,7 +55,11 @@ class Mob {
     }
     for (const b of this.B) b.end();
   }
-  move(q, dt) { q.v -= q.sp * dt; q.u += (-q.u * .5 / Math.max(20, q.v - 40)) * q.sp * dt; const lim = q.lim ?? FRONT; if (q.v < lim) { q.v = lim; if (q.t > 5) { q.t = 0; this.env.strike(q); } } }
+  lim(q) { const L = q.lim ?? FRONT; return q.wing ? L - front.k * q.deep : Math.max(q.rim ?? 96, L - front.k * 30); }
+  move(q, dt) {
+    const L = this.lim(q); q.go = q.v > L; if (q.go) { q.v = Math.max(L, q.v - q.sp * dt); if (!q.wing) q.u += (-q.u * .5 / Math.max(20, q.v - 40)) * q.sp * dt; else if (q.v < 116 && Math.abs(q.u) < 58) q.u += Math.sign(q.u) * q.sp * dt; if (q.wing && q.v < 104 && Math.random() < dt * Math.min(1, q.s * (q.tall || 1.5) * .06)) { const [x, y, z] = ground(q.u, q.v), k = q.s * (q.tall || 1.5) * .16; for (let i = 0; i < 4; i++) puff(x + rr(-1, 1) * k, y + .4, z + rr(-1, 1) * k, k, 1.4, 0xa89878); if (k > 1.2) this.env.quake(.06 * k, { x, z }); } }
+    else if (q.t > 5) { q.t = 0; this.env.strike(q); }
+  }
   flee(dt) { for (const q of this.U) if (q.st === 'come') this.hit(q); }
   free() { this.B.forEach(b => b.free()); }
 }
@@ -60,14 +68,14 @@ const GTYPE = [{ s: 2.3, sp: 9, w: 1, c: 0xffe8d8 }, { s: 3.4, sp: 6.5, w: 1.12,
 class Giants extends Mob {
   constructor(env) {
     super(env); this.dur = 2.4; const N = env.lite ? 3 : 5;
-    for (let i = 0; i < N; i++) { const T = GTYPE[2 + i % 5], q = this.unit({ T, s: T.s, sp: T.sp, tall: 1.8, u: (i - N / 2 + .5) * 30 + rr(-6, 6), v: rr(130, 190), lim: 106 + T.s * 2.4 }); q.rig = new Rig('giant'); q.rig.root.scale.set(T.s * T.w, T.s, T.s * T.w); q.rig.mesh.frustumCulled = false; const m = q.rig.mesh.material.clone(); m.color.set(T.c).multiplyScalar(1.15); q.rig.mesh.material = m; q.step = 0; this.root.add(q.rig.root); }
-    this.keys = [0.4, 2, 3.6, 5.2].map(p => lowpoly('giant', r => { for (let k = 0; k < 40; k++) r.walk(.0001, 2.6, 1e9); r.walk(1, 2.4, 1e9); }, p, .11)); this.H = this.keys.map(k => this.batch(k, 29)); for (let i = 0; i < 115; i++) { const z = Math.random() ** 1.5; this.unit({ far: 1, k: i % 4, s: 2.6 + z * 12, sp: rr(.8, 1.8), u: rr(-170, 170), v: 150 + z * 120 + rr(0, 60), lim: 128 + z * 90 + rr(0, 40) }); }
+    for (let i = 0; i < N; i++) { const T = GTYPE[2 + i % 5], q = this.unit({ T, s: T.s, sp: T.sp, tall: 1.8, u: [-66, 24, 70, -22, -94][i % 5] + rr(-6, 6), v: rr(124, 170), lim: 102 + T.s * 1.4, rim: 98 + T.s * .5 }); q.rig = new Rig('giant'); q.rig.root.scale.set(T.s * T.w, T.s, T.s * T.w); q.rig.mesh.frustumCulled = false; const m = q.rig.mesh.material.clone(); m.color.set(T.c).multiplyScalar(1.15); q.rig.mesh.material = m; q.step = 0; this.root.add(q.rig.root); }
+    this.keys = [0.4, 2, 3.6, 5.2].map(p => lowpoly('giant', r => { for (let k = 0; k < 40; k++) r.walk(.0001, 2.6, 1e9); r.walk(1, 2.4, 1e9); }, p, .11)); this.H = this.keys.map(k => this.batch(k, 29)); for (let i = 0; i < 115; i++) { const z = Math.random() ** 1.5; this.unit({ far: 1, tall: 1.8, k: i % 4, s: 2.6 + z * 12, sp: rr(3, 5) + z * 3, u: i % 5 < 3 ? pick([-1, 1]) * rr(56, 160) : rr(-50, 50), v: 130 + z * 120 + rr(0, 60), lim: 112 + z * 74 + rr(0, 34), rim: 108 + z * 60 }); }
   }
-  onHit(q, p) { if (q.far) return; this.env.quake(.12 * Math.min(1.6, q.s / 5), p); sfx('giant', 3.4 / q.s ** .55); for (let i = 0; i < 10; i++) puff(p.x + rr(-1, 1) * q.s * .4, p.y + rr(-.5, .8) * q.s, p.z, q.s * rr(.3, .6), 1.8, 0xe8d8d0); }
-  onGone(q) { if (q.far) return; q.rig.root.visible = false; const [x, y, z] = ground(q.u, q.v); for (let i = 0; i < 14; i++) puff(x + rr(-1, 1) * q.s * .8, y + rr(0, 1) * q.s * .5, z + rr(0, 1.6) * q.s, q.s * rr(.4, .8), 2.4, 0xf0e8e4); }
+  onHit(q, p) { if (q.far && Math.random() < .6) { for (let i = 0; i < 3; i++) puff(p.x + rr(-1, 1) * q.s * .4, p.y, p.z, q.s * .4, 1.4, 0xe8d8d0); return; } this.env.quake(.12 * Math.min(1.6, q.s / 5), p); sfx('giant', 3.4 / q.s ** .55); for (let i = 0; i < 10; i++) puff(p.x + rr(-1, 1) * q.s * .4, p.y + rr(-.5, .8) * q.s, p.z, q.s * rr(.3, .6), 1.8, 0xe8d8d0); }
+  onGone(q) { if (q.rig) q.rig.root.visible = false; const [x, y, z] = ground(q.u, q.v); for (let i = 0; i < (q.far ? 4 : 14); i++) puff(x + rr(-1, 1) * q.s * .8, y + rr(0, 1) * q.s * .5, z + rr(0, 1.6) * q.s, q.s * rr(.4, .8), 2.4, 0xf0e8e4); }
   draw(q, dt, now) {
-    const [x, y, z] = ground(q.u, q.v); if (q.far) { const w = Math.sin(now * q.sp * 1.1 + q.ph); mat(x, y - .3 + Math.abs(w) * .1 * q.s, z, 0, Math.PI + Math.atan2(q.u, 200) * .6, w * .05, q.s); this.H[q.k].add(M); return; }
-    const r = q.rig, o = r.root, old = r.phase, v = q.st === 'come' && q.v > q.lim ? q.sp : 0; o.visible = true; o.position.set(x, y, z);
+    const [x, y, z] = ground(q.u, q.v); if (q.far) { const g = q.go ? 1 : .25, w = Math.sin(now * (q.go ? 9 * q.sp / (q.s + 3) : 1) + q.ph) * g, k = q.st === 'hit' ? ease(clamp(q.t / 1.2)) : 0; mat(x, y - .3 + Math.abs(w) * .1 * q.s - clamp((q.t - 1.5) / .9) * k * q.s * .5, z, -k * 1.5, Math.PI + Math.atan2(q.u, 200) * (q.wing ? 0 : .6), w * .07, q.s); this.H[q.k].add(M); return; }
+    const r = q.rig, o = r.root, old = r.phase, v = q.st === 'come' && q.go ? q.sp : 0; o.visible = true; o.position.set(x, y, z);
     if (q.st === 'hit') { const k = ease(clamp(q.t / 1.1)); o.rotation.set(-k * 1.5, Math.PI + (q.yaw || 0), 0, 'YXZ'); o.position.y -= clamp((q.t - 1.4) / 1) * q.s * .5; r.set(POSE.float(now), 6, dt); if (!q.dead && q.t > 1.05) { q.dead = 1; this.env.quake(.3 * Math.min(1.5, q.s / 6), o.position); sfx('stomp', .9); } }
     else { o.rotation.set(0, Math.PI + (q.yaw = Math.atan2(-q.u * .4, -80) - Math.PI || 0) * 0, 0); r.walk(dt, v / q.s * 1.5, 1); if (v && Math.floor(old / Math.PI) !== Math.floor(r.phase / Math.PI)) { this.env.quake(.028 * q.s, o.position); if (Math.random() < .6) sfx('stomp', clamp(q.s / 14, .1, .6)); for (let i = 0; i < 4; i++) puff(x + rr(-1, 1) * q.s * .4, y + .3, z, q.s * .3, 1.1, 0xa89878); } if (!v) r.set(q.t < 1.4 ? { ru: -2.6 + q.t, lu: -2.4 + q.t, tx: .1 + q.t * .3 } : { ru: -.8, lu: -.8, tx: .25 }, 8, dt); r.set({ hx: .28 }, 5, dt); }
     r.apply();
@@ -76,88 +84,85 @@ class Giants extends Mob {
   free() { super.free(); for (const q of this.U) if (q.rig) { this.root.remove(q.rig.root); q.rig.mesh.material.dispose(); } }
 }
 class Ufos extends Mob {
-  constructor(env) { super(env); this.b = this.batch('ufo', 90); this.a = this.batch(lowpoly('alien', r => r.set(POSE.tele(0), 99, 1), 0, .045), 46); for (let i = 0; i < 90; i++) this.unit({ s: rr(.7, 2), u: rr(-130, 130), v: rr(96, 230), h: rr(14, 62), sp: rr(3, 9), lim: 96 }); for (let i = 0; i < 46; i++) this.unit({ foot: 1, s: 1, tall: 1.2, u: rr(-80, 80), v: rr(100, 230), sp: rr(1.4, 2.4), lim: 100 }); }
-  move(q, dt, now) { if (q.foot) return super.move(q, dt); q.a = (q.a ?? rr(0, 6)) + dt * q.sp * .06; q.u += Math.cos(q.a) * q.sp * dt; q.v += Math.sin(q.a * 1.3) * q.sp * dt; q.u = clamp(q.u, -140, 140); q.v = clamp(q.v, 94, 240); if (Math.random() < dt * .02) this.env.strike(q); }
+  constructor(env) { super(env); this.b = this.batch('ufo', 90); this.a = this.batch(lowpoly('alien', r => r.set(POSE.tele(0), 99, 1), 0, .045), 46); for (let i = 0; i < 74; i++) this.unit({ s: rr(.7, 2), u: rr(-130, 130), v: rr(20, 220), h: rr(14, 58), sp: rr(5, 12), lim: 96 }); for (let i = 0; i < 46; i++) this.unit({ foot: 1, s: 1.5, tall: 1.2, u: i % 3 ? pick([-1, 1]) * rr(54, 90) : rr(-50, 50), v: rr(100, 200), sp: rr(3, 4.6), lim: 100 }); }
+  move(q, dt, now) { if (q.foot) return super.move(q, dt); q.a = (q.a ?? rr(0, 6)) + dt * q.sp * .06; q.u += Math.cos(q.a) * q.sp * dt; q.v += Math.sin(q.a * 1.3) * q.sp * dt; if (Math.abs(q.u) > 140) { q.u = clamp(q.u, -140, 140); q.a += 2; } const lo = 66 - front.k * 130; if (q.v < lo || q.v > 220) { q.v = clamp(q.v, lo, 220); q.a += 1.5; } if (Math.random() < dt * .02) this.env.strike(q); q.ray = (q.ray || 0) - dt; if (q.ray < -rr(4, 60) && q.h < 44) q.ray = 2.2; if (q.ray > 0) { q.a = 0; const [x, y, z] = ground(q.u, q.v); this.env.beam(new V3(x, y + q.h, z), new V3(x, y, z), 1.2 * q.s); if (Math.random() < dt * 20) spark(x + rr(-2, 2), y + rr(0, 2), z + rr(-2, 2), 0, rr(5, 12), 0, 0xa0ffd8, 1.2, .3, -2); } }
   onHit(q, p) { sfx(q.foot ? 'zap' : 'fall'); for (let i = 0; i < 20; i++) spark(p.x, p.y, p.z, rr(-6, 6), rr(-3, 6), rr(-6, 6), 0x90ffd0, rr(.4, 1), .3, 4); }
   draw(q, dt, now) { const [x, y, z] = ground(q.u, q.v), k = q.st === 'hit' ? q.t / this.dur || q.t : 0; if (q.foot) { mat(x, y + Math.abs(Math.sin(now * 5 + q.ph)) * .12 + k * 14, z, k * 4, Math.PI, Math.sin(now * 5 + q.ph) * .09, 1); this.a.add(M); return; } mat(x, y + q.h + Math.sin(now * 1.7 + q.ph) * .8 + k * k * 60, z, .1 + k * 6, now * .8 + q.ph, .1 + k * 3, q.s); this.b.add(M); }
 }
 class Cubs extends Mob {                         // 小さい怪獣（といっても9m）
-  constructor(env) { super(env); this.p = ['kaiju_body', 'kaiju_jaw', 'kaiju_tail'].map(n => this.batch(n, 8)); this.l = this.batch('kaiju_leg', 16); this.a = this.batch('kaiju_arm', 16); for (let i = 0; i < 8; i++) this.unit({ s: rr(.55, 1.25), tall: 9, sp: rr(3, 5), u: (i - 3.5) * 24, v: rr(110, 210), lim: 116 }); this.dur = 2; }
+  constructor(env) { super(env); this.p = ['kaiju_body', 'kaiju_jaw', 'kaiju_tail'].map(n => this.batch(n, 8)); this.l = this.batch('kaiju_leg', 16); this.a = this.batch('kaiju_arm', 16); for (let i = 0; i < 8; i++) this.unit({ s: rr(.55, 1.25), tall: 9, sp: rr(4, 6.5), u: (i - 3.5) * 26, v: rr(110, 180), lim: 108, rim: 102 }); this.dur = 2; }
   onHit(q, p) { sfx('giant', 1.5 / q.s); this.env.quake(.15, p); }
-  draw(q, dt, now) { const [x, y, z] = ground(q.u, q.v), k = q.st === 'hit' ? ease(clamp(q.t / 1.2)) : 0, w = now * q.sp * .9 / q.s + q.ph; M2.compose(new V3(x, y - (q.t > 1.3 && k ? (q.t - 1.3) * 6 : 0), z), Q2.setFromEuler(E.set(-k * 1.35, Math.PI, Math.sin(w) * .05, 'YXZ')), new V3(q.s, q.s, q.s)); drawKaiju(M2, w, .15 + .1 * Math.sin(now * 2), (n, m) => (n < 3 ? this.p[n] : n === 3 ? this.l : this.a).add(m)); }
+  draw(q, dt, now) { const [x, y, z] = ground(q.u, q.v), k = q.st === 'hit' ? ease(clamp(q.t / 1.2)) : 0, w = (q.wk = (q.wk || q.ph) + dt * (q.go ? q.sp : .4) * .9 / q.s); M2.compose(new V3(x, y - (q.t > 1.3 && k ? (q.t - 1.3) * 6 : 0), z), Q2.setFromEuler(E.set(-k * 1.35, Math.PI, Math.sin(w) * .05, 'YXZ')), new V3(q.s, q.s, q.s)); drawKaiju(M2, w, .15 + .1 * Math.sin(now * 2), (n, m) => (n < 3 ? this.p[n] : n === 3 ? this.l : this.a).add(m)); }
 }
 const K = new THREE.Matrix4(), K2 = new THREE.Matrix4();
 export function drawKaiju(base, w, jaw, put) {
   put(0, base); mat(0, 8.5, 1.3, jaw, 0, 0, 1, K); put(1, K2.multiplyMatrices(base, K)); mat(0, 3.75, -1.15, 0, Math.sin(w * .5) * .28, 0, 1, K); put(2, K2.multiplyMatrices(base, K));
   for (const s of [-1, 1]) { mat(s * 1.05, 3.95, -.1, -Math.sin(w) * s * .42, 0, 0, 1, K); put(3, K2.multiplyMatrices(base, K)); mat(s * 1.55, 6.85, .4, Math.sin(w) * s * .3 - .2, s * -.15, 0, 1, K); put(4, K2.multiplyMatrices(base, K)); }
 }
-class Hornets extends Mob {
-  constructor(env) { super(env); this.b = this.batch('hornet', 110); this.w = [1, -1].map(() => this.batch('hornetwing', 110)); MAT.wing.side = THREE.DoubleSide; this.dur = 1.6; for (let i = 0; i < 110; i++) this.unit({ s: rr(.8, 1.7), tall: .2, ring: rr(6, 60), h: rr(2, 26), a: rr(0, 6.28), sp: rr(9, 17), cu: rr(-70, 70), cv: rr(100, 190) }); }
-  move(q, dt, now) {
-    if (q.dive) { const p = lp(); const [tx, tz] = [p.x, p.z], [x, , z] = ground(q.u, q.v); const d = Math.hypot(tx - x, tz - z); q.dv = (q.dv || 0) + dt; q.u += (tx - x) / Math.max(1, d) * 11 * dt; q.v += (tz - z) / Math.max(1, d) * 11 * dt; q.h += (1.5 + Math.sin(now * 6) * .3 - q.h) * dt * 2.5; if (d < 1.1) { this.env.sting(q); q.dive = 0; } if (q.dv > 9) q.dive = q.dv = 0; return; }
-    q.a += q.sp / q.ring * dt; const tu = q.cu + Math.cos(q.a) * q.ring, tv = q.cv + Math.sin(q.a) * q.ring * .6; q.pu = q.u; q.pv = q.v; q.u += (tu - q.u) * Math.min(1, dt * 1.4); q.v += (tv - q.v) * Math.min(1, dt * 1.4); q.hh ??= q.h; q.h += (q.hh + Math.sin(now * 1.3 + q.ph) * 3 - q.h) * dt; 
-  }
-  onHit(q, p) { if (Math.random() < .5) sfx('miss'); q.dive = 0; }
-  draw(q, dt, now) { const [x, y, z] = ground(q.u, q.v), k = q.st === 'hit' ? q.t : 0, ry = q.dive ? Math.atan2(lp().x - x, lp().z - z) : Math.atan2(q.u - (q.pu ?? q.u), q.v - (q.pv ?? q.v)); mat(x, y + q.h - k * k * 5 + (k ? 0 : Math.sin(now * 7 + q.ph) * .12), z, k * 5, ry, k * 3, q.s, M2); this.b.add(M2); [1, -1].forEach((s, i) => { mat(s * .16, .38, 0, 0, 0, s * (Math.sin(now * 90 + q.ph) * .7 + .15), 1, K); K.scale(S.set(s, 1, 1)); this.w[i].add(K.premultiply(M2)); }); }
-  }
-class Tripods extends Mob {
-  constructor(env) { super(env); const n = this.n = 24; this.b = this.batch('mecha_body', n, true); this.p = this.batch('mecha_up', n * 3); this.l = this.batch('mecha_low', n * 3); this.dur = 1.7; for (let i = 0; i < n; i++) this.unit({ s: rr(.8, 1.9), tall: 7, sp: rr(2.6, 4.4), u: rr(-120, 120), v: rr(100, 230), lim: rr(104, 130) }); }
-  onHit(q, p) { sfx('zap'); for (let i = 0; i < 26; i++) spark(p.x, p.y, p.z, rr(-7, 7), rr(-2, 9), rr(-7, 7), i % 2 ? 0x90c8ff : 0xffc060, rr(.4, 1.1), .28, 9); }
-  onGone(q) { const [x, y, z] = ground(q.u, q.v); this.env.quake(.08, { x, z }); for (let i = 0; i < 8; i++) puff(x + rr(-3, 3), y + rr(0, 2), z + rr(-3, 3), rr(1.5, 3), 2, 0x3a3634); }
-  draw(q, dt, now) {
-    const [x, y, z] = ground(q.u, q.v), k = q.st === 'hit' ? ease(clamp(q.t / 1.3)) : 0, w = now * q.sp * .9 / q.s + q.ph, H = 5.6 * (1 - k * .82); mat(x, y + (H + Math.sin(w * 2) * .15) * q.s, z, k * .5 + .1, Math.PI, Math.sin(w) * .06 + k * .3, q.s, M2); this.b.add(M2);
-    for (let i = 0; i < 3; i++) { const a = i * 2.094 + .4, st = Math.max(0, Math.sin(w + i * 2.094)), up = .15 + st * .25 - k * .6; mat(Math.sin(a) * .9, -.3, Math.cos(a) * .9, up, a, 0, 1, K); this.p.add(K2.multiplyMatrices(M2, K)); K.multiply(mat(0, 2.1, 1.0, -up + .05 - k * .9, 0, 0, 1.28)); this.l.add(K2.multiplyMatrices(M2, K)); }
-    if (!k && Math.random() < dt * .3) { const p = new V3(x, y + H * q.s, z); this.env.tracer(p); }
-  }
-}
 class Parade extends Mob {                      // がいこつの行列と、ひとだま
-  constructor(env) { super(env); this.b = this.batch('gaikotsu', 210); for (let i = 0; i < 210; i++) { const l = i % 6; this.unit({ s: rr(1.6, 2.8), tall: 1.7, sp: rr(1.4, 2.2), u: (l - 2.5) * 17 + rr(-5, 5), v: rr(100, 236), lim: rr(98, 108) }); } }
+  constructor(env) { super(env); this.b = this.batch('gaikotsu', 210); for (let i = 0; i < 210; i++) { const l = i % 10; this.unit({ s: rr(1.6, 2.8), tall: 1.7, sp: rr(2.6, 4), u: (l - 4.5) * 20 + rr(-5, 5), v: rr(100, 236), lim: rr(98, 108) }); } }
   onHit(q, p) { for (let i = 0; i < 12; i++) spark(p.x, p.y, p.z, rr(-1, 1), rr(1, 4), rr(-1, 1), 0xffd890, rr(.8, 1.8), .2, -1.5); }
   draw(q, dt, now) { const [x, y, z] = ground(q.u, q.v), w = Math.sin(now * 5 + q.ph), k = q.st === 'hit' ? q.t / 1.2 : 0; mat(x, y + Math.abs(w) * .09 * q.s + k * 3, z, .06, Math.PI, w * .1, q.s * (1 - k)); this.b.add(M); if (Math.random() < dt * .9) spark(x + rr(-1, 1), y + rr(1.5, 5), z, rr(-.3, .3), rr(.2, .8), 0, 0x4a90ff, rr(.8, 1.6), rr(.4, .9), -.3); }
 }
-class Rocks extends Mob {                       // 降ってくる隕石
-  constructor(env) { super(env); this.b = this.batch('meteor', 26); this.dur = .5; for (let i = 0; i < 26; i++) this.drop(this.unit({ s: 1, tall: 0 }), rr(0, 1)); }
-  drop(q, k = 0) { q.tu = rr(-150, 150); q.tv = rr(110, 300); q.T = rr(3.5, 6); q.k = k; q.s = rr(1.6, 5); q.du = rr(-60, 60); q.t = 0; q.v = 200; return q; }
-  move(q, dt) { q.k += dt / q.T; const r = 1 - q.k; q.u = q.tu + q.du * r; q.v = q.tv + 90 * r; q.h = 230 * r; if (q.k >= 1) { const [x, y, z] = ground(q.u, q.v); this.env.quake(.05 * q.s, { x, z }); if (Math.random() < .5) sfx('boom', .35); for (let i = 0; i < 9; i++) puff(x + rr(-3, 3), y + rr(0, 4), z + rr(-3, 3), rr(2, 5), 2.4, i % 3 ? 0x5a4038 : 0xe08040); for (let i = 0; i < 26; i++) spark(x, y + 1, z, rr(-14, 14), rr(6, 24), rr(-14, 14), 0xff9040, rr(.6, 1.4), .7, 14); this.drop(q); } }
-  back(q) { q.st = 'come'; this.drop(q); }
-  onHit(q, p) { sfx('boom', .5); for (let i = 0; i < 40; i++) spark(p.x, p.y, p.z, rr(-24, 24), rr(-16, 24), rr(-24, 24), i % 2 ? 0xffd080 : 0xff7030, rr(.6, 1.5), .9, 6, .6); }
-  draw(q, dt, now) { if (q.st === 'hit') return; const [x, y, z] = ground(q.u, q.v); mat(x, y + q.h, z, now * 1.4 + q.ph, q.ph, now, q.s); this.b.add(M); for (let i = 0; i < 2; i++) spark(x + rr(-1, 1) * q.s * .5, y + q.h + q.s, z + rr(0, 2), 0, 7, 9, i ? 0xff8030 : 0xffd070, rr(.3, .8), q.s * rr(.8, 1.3), 0); }
+class Melons extends Mob {                      // スイカ軍：ふってくる・ころがる・歩く
+  constructor(env) {
+    super(env); this.m = this.batch('suika', 16); this.f = this.batch('suikaface', 34); this.b = this.batch('suikahei', 64); this.dur = .9;
+    for (let i = 0; i < 16; i++) this.drop(this.unit({ fall: 1, s: 1, tall: 0 }), rr(0, 1)); for (let i = 0; i < 34; i++) { const R = rr(1.4, 4.6); this.unit({ ball: 1, R, s: R, tall: 2, sp: rr(8, 15), rl: rr(0, 6), lim: 98 + R, rim: 97 + R }); } for (let i = 0; i < 64; i++) this.unit({ s: rr(1.5, 3), tall: 1.6, sp: rr(3, 5), u: i % 3 ? pick([-1, 1]) * rr(54, 110) : rr(-50, 50), v: rr(100, 190), lim: rr(99, 108) });
+  }
+  drop(q, k = 0) { q.tu = pick([-1, 1]) * rr(20, 140); q.tv = Math.abs(q.tu) > 56 ? rr(10, 240) : rr(106, 240); q.T = rr(3, 5.5); q.k = k; q.R = rr(1.6, 5); q.du = rr(-50, 50); q.t = 0; return q; }
+  move(q, dt, now) {
+    if (!q.fall) { super.move(q, dt, now); if (q.ball && q.go) q.rl += q.sp * dt / q.R; return; } q.k += dt / q.T; const r = 1 - q.k; q.u = q.tu + q.du * r; q.v = q.tv + 110 * r; q.h = 210 * r;
+    if (q.k >= 1) { const [x, y, z] = ground(q.u, q.v); this.env.quake(.05 * q.R, { x, z }); if (Math.random() < .4) sfx('splat', .8); juice(x, y + 1, z, q.R); this.drop(q); }
+  }
+  at(q) { const [x, y, z] = ground(q.u, q.v); return wv(new V3(x, y + (q.h || 0) + (q.R || q.s), z)); }
+  back(q) { if (q.fall) { q.st = 'come'; this.drop(q); } else super.back(q); }
+  onHit(q, p) { sfx('splat', .9); juice(p.x, p.y, p.z, q.R || q.s * .8); }
+  draw(q, dt, now) {
+    const [x, y, z] = ground(q.u, q.v); if (q.fall || q.ball) { if (q.st === 'hit') return; const s = q.R / .17; Q.setFromEuler(E.set(q.fall ? now * 1.6 + q.ph : -q.rl, Math.PI, 0, 'YXZ')); P.set(0, -.165 * s, 0).applyQuaternion(Q).add(S.set(x, y + (q.h || 0) + q.R, z)); M.compose(P, Q, S.setScalar(s)); (q.fall ? this.m : this.f).add(M); if (q.fall) for (let i = 0; i < 2; i++) spark(x + rr(-.5, .5) * q.R, y + q.h + q.R * 2, z + rr(0, 2), 0, 7, 9, i ? 0xff5040 : 0xa0ff70, rr(.3, .7), q.R * rr(.6, 1), 0); return; }
+    const w = Math.sin(now * (q.go ? 8 : 5) + q.ph), k = q.st === 'hit' ? q.t / .9 : 0; mat(x, y + Math.abs(w) * .16 * q.s + k * 5, z, k * 7, Math.PI, w * .16, q.s * (1 - k * .5)); this.b.add(M);
+  }
 }
-class Army extends Mob {                        // 影の兵。いちめんに
-  constructor(env) { super(env); this.b = this.batch('kage', 330); for (let i = 0; i < 330; i++) { const side = i % 5 === 0 ? 1 : 0; this.unit({ s: rr(1.1, 1.6), tall: 1.8, sp: rr(1.3, 2.4), u: side ? (i % 2 ? 1 : -1) * rr(40, 90) : rr(-90, 90), v: side ? rr(80, 120) : rr(100, 230), lim: rr(94, 112) }); } this.dur = .9; }
-  onHit(q, p) { if (Math.random() < .5) for (let i = 0; i < 5; i++) spark(p.x + rr(-.3, .3), p.y + rr(-1, 1), p.z, rr(-.5, .5), rr(1, 3), rr(-.5, .5), 0xffe0a0, rr(.4, 1), .16, -1); puff(p.x, p.y, p.z, 1.3, 1, 0x0c0810); }
-  back(q) { q.st = 'come'; q.u = rr(-100, 100); q.v = rr(110, 236); q.t = 0; q.fade = 0; }
-  draw(q, dt, now) { const [x, y, z] = ground(q.u, q.v), w = Math.sin(now * 4.4 + q.ph), k = q.st === 'hit' ? q.t / .9 : 0; mat(x, y + Math.abs(w) * .06 - k * .2 - (1 - (q.fade ?? 1)) * 2.4, z, .05, Math.PI + clamp(q.u * .01, -.6, .6), w * .06, q.s); M.scale(S.set(1 - k * .8, 1 + k * .7, 1 - k * .8)); this.b.add(M); }
+export const juice = (x, y, z, k) => { for (let i = 0; i < 16; i++) spark(x, y, z, rr(-7, 7) * k ** .5, rr(2, 11) * k ** .5, rr(-7, 7) * k ** .5, i % 5 ? 0xff3848 : i % 2 ? 0x60d050 : 0x181010, rr(.5, 1.1), rr(.3, .7) * k ** .6, 11); for (let i = 0; i < 4; i++) puff(x + rr(-1, 1) * k, y + rr(0, 1) * k, z + rr(-1, 1) * k, k * rr(.5, .9), 1.1, 0xf06070); };
+const TZ = [0xff6a8a, 0x6ab8ff, 0xffe05a, 0x8ae07a, 0xffffff, 0xc08aff].map(c => new THREE.Color(c));
+class Milky extends Mob {                       // 天の川から おりてくる 星の牛・かささぎ・短冊
+  constructor(env) {
+    super(env); this.c = this.batch('ushi', 40); this.z = this.batch('tanzaku', 90); this.k = this.batch('kasasagi', 30); this.w = [1, -1].map(() => this.batch('kasa_wing', 30)); this.dur = 1.6; MAT.cloth.side = THREE.DoubleSide;
+    for (let i = 0; i < 40; i++) this.unit({ s: rr(1.5, 3.2), tall: 1.5, sp: rr(7, 11), u: i % 5 < 3 ? pick([-1, 1]) * rr(54, 100) : rr(-34, 34), v: rr(100, 220), lim: rr(99, 110) }); for (let i = 0; i < 90; i++) this.unit({ z: 1, s: rr(1.2, 3.4), tall: 0, sp: rr(1, 3), u: rr(-120, 120), v: rr(20, 200), h: rr(6, 60), c: TZ[i % 6], far: 1 }); for (let i = 0; i < 30; i++) this.unit({ b: 1, s: rr(2, 3.4), tall: 0, sp: rr(8, 14), ring: rr(20, 90), a: rr(0, 6.28), h: rr(14, 48), far: 1 });
+    const n = 40, p = [], uv = [], ix = []; for (let i = 0; i <= n; i++) { const t = i / n, x = Math.sin(t * 5) * 26 * (1 - t * .4), y = 2 + t * t * 260, z = 112 + t * 190, w = 13 + t * 46; p.push(x - w, y + w * .1, z, x + w, y, z); uv.push(0, t * 6, 1, t * 6); if (i < n) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); this.riv = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 q; void main(){ q=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform float t; varying vec2 q; float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); } void main(){ vec2 p=vec2(q.x*5.,q.y*4.+t*.9); float e=sin(q.x*3.1416); float w=ns(p+ns(p*1.7)*1.5)*.6+ns(p*3.)*.4; vec2 c=vec2(q.x*26.,q.y*16.+t*3.); vec2 f=fract(c)-.5; float s=step(.86,h(floor(c)))*smoothstep(.34,.0,length(f))*(.5+.5*sin(t*5.+h(floor(c))*40.)); vec3 k=mix(vec3(.12,.16,.5),vec3(.62,.72,1.),w); gl_FragColor=vec4(k*pow(e,1.4)*w*.75+vec3(1.,.95,.8)*s*e*1.7,1.)*smoothstep(0.,.25,q.y)*smoothstep(6.,3.6,q.y); }' })); this.riv.frustumCulled = false; this.riv.renderOrder = 2; this.root.add(this.riv);
+  }
+  move(q, dt, now) { if (q.z) { q.u += Math.sin(now * .5 + q.ph) * q.sp * dt; q.h += Math.sin(now * .8 + q.ph * 2) * dt * 2 - dt * .3; if (q.h < 3) q.h = 55; return; } if (q.b) { q.a += q.sp / q.ring * dt; q.u = Math.cos(q.a) * q.ring; q.v = 110 + Math.sin(q.a) * q.ring * .8; return; } super.move(q, dt, now); }
+  onHit(q, p) { for (let i = 0; i < 12; i++) spark(p.x, p.y, p.z, rr(-5, 5), rr(0, 8), rr(-5, 5), i % 2 ? 0xffe890 : 0x90b0ff, rr(.6, 1.4), .35, 3); if (!q.far && Math.random() < .5) sfx('moo', rr(.9, 1.2)); }
+  draw(q, dt, now) {
+    this.riv.material.uniforms.t.value = now; const [x, y, z] = ground(q.u, q.v), k = q.st === 'hit' ? q.t / 1.6 : 0; if (q.z) { mat(x, y + q.h + k * 30, z, Math.sin(now * 2 + q.ph) * .5, now * .7 + q.ph, Math.sin(now * 1.3 + q.ph) * .5, q.s * (1 - k)); this.z.add(M, q.c); return; }
+    if (q.b) { const a = -q.a; mat(x, y + q.h + Math.sin(now + q.ph) * 3, z, 0, Math.atan2(-Math.sin(q.a), Math.cos(q.a) * .8), .25, q.s * (1 - k), M2); this.k.add(M2); [1, -1].forEach((s, i) => { mat(s * .05, .03, 0, 0, 0, s * Math.sin(now * 11 + q.ph) * .8, 1, K); K.scale(S.set(s, 1, 1)); this.w[i].add(K.premultiply(M2)); }); void a; return; }
+    const w = now * (q.go ? 9 : 2) + q.ph; mat(x, y + Math.abs(Math.sin(w)) * .16 * q.s + k * k * 50, z, Math.sin(w * 2) * (q.go ? .1 : .02) - k * 2, Math.PI, 0, q.s * (1 - k * .6)); this.c.add(M); if (q.go && Math.random() < dt * 2) spark(x + rr(-1, 1), y + rr(.5, 2) * q.s, z + 1, 0, 1, 2, 0xffe890, .9, .3, 0);
+  }
+  free() { super.free(); this.root.remove(this.riv); this.riv.geometry.dispose(); this.riv.material.dispose(); }
 }
-
 /* ---------- 首・足：ふしをつないで、うねらせる ---------- */
 export class Chains {
   constructor(root, seg, n, m, size) { this.b = new Batch(root, seg, n * m); this.n = n; this.m = m; this.size = size; }
   // f(i, s) → V3（根もと s=0、先 s=1）。w(s)=太さ
   draw(f, w, each) {
-    this.b.begin(); const X = new V3(), Y = new V3(), Z = new V3(), F = new V3(0, 0, -1), a = new V3(), c = new V3();
+    this.b.begin(); const X = new V3(), Y = new V3(), Z = new V3(), F = this.F || new V3(0, 0, -1), a = new V3(), c = new V3();
     for (let i = 0; i < this.n; i++) for (let j = 0; j < this.m; j++) { const s = (j + .5) / this.m; a.copy(f(i, s - .5 / this.m)); c.copy(f(i, s + .5 / this.m)); Y.copy(c).sub(a); const L = Y.length() || 1; Y.divideScalar(L); X.crossVectors(Y, F).normalize(); Z.crossVectors(X, Y); const r = w(s, i); if (r <= 0) continue; M.makeBasis(X.multiplyScalar(r), Y.multiplyScalar(L * .98), Z.multiplyScalar(r)); M.setPosition(a.add(c).multiplyScalar(.5)); this.b.add(M); }
     this.b.end();
   }
   free() { this.b.free(); }
 }
 const bezier = (a, b, c, d, t, o = new V3()) => { const k = 1 - t; return o.set(0, 0, 0).addScaledVector(a, k * k * k).addScaledVector(b, 3 * k * k * t).addScaledVector(c, 3 * k * t * t).addScaledVector(d, t * t * t); };
-class Heads extends Mob {                       // ヤマタノオロチ
-  constructor(env) {
-    super(env); this.dur = 1e9; this.g = new THREE.Group(); this.root.add(this.g); this.c = new Chains(this.g, 'orochi_seg', 8, 30, 1); this.h = Array.from({ length: 8 }, () => { const h = model('orochi_head', this.g), j = model('orochi_jaw', h); j.position.set(0, -.28, -.1); h.userData.j = j; h.scale.setScalar(3.4); return h; });
-    for (let i = 0; i < 8; i++) this.unit({ i, s: 1, u: (i - 3.5) * 15, v: 132 + Math.abs(i - 3.5) * 5, up: 0, sleep: 0, hp: 3, delay: i * .55 }); this.B0 = new V3(); this.rise = 0;
-  }
-  pts(q, now) { const [bx, by, bz] = ground((q.i - 3.5) * 6.5, 170), t = now * .7 + q.ph, up = q.up, sl = q.sleep, [hx, hy, hz] = ground(q.u + Math.sin(t) * 5, q.v + Math.cos(t * .8) * 4 - sl * 14); const H = hy + (22 + 6 * Math.sin(t * 1.3 + q.i) + (q.i % 3) * 5) * (1 - sl) * up + 2.6 + (1 - up) * -26; q.p ??= [0, 1, 2, 3].map(() => new V3()); q.p[0].set(bx, by - 8, bz); q.p[1].set(bx * .7 + hx * .3, by + 46 * up * (1 - sl * .55), bz + 14); q.p[2].set(hx + Math.cos(t) * 6, H + 16 * (1 - sl) * up, hz + 24); q.p[3].set(hx, H - (q.bite || 0) * (H - hy - 4), hz - (q.bite || 0) * 22); return q.p; }
-  at(q) { return wv((q.p ? q.p[3] : new V3(...ground(q.u, q.v))).clone()); }
-  hit(q) { if (q.st !== 'come' || q.sleep > .5) return; q.hp--; q.gulp = 1; sfx('eat'); if (q.hp <= 0) { q.drop = 1; q.hp = 3; q.nap = this.env.refill() ? rr(9, 15) : 1e9; } }
-  alive() { const a = this.U.filter(q => q.sleep < .4); return a.length ? a : this.U; }
-  flee() { this.U.forEach(q => { q.drop = 1; q.nap = 1e9; }); }
-  update(dt, now) {
-    this.rise += dt; for (const q of this.U) { q.u0 ??= q.u; q.v0 ??= q.v; { const k = Math.min(1, dt * (q.goal ? 3.4 : 1)), G = q.goal || [q.u0, q.v0]; q.u += (G[0] - q.u) * k; q.v += (G[1] - q.v) * k; } q.t += dt; q.up += ((this.rise > q.delay ? 1 : 0) - q.up) * dt * .9; if (q.drop) { q.sleep = Math.min(1, q.sleep + dt * .7); q.nap -= dt; if (q.nap < 0) q.drop = 0; } else q.sleep = Math.max(0, q.sleep - dt * .5); q.gulp = Math.max(0, (q.gulp || 0) - dt); q.bite = q.bt > 0 ? Math.sin(Math.PI * clamp(1 - (q.bt -= dt) / 1.2)) : 0; this.pts(q, now); }
-    this.c.draw((i, s) => bezier(...this.U[i].p, Math.min(1, s), new V3()), s => 3.1 * (1 - s * .42) * (s > .97 ? .8 : 1));
-    this.U.forEach((q, i) => { const h = this.h[i], a = bezier(...q.p, .93, P.clone()), b = q.p[3]; h.position.copy(b); const y = Math.atan2(b.x - a.x, b.z - a.z), pl = lp(); let w = Math.atan2(pl.x - b.x, pl.z - b.z); h.rotation.set(q.sleep > .3 ? .15 : .35 + Math.sin(now + i) * .12 + q.bite * .5, w + Math.sin(now * .6 + i) * .25, 0, 'YXZ'); h.userData.j.rotation.x = .1 + (1 - q.sleep) * (.35 + .25 * Math.sin(now * 1.4 + i * 2) + q.gulp * .4 + q.bite * .4); if (q.sleep > .8 && Math.random() < dt) puff(b.x, b.y + 4, b.z, 1.4, 1.8, 0xc8d8e8); });
-  }
-  free() { this.c.free(); this.root.remove(this.g); }
+// 空を およぐ 竜の 頭：chain の 先に つける
+const headAt = (h, a, b, jaw, roll = 0) => { h.position.copy(b); h.rotation.set(-Math.asin(clamp((b.y - a.y) / (a.distanceTo(b) || 1), -1, 1)), Math.atan2(b.x - a.x, b.z - a.z), roll, 'YXZ'); h.userData.j.rotation.x = jaw; };
+const ryuHead = (g, s) => { const h = model('ryu_head', g), j = model('ryu_jaw', h); j.position.set(0, -.2, -.1); h.userData.j = j; h.scale.setScalar(s); h.traverse(o => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } }); return h; };
+class Ryus extends Mob {                        // 子竜の 群れ。村の上を およぐ
+  constructor(env) { super(env); this.g = new THREE.Group(); this.root.add(this.g); this.N = env.lite ? 6 : 9; this.c = new Chains(this.g, 'ryu_seg', this.N, 15, 1); this.c.F = new V3(0, -1, .3); this.h = Array.from({ length: this.N }, () => ryuHead(this.g, 1.5)); this.dur = 1.5; for (let i = 0; i < this.N; i++) this.unit({ i, s: 1, tall: 0, u: 0, v: 130, sp: rr(.28, .42), r: rr(34, 78), y0: rr(18, 46), ph: i * 6.283 / this.N + rr(-.2, .2), d: i % 2 ? 1 : -1, far: 1 }); }
+  p(q, t, o) { const a = q.ph + t * q.sp * q.d, c = 128 - front.k * 66 * (.4 + .6 * (q.i % 3) / 2); o.set(Math.sin(a) * q.r * 1.25, q.y0 + Math.sin(a * 3 + q.ph) * 8 + Math.sin(t * 1.6 + q.ph) * 3, c + Math.cos(a) * q.r * .8); const g = ground(o.x, o.z)[1]; o.y += g - (q.st === 'hit' ? (q.t / 1.5) ** 2 * q.y0 : 0); return o; }
+  at(q) { return wv(this.p(q, this.now || 0, new V3())); }
+  onHit(q) { sfx('roar', 'ryu'); const p = this.p(q, this.now, new V3()); for (let i = 0; i < 24; i++) spark(p.x, p.y, p.z, rr(-9, 9), rr(-4, 9), rr(-9, 9), i % 2 ? 0xffd060 : 0x50e0b0, rr(.5, 1.2), .6, 3); }
+  update(dt, now) { this.now = now; super.update(dt, now); const L = .052 * 15, A = new V3(), B = new V3(); this.c.draw((i, s) => this.p(this.U[i], now - s * L * 2.6, new V3()), (s, i) => this.U[i].st === 'gone' ? 0 : 1.25 * Math.sin(Math.PI * Math.min(1, .28 + s * .72)) ** .7); this.U.forEach((q, i) => { this.h[i].visible = q.st !== 'gone'; headAt(this.h[i], this.p(q, now - .1, A), this.p(q, now + .03, B), .25 + .2 * Math.sin(now * 2 + i)); }); }
+  move() {} draw() {} back(q) { q.st = 'come'; }
+  free() { super.free(); this.c.free(); this.root.remove(this.g); }
 }
 class Tako extends Mob {
   constructor(env) { super(env); this.g = new THREE.Group(); this.root.add(this.g); this.c = new Chains(this.g, 'tako_seg', 8, 36, 1); this.head = model('tako_head', this.g); this.rise = 0; for (let i = 0; i < 8; i++) this.unit({ i, u: (i - 3.5) * 17 + (i % 2 ? 4 : -4), v: 82 + (i % 3) * 7, hp: 3, cur: 0, cool: 0 }); this.lift = 0; }
@@ -196,28 +201,37 @@ class BossKaiju extends Boss {
   mouth() { return wv(new V3(0, 8.6, 2.6).multiplyScalar(5.6).applyQuaternion(this.g.quaternion).add(this.g.position)); }
   step(dt, now, k, d) { const mv = this.want > this.go, [x, y, z] = ground(this.u, this.v - 40 * k), ow = this.w; if (mv) this.w += dt * 1.5; this.g.position.set(x, y - (1 - k) * 58 - ease(clamp(d * 1.5 - .6)) * 26, z); this.g.scale.setScalar(5.6); this.g.rotation.set(ease(clamp(d * 1.5)) * .5 + .02 * Math.sin(now), Math.PI + Math.sin(now * .35) * .16, Math.sin(this.w) * .035 + ease(clamp(d * 1.5)) * .9); const n = [0, 0, 0, 0, 0]; drawKaiju(this.I, this.w + Math.sin(now * .8) * .15, .2 + this.ray * .45 + Math.max(0, Math.sin(now * .9)) * .12, (i, m) => { const o = this.p[i][n[i]++]; o.matrix.copy(m); }); if (mv && Math.floor(ow / Math.PI) !== Math.floor(this.w / Math.PI)) { this.env.quake(.65, this.env.player()); sfx('stomp', 1); } MAT.spine.emissiveIntensity = this.ray * 3.2 + .25 + .15 * Math.sin(now * 3); }
 }
-class BossQueen extends Boss {
-  constructor(env) { super(env, 0, 196); this.b = model('hornet', this.g); this.w = [1, -1].map(s => { const w = model('hornetwing', this.g); w.scale.x = s; w.position.set(s * .16, .38, 0); return w; }); this.H = 0; this.g.scale.setScalar(15); }
-  step(dt, now, k, d) { const [x, y, z] = ground(this.u + Math.sin(now * .5) * 26, this.v - 52 * k); this.g.position.set(x, y + 16 + 22 * k + Math.sin(now * 1.7) * 3 + (1 - k) * -30 + d * d * 220, z + d * d * 260); this.g.rotation.set(-.12, Math.PI + Math.cos(now * .5) * -.35 + d * 9, 0); const f = Math.sin(now * 70) * .75 + .15; this.w[0].rotation.z = f; this.w[1].rotation.z = -f; }
-}
-class BossFort extends Boss {
-  constructor(env) { super(env, 0, 222); this.b = model('fortress', this.g); this.b.scale.setScalar(1.75); this.b.rotation.y = 0; this.L = Array.from({ length: 6 }, (_, i) => { const u = model('mecha_up', this.g), l = model('mecha_low', u); u.scale.setScalar(8); l.position.set(0, 2.1, 1); u.rotation.order = 'YXZ'; return [u, l, i]; }); this.H = 0; this.w = 0; }
-  step(dt, now, k, d) { const mv = this.want > this.go, [x, y, z] = ground(this.u, this.v - 44 * k); if (mv) this.w += dt * 1.6; const drop = ease(clamp(d * 1.6)); this.g.position.set(x, y + 30 - (1 - k) * 40 - drop * 25 + Math.sin(this.w * 2) * .7, z); this.g.rotation.set(.06 + drop * .16, Math.PI, drop * .12); for (const [u, l, i] of this.L) { const a = (i + .5) / 6 * 6.283, st = Math.max(0, Math.sin(this.w + i * 2.1)) * (mv ? 1 : 0); u.position.set(Math.sin(a) * 20, -3, Math.cos(a) * 20); u.rotation.set(.35 + st * .2 - drop * .7, a, 0); l.rotation.x = -.35 - st * .2 - drop * .7; } if (mv && Math.sin(this.w * 2) > .97) this.env.quake(.4, this.env.player()); if (d > .1 && Math.random() < dt * 20) puff(x + rr(-20, 20), this.g.position.y + rr(-6, 16), z - 18, rr(5, 9), 3, 0x2a2624); }
-}
 class BossDokuro extends Boss {
   constructor(env) { super(env, 2, 196); this.g.scale.setScalar(6.2); model('ribcage', this.g); this.sk = model('skull', this.g); this.sk.position.set(0, 6.9, .1); this.sk.scale.setScalar(1.25); this.j = model('skulljaw', this.sk); this.j.position.set(0, -.12, .02); this.A = [1, -1].map(s => { const a = model('bonearm', this.g), h = model('bonehand', a); a.position.set(s * 1.75, 5.4, .1); h.position.y = -3; h.scale.setScalar(1.25); a.rotation.order = h.rotation.order = 'YXZ'; return [a, h, s]; }); this.H = 40; this.g.traverse(o => { if (o.isMesh) o.castShadow = false; }); }
   step(dt, now, k, d) { const [x, y, z] = ground(this.u, this.v - 34 * k); this.g.position.set(x, y - 8 - (1 - k) * 56 + d * 30, z); this.g.rotation.set(.3 + Math.sin(now * .7) * .04, Math.PI + Math.sin(now * .3) * .12, 0); this.sk.rotation.set(-.12 + Math.sin(now * .9) * .07, Math.sin(now * .5) * .3, Math.sin(now * 1.1) * .08); this.j.rotation.x = .1 + Math.max(0, Math.sin(now * 7)) * .22 * (Math.sin(now * .8) > .2 ? 1 : .2); for (const [a, h, s] of this.A) { const w = Math.sin(now * .8 + s); a.rotation.set(-1.25 + w * .3, s * .35, s * .12); h.rotation.set(-.35 - w * .35, 0, 0); } if (d) this.g.scale.setScalar(6.2 * (1 - d * .5)); if (Math.random() < dt * (10 + d * 60)) spark(x + rr(-16, 16), y + rr(4, 46), z - 5, 0, rr(2, 6), 0, d ? 0xffe0a0 : 0x5aa0ff, rr(1, 2.4), rr(1, 2.4), -1); }
 }
-class BossMeteor extends Boss {
-  constructor(env) { super(env, 0, 330); this.m = model('meteor', this.g); this.m.children.forEach(c => { c.material = MAT.meteor.clone(); c.material.fog = false; c.castShadow = false; }); this.H = 0; const c = document.createElement('canvas'); c.width = c.height = 128; const q = c.getContext('2d'), r = q.createRadialGradient(64, 64, 20, 64, 64, 64); r.addColorStop(0, '#ffb060'); r.addColorStop(.35, '#ff6a2090'); r.addColorStop(1, '#0000'); q.fillStyle = r; q.fillRect(0, 0, 128, 128); this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); this.g.add(this.halo); }
-  step(dt, now, k, d) { const z0 = 330, h = 330 - 175 * k - (this.fall || 0) * 40, s = 62 + 26 * k; this.g.visible = d < .1; this.g.position.set(0, h, z0 - 40 * k); this.m.scale.setScalar(s * (1 + this.flash * .03)); this.m.rotation.set(now * .06, now * .04, 0); this.halo.scale.setScalar(s * (3.1 + .15 * Math.sin(now * 5))); for (let i = 0; i < 3 && d < .1; i++) { const a = rr(0, 6.28); spark(Math.cos(a) * s * .7, h + Math.sin(a) * s * .7, z0 - 60, Math.cos(a) * 12, 26, 30, i ? 0xff7028 : 0xffc060, rr(.8, 1.6), rr(5, 10), 0); } }
+class BossPair extends Boss {                    // 織姫と 彦星（27m）。手をつないで おりてくる
+  constructor(env) { super(env, 0, 176); this.r = ['orihime', 'hikoboshi'].map((n, i) => { const r = new Rig(n); r.root.scale.setScalar(16.5); r.mesh.frustumCulled = false; r.mesh.castShadow = false; r.mesh.material = r.mesh.material.clone(); this.g.add(r.root); r.sd = i ? 1 : -1; return r; }); this.H = 18; this.side = 0; }
+  aim() { const r = this.r[this.side]; return wv(new V3(r.root.position.x * -1, this.H, 0).add(this.g.position)); }
+  step(dt, now, k, d) { const [x, y, z] = ground(this.u, this.v - 44 * k); this.g.position.set(x, y + 5 + (1 - k) * 90 + d * d * 240, z); this.g.rotation.set(0, Math.PI, 0); if (!d && now - (this.sw || 0) > 5) { this.sw = now; this.side ^= 1; } const gap = 13 - 8.6 * ease(clamp(d * 2)) + (1 - k) * 0;
+    this.r.forEach((r, i) => { const s = r.sd, a = this.side === i, w = Math.sin(now * 1.3 + i * 2); r.root.position.set(s * gap, w * 1.3, 0); r.root.rotation.set(.06 + w * .02, -s * (.1 + d * 1.1), s * w * .03); const hi = a ? -2.5 + Math.sin(now * 2.2) * .35 : -.5; r.set(d ? { lu: -1.2, ru: -1.2, lf: -.5, rf: -.5, tx: .05, hx: -.1 } : i ? { lu: -1.15, lo: .7, lf: -.25, ru: hi, ro: .35, rf: -.3, tx: .05, hx: .25, hy: w * .2 } : { ru: -1.15, ro: .7, rf: -.25, lu: hi, lo: .35, lf: -.3, tx: .05, hx: .25, hy: w * .2 }, 3, dt); r.apply(); r.mesh.material.emissive.setRGB(.34 + this.flash * .5, .32 + this.flash * .4, .42 + this.flash * .4); });
+    for (let i = 0; i < (d ? 5 : 2); i++) if (Math.random() < dt * 30) spark(x + rr(-26, 26), this.g.position.y + rr(-4, 32), z + rr(-6, 6), 0, d ? rr(4, 9) : rr(-2, 1), 0, d ? (i % 2 ? 0xff80b0 : 0xffc0d8) : i % 2 ? 0xffe890 : 0xa0c0ff, rr(1, 2.2), rr(.6, 1.4), -.5); }
+  free() { super.free(); for (const r of this.r) r.mesh.material.dispose(); }
 }
-class BossKage extends Boss {
-  constructor(env) { super(env, 0, 200); this.b = model('kageking', this.g); this.A = [1, -1].map(s => { const a = model('kagearm', this.g); a.position.set(s * 2.4, 6.6, 0); a.rotation.order = 'YXZ'; return [a, s]; }); this.g.scale.setScalar(5); this.H = 34; this.g.traverse(o => { if (o.isMesh) o.castShadow = false; }); }
-  step(dt, now, k, d) { const [x, y, z] = ground(this.u, this.v - 42 * k); this.g.position.set(x, y - 4 - (1 - k) * 52, z); this.g.rotation.set(.1 + Math.sin(now * .5) * .03, Math.PI, Math.sin(now * .4) * .04); this.g.scale.set(5 * (1 - d * .8), 5 * (1 + d * .6), 5 * (1 - d * .8)); for (const [a, s] of this.A) a.rotation.set(-.5 + Math.sin(now * .6 + s) * .35, s * .3, s * (.35 + .15 * Math.sin(now * .5))); if (Math.random() < dt * 14) puff(x + rr(-18, 18), y + rr(0, 14), z - 6, rr(5, 10), 3, 0x0a060c); }
+class BossMelon extends Boss {                   // スイカ大王。はねる・口が ひらく
+  constructor(env) { super(env, 0, 190); this.p = new THREE.Group(); this.g.add(this.p); this.up = new THREE.Group(); this.up.position.set(0, 0, -4.6); this.p.add(this.up); model('suikao', this.up).position.set(0, 0, 4.6); this.lo = model('suikao_jaw', this.p); this.H = 0; this.ray = 0; this.op = 0; this.g.scale.setScalar(3); this.g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } }); this.hp = 0; }
+  mouth() { return wv(new V3(0, 0, 4).multiplyScalar(3).applyQuaternion(this.g.quaternion).add(this.g.position)); }
+  step(dt, now, k, d) { const mv = this.want > this.go, t = now * (mv ? 2.6 : 1.1), h = Math.abs(Math.sin(t)), [x, y, z] = ground(this.u + Math.sin(now * .4) * 7, this.v - 46 * k), sq = (1 - h) ** 4 * .16; this.op += ((this.ray ? .75 : .16 + .14 * Math.max(0, Math.sin(now * 1.7))) + d * .9 - this.op) * Math.min(1, dt * 6); this.up.rotation.x = -this.op; this.g.position.set(x, y + 14.4 * (1 - sq) + h * (mv ? 13 : 3) - ease(clamp(d * 1.6 - .5)) * 22 - (1 - k) * 46, z); this.g.scale.set(3 * (1 + sq), 3 * (1 - sq), 3 * (1 + sq)); this.g.rotation.set(d * .9, Math.PI + Math.sin(now * .5) * .2, Math.sin(now * .7) * .06 + d * .7);
+    if (this.ph !== undefined && Math.floor(this.ph / Math.PI) !== Math.floor(t / Math.PI)) { if (mv) { this.env.quake(.6, this.env.player()); sfx('stomp', 1); } for (let i = 0; i < 8; i++) puff(x + rr(-12, 12), y + 1, z + rr(-10, 4), rr(3, 6), 1.8, 0xa89878); } this.ph = t; if (d && Math.random() < dt * 20) juice(x + rr(-12, 12), this.g.position.y + rr(-6, 12), z - 10, 4); }
+}
+class BossRyu extends Boss {                     // 雲の竜。長い体で 空に とぐろを まく
+  constructor(env) { super(env, 0, 132); this.n = env.lite ? 46 : 64; this.c = new Chains(this.g, 'ryu_seg', 1, this.n, 1); this.c.F = new V3(0, -1, .5); this.h = ryuHead(this.g, 4.6); this.l = [0, 1, 2, 3].map(() => { const l = model('ryu_leg', this.g); l.scale.setScalar(4); l.traverse(o => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } }); return l; }); this.ta = model('tama', this.g); this.ta.scale.setScalar(2.2); this.H = 0; this.ray = 0; this.P = new V3(); this.now = 0; }
+  aim() { return wv(this.P.clone()); } mouth() { return this.aim(); }
+  at(s, o) { const k = this.k_, n = this.now, d = this.d_, e = s ** .8, r = 14 + 40 * s, a = s * 9.5 + n * .55; o.set(Math.sin(n * .6) * 9 * k + (1 - k) * Math.sin(n * .35) * 60, 27 + Math.sin(n * 1.1) * 2.6 + (1 - k) * 58 + d * d * 260, 104 + (1 - k) * 66); return o.add(S.set(Math.sin(a) * r * Math.min(1, s * 5), e * 46 + Math.sin(s * 16 - n * 1.6) * 3 * Math.min(1, s * 8), (6 + Math.cos(a) * r * .55 + 34 * e) * Math.min(1, s * 7))); }
+  step(dt, now, k, d) {
+    this.now = now; this.k_ = ease(k); this.d_ = d; const A = new V3(), B = new V3(), y0 = ground(0, 104)[1]; this.g.position.set(0, y0, 0); this.at(0, this.P); this.P.y += y0; this.c.draw((i, s) => this.at(s, new V3()), s => 3.6 * Math.sin(Math.PI * clamp(.22 + s * .78)) ** .62 * (1 - s * .35)); this.at(.022, A); this.at(0, B); const p = lp(); headAt(this.h, A, B, .22 + .2 * Math.sin(now * 1.4) + this.ray * .5); this.h.rotation.set(.3 + Math.sin(now * .9) * .1, Math.atan2(p.x - B.x, p.z - B.z) + Math.sin(now * .7) * .2, Math.sin(now * .8) * .1, 'YXZ');
+    [.16, .16, .5, .5].forEach((s, i) => { const l = this.l[i], g = i % 2 ? 1 : -1; this.at(s, A); this.at(s + .02, B); l.position.copy(A); l.rotation.set(-.3 + Math.sin(now * 1.2 + i) * .3, Math.atan2(A.x - B.x, A.z - B.z), g * .8, 'YXZ'); if (i === 1) { this.ta.position.set(0, -2.7, .3).multiplyScalar(4).applyQuaternion(l.quaternion).add(l.position); this.ta.rotation.y = now; } });
+    if (Math.random() < dt * 24) { this.at(Math.random(), A); puff(A.x + rr(-5, 5), A.y + y0 + rr(-4, 4), A.z + rr(-5, 5), rr(3, 7), 2.6, 0xf0f0ff); } if (this.flash > .5) spark(this.P.x, this.P.y, this.P.z, rr(-9, 9), rr(-9, 9), rr(-9, 9), 0xffe080, .5, .9, 0);
+  }
+  free() { this.c.free(); super.free(); }
 }
 const none = null;
 export const FOES = {
-  giant: [Giants, BossGiant], alien: [Ufos, BossShip], kaiju: [Cubs, BossKaiju], hornet: [Hornets, BossQueen], mecha: [Tripods, BossFort], dokuro: [Parade, BossDokuro], meteor: [Rocks, BossMeteor], orochi: [Heads, none], tako: [Tako, none], shadow: [Army, BossKage]
+  giant: [Giants, BossGiant], alien: [Ufos, BossShip], kaiju: [Cubs, BossKaiju], dokuro: [Parade, BossDokuro], tako: [Tako, none], tanabata: [Milky, BossPair], suika: [Melons, BossMelon], ryu: [Ryus, BossRyu]
 };
 export { ground, wv };

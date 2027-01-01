@@ -28,7 +28,8 @@
     <button id="menuBtn" aria-label="メニュー"><small>メニュー</small></button>
   </div>
 </div>
-<button id="tipCard" aria-label="絵日記のヒント"><i id="tipIc"></i><span class="tx"><small>絵日記の ヒント</small><b id="tipT"></b><span id="tipX"></span></span><span id="tipW"><i id="tipA"></i><em id="tipD"></em></span></button>
+<button id="tipCard" aria-label="絵日記のヒント"><i id="tipIc"></i><b id="tipT"></b><span id="tipW"><i id="tipA"></i><em id="tipD"></em></span><span id="tipX"></span></button>
+<canvas id="mini" width="200" height="200" hidden></canvas>
 <div id="near" hidden></div>
 <div id="toast" role="status"></div>
 <div id="stamp"><small>絵日記に かいた</small><b></b></div>
@@ -67,6 +68,7 @@
 <div id="win" hidden>
   <div class="wbox"><header><h2 id="winT"></h2><span id="winSub"></span><button id="winX">とじる</button></header><nav id="winTabs"></nav><div id="winBody"></div></div>
 </div>
+<div id="map" hidden><canvas id="mapC"></canvas><h2>日向町の 地図<small>さわった ところに ピンを たてられる</small></h2><button id="mapX">とじる</button><div id="mapB"><button id="mapP" aria-label="大きく">＋</button><button id="mapM" aria-label="小さく">−</button><button id="mapMe">いま<br>ここ</button></div><div id="mapCard" hidden></div></div>
 <div id="title">
   <h1><span>ぼくの夏の</span><span>帰り道</span></h1>
   <p id="msg">よみこみ中…</p>
