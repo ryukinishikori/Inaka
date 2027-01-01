@@ -68,8 +68,8 @@ export function buildSky(s, sunLight, hemiLight) {
     uniforms: { t: uTime, amt: { value: 0 }, h: { value: 500 }, odd: { value: 0 } },
     vertexShader: `attribute vec3 col; attribute float size; uniform float t,h,odd; varying vec3 c; varying float b;
       void main(){ c=mix(col,fract(position.x*.7)<.8?vec3(1.,.05,.1):vec3(.45,.08,1.),odd); vec3 p=position; ${blink ? `float k=position.x*3.1+position.z*1.7; p+=vec3(sin(t*.5+k),sin(t*.8+k*2.)*.5,cos(t*.43+k))*1.3; b=pow(max(0.,sin(t*1.5+k*5.*(1.-odd*.9))),2.);` : 'b=1.;'}
-      vec4 m=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m; gl_PointSize=min(size*h/-m.z,${blink ? '60.' : '420.'}); b*=clamp((190.+m.z)/60.,0.,1.); }`,
-    fragmentShader: `uniform float amt; varying vec3 c; varying float b; void main(){ float r=length(gl_PointCoord-.5)*2.; float a=pow(max(0.,1.-r),2.2)*amt*b; if(a<.004) discard; gl_FragColor=vec4(c*a*${blink ? '2.6' : '.5'},1.); }`
+      vec4 m=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m; gl_PointSize=min(size*(1.+odd*1.1)*h/-m.z,${blink ? '90.' : '420.'}); b*=clamp((190.+m.z)/60.,0.,1.); }`,
+    fragmentShader: `uniform float amt,odd; varying vec3 c; varying float b; void main(){ float r=length(gl_PointCoord-.5)*2.; float a=pow(max(0.,1.-r),2.2)*amt*b; if(a<.004) discard; gl_FragColor=vec4(c*a*${blink ? 'mix(2.6,1.25,odd)' : '.5'},1.); }`
   });
   const points = (list, blink) => {
     const g = new THREE.BufferGeometry(), p = [], c = [], z = [], C = new THREE.Color();
@@ -138,7 +138,7 @@ export function updateTime(dt, now, player, camera, height) {
 
   const inn = player.x > 900;                             // 建物の中：外の光は使わず、部屋の灯りだけ
   if (inn) { const e = clamp(night * 1.2); hemi.color.set(0xfff6e8).lerp(cA.set(0xffe2b4), e); hemi.groundColor.set(0xd2c8ba); hemi.intensity = 3.9 - e * .7; sun.color.set(0xfff4e0); sun.intensity = 1.9; dir.set(.35, 1, .45).normalize(); sun.target.position.set(player.x, 0, player.z); sun.position.copy(sun.target.position).addScaledVector(dir, 60); sun.target.updateMatrixWorld(); scene.fog.density = 0; sky.amb.value = .8; }
-  if (inn && gk > .001) { hemi.intensity *= 1 - gk * .8; hemi.color.lerp(cA.set(0x6a86c8), gk); hemi.groundColor.lerp(cA.set(0x2a1a30), gk); sun.intensity *= 1 - gk * .86; sun.color.lerp(cA.set(0x7a90d8), gk); }
+  if (inn && gk > .001) { hemi.intensity *= 1 - gk * .42; hemi.color.lerp(cA.set(0x8fa4d8), gk); hemi.groundColor.lerp(cA.set(0x6a3a40), gk); sun.intensity *= 1 - gk * .6; sun.color.lerp(cA.set(0x7a90d8), gk); }
   dome.visible = stars.visible = !inn; scene.background = inn ? DARK : null;
   const lamp = inn ? 1 : Math.max(smooth(17.8, 19, h) * (1 - smooth(28, 29, h)), K > .5 ? (K - .5) * 1.8 : 0);
   MAT.shoji.emissiveIntensity = lamp * 1.1; MAT.glass.emissiveIntensity = lamp * .75; MAT.glowbox.emissiveIntensity = lamp * 2.2; MAT.vending.emissiveIntensity = .2 + lamp * 1.1;

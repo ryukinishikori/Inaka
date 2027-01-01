@@ -31,6 +31,7 @@ export const BUGS = {
   ageha: { name: 'アゲハチョウ', r: 2, cm: [6.5, 9.0], yen: 60, m: 'swallowtail', flap: 1, where: 'air', when: day, w: 1.6, y: [.9, 1.8], sp: 1.7, at: '野原や 庭', hour: '昼', note: '幼虫は みかんの 葉を 食べる。いつも 同じ 道を とぶので「チョウの 道」が ある。' },
   karasu: { name: 'カラスアゲハ', r: 3, cm: [8.0, 12.0], yen: 200, m: 'swallowtail', tint: [.12, .3, .5], s: 1.15, flap: 1, where: 'air', when: day, ok: woods, w: 1.1, y: [1, 2], sp: 2.4, at: '山の 近く', hour: '昼', note: '黒い 羽が、光の 向きで 青や 緑に かがやく。水たまりに 水を のみに くる。' },
   oomurasaki: { name: 'オオムラサキ', r: 5, cm: [7.5, 11.0], yen: 1000, m: 'swallowtail', tint: [.5, .32, 1.5], s: 1.2, flap: 1, where: 'air', when: hr(9, 16), ok: (x, z) => wild(x, z) > 0, w: .4, y: [1.4, 2.2], sp: 3.4, at: '深い 森', hour: '昼', note: '日本の 国蝶。紫の 羽を もつのは オスだけ。スズメバチを 追いはらうほど 力が 強い。' },
+  bocy: { name: 'ボッキディウム・チンチンナブリフェルム', r: 5, cm: [.4, .6], yen: 2400, m: 'bocy', s: .058, where: 'tree', when: day, w: .55, at: '木の みき', hour: '昼', note: '本当に いる 虫。南アメリカの ツノゼミの なかまで、頭の 上に 丸い 玉が 4つ。名前は「すずを つけた 小さな もの」という 意味。なぜ 日向町に いるのかは なぞ。' },
   batta: { name: 'ショウリョウバッタ', r: 1, cm: [4.0, 8.0], yen: 30, m: 'hopper', where: 'ground', when: hr(6, 19), w: 2, at: '草むら', hour: '昼', note: 'とぶとき「キチキチキチ」と 鳴る。後ろ足を そろえて 持つと、おじぎを する。' },
   tonosama: { name: 'トノサマバッタ', r: 3, cm: [3.5, 6.5], yen: 150, m: 'hopper', tint: [1.1, .85, .6], s: 1.1, hop: 1.7, where: 'ground', when: hr(8, 18), w: 1, at: '広い 草むら', hour: '昼', note: '一回で 50メートル とぶことも ある、バッタの 殿さま。そっと 近づかないと、すぐ にげる。' },
   kirigirisu: { name: 'キリギリス', r: 2, cm: [2.5, 4.0], yen: 90, m: 'hopper', tint: [.7, 1.05, .55], s: .9, where: 'ground', when: hr(10, 17), w: 1.1, at: '草むらの おく', hour: 'まひる', note: '「ギーッ、チョン」。暑い ほど 元気に 鳴く。かむ力が 強いので 注意。' },
@@ -61,9 +62,12 @@ function spawn(p) {
   }
   b.g = body(k); scene.add(b.g); live.push(b);
 }
+// すぐ 近くの 木に とまらせる（開発者メニュー）
+export function summon(k) { const p = player_(), c = trunks.filter(t => { const q = Math.hypot(t.x - p.x, t.z - p.z); return q > 3; }).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (!c) return null; const d = BUGS[k], r = c.broad ? c.r * .93 : c.r * .85, a = Math.atan2(p.x - c.x, p.z - c.z), b = { k, d, a, tree: c, x: c.x + Math.sin(a) * r, z: c.z + Math.cos(a) * r, y: c.y + 1.35, t: 0, flee: 0 }; b.g = body(k); scene.add(b.g); live.push(b); return b; }
+let last_ = { x: 0, z: 0 }; const player_ = () => last_;
 const kill = i => { scene.remove(live[i].g); live.splice(i, 1); };
 export function updateBugs(dt, p, speed, onFlee) {
-  acc += dt; if (acc > .22) { acc = 0; if (live.length < 16) spawn(p); }
+  last_ = p;  acc += dt; if (acc > .22) { acc = 0; if (live.length < 16) spawn(p); }
   for (let i = live.length - 1; i >= 0; i--) {
     const b = live[i], d = b.d, g = b.g, u = g.userData, q = Math.hypot(b.x - p.x, b.z - p.z); b.t += dt;
     if (q > 42 || (b.flee > 2.6) || (!d.when() && q > 14)) { kill(i); continue; }

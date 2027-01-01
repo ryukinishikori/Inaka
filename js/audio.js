@@ -129,7 +129,7 @@ const SFX = {
   star: (n = 9) => { for (let i = 0; i < n; i++) tone('sine', [1568, 1760, 2093, 2349, 2637, 3136, 3520][(i * 2) % 7] * (i > 6 ? 1.5 : 1), now() + i * .06, .7, .045, master, .002); },
   moo: () => { const t = now(), b = filter('bandpass', 420, 2), g = out(.5); b.connect(g); b.frequency.linearRampToValueAtTime(760, t + .7); b.frequency.linearRampToValueAtTime(380, t + 1.5); for (const k of [1, 1.01]) { const o = tone('sawtooth', 132 * k, t, 1.6, .4, b, .15); o.frequency.linearRampToValueAtTime(165 * k, t + .6); o.frequency.linearRampToValueAtTime(112 * k, t + 1.5); } },
   roll: () => { for (let i = 0; i < 22; i++) { hiss('highpass', 1600, .7, .07 + i * .008, .06, null, i * .065); tone('triangle', 200, now() + i * .065, .05, .05 + i * .005, master, .001); } },
-  steps: () => { for (let i = 0; i < 4; i++) { hiss('bandpass', 1500, 1, .2 + i * .05, .07, null, i * .55); hiss('lowpass', 300, 1, .3 + i * .06, .08, null, i * .55); } },
+  steps: (k = 1, n = 4, gap = .55) => { for (let i = 0; i < n; i++) { hiss('bandpass', 1500, 1, (.2 + i * .05) * k, .07, null, i * gap); hiss('lowpass', 300, 1, (.3 + i * .06) * k, .08, null, i * gap); } },
   splash: () => { hiss('bandpass', 700, .8, .5, .5, 2600); hiss('lowpass', 500, 1, .5, .3); },
   bigsplash: () => { hiss('lowpass', 900, .7, .9, .9, 300); hiss('bandpass', 1500, .6, .5, 1.3, 4000, .05); },
   plip: (k = 1) => { const o = tone('sine', 500 * k, now(), .12, .16, master); o.frequency.exponentialRampToValueAtTime(1300 * k, now() + .1); hiss('bandpass', 2400, 1, .12, .12); },

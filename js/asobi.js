@@ -10,7 +10,7 @@ import { surfaceAt } from './physics.js';
 import { spark, splash, ring } from './fx.js';
 import { aim, mash, rr, clamp, sfx } from './game.js';
 import { GAMES } from './games.js';
-import { eat, heal } from './store.js';
+import { eat, heal, pace } from './store.js';
 const { baa: BB } = PLACE, lerp = (a, b, t) => a + (b - a) * t, buzz = ms => { try { navigator.vibrate?.(ms); } catch { /* 対応していない */ } };
 // in: どこで つれるか（river=川 up=滝の近くの川上 pond=池 cray=田んぼの水路）  pull=引きの 強さ
 export const FISH = {
@@ -20,10 +20,11 @@ export const FISH = {
   funa: { name: 'ギンブナ', r: 1, in: ['pond'], cm: [10, 30], pull: 1, yen: 30, w: 4, at: '池', hour: 'いつでも', note: '「つりは フナに 始まり、フナに 終わる」。ほとんどが メス。' }, koi: { name: 'コイ', r: 3, in: ['pond'], cm: [35, 88], pull: 2, yen: 300, w: 1.4, at: '池', hour: 'いつでも', note: '70年 生きた 記録も ある。口の ひげで 味が わかる。引きが とても 重い。' }, tanago: { name: 'タナゴ', r: 3, in: ['pond'], cm: [5, 10], pull: .5, yen: 180, w: 1.6, when: () => time.hour > 6 && time.hour < 18, at: '池', hour: '昼', note: '貝の 中に たまごを うむ、ふしぎな 魚。光ると 宝石みたい。' }, bass: { name: 'ブラックバス', r: 2, in: ['pond'], cm: [22, 55], pull: 1.8, yen: 120, w: 1.8, at: '池', hour: 'いつでも', note: 'アメリカから 来た 魚。口が 大きく、小魚を ひとのみ。池に もどしては いけない。' },
   namazu: { name: 'ナマズ', r: 3, in: ['river', 'pond'], cm: [32, 68], pull: 1.9, yen: 260, w: 3, when: () => time.hour > 18.5 || time.hour < 5.5, at: '川・池', hour: '夜', note: '体じゅうで 味が わかる。地しんの 前に あばれると いう 言い伝えが ある。' }, unagi: { name: 'ウナギ', r: 5, in: ['river'], cm: [38, 92], pull: 2.1, yen: 1200, w: .9, when: () => time.hour > 19 || time.hour < 5, at: '川', hour: '夜', note: '2500キロも はなれた 海で 生まれて、川まで 旅してくる。まぼろしの 大物。' },
   dojo: { name: 'ドジョウ', r: 2, in: ['cray'], cm: [6, 15], pull: .5, yen: 50, w: 0, at: '田んぼの 水路', hour: 'ザリガニつりで', note: '口の まわりに ひげが 10本。水面で 空気を すって、おしりから 出す。' }, zari: { name: 'アメリカザリガニ', r: 1, in: ['cray'], cm: [6, 13], pull: .5, yen: 30, w: 0, at: '田んぼの 水路', hour: 'ザリガニつりで', note: '後ろ向きに とぶように にげる。はさみが とれても、また 生えてくる。' },
+  mega: { name: 'メガロドン', r: 5, in: ['river', 'pond', 'up'], cm: [1380, 1890], pull: 1.75, yen: 15000, w: 0, at: '川・池（なぜ）', hour: 'いつでも', note: '360万年前に いなく なった はずの、史上 最大の サメ。歯の 長さは 18センチ。海の 生きもの なのに、どうして 川に いるのかは、だれにも わからない。クーラーに 入ったのも わからない。' },
   boot: { name: '長ぐつ', r: 1, in: ['river', 'pond', 'up'], cm: [24, 24], pull: .4, yen: 5, w: .55, at: 'どこでも', hour: 'いつでも', note: 'だれの だろう。もう かたほうも、きっと 川に いる。魚では ない。' }
 };
-export const hook = { caught: () => {} };                                  // 図鑑へ書く（play.js が入れる）
-let fl, line, catchM, slice, stone; const tip = new THREE.Vector3();
+export const hook = { caught: () => {}, mega: () => .03, force: 0 };                                  // 図鑑へ書く（play.js が入れる）
+let fl, line, catchM, slice, stone, shark = null; const tip = new THREE.Vector3();
 export function initAsobi(scene) {
   fl = new THREE.Group(); const b = new THREE.Mesh(new THREE.SphereGeometry(.055, 10, 8), new THREE.MeshLambertMaterial({ color: 0xe04030 })), b2 = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .2, 5), new THREE.MeshLambertMaterial({ color: 0xffffff })); b2.position.y = .1; fl.add(b, b2); fl.visible = false; scene.add(fl);
   line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 9 }, () => new THREE.Vector3())), new THREE.LineBasicMaterial({ color: 0xe8eeee, transparent: true, opacity: .6 })); line.frustumCulled = false; line.visible = false; scene.add(line);
@@ -48,9 +49,19 @@ const INA = '川と田んぼ', add = (id, chap, name, rule, medal, d) => { GAMES
 add('fish', INA, 'つり 名人', 'うきが しずんだら「あげる！」。かかったら 押して 巻き、あばれたら はなす。ゲージが いっぱいだと 糸が 切れる！', [150, 90, 35], {
   sec: 90, unit: 'cm', stay: true, wait: 1.2, btn: g => g.fs === 'bite' ? 'あげる！' : g.fs === 'wait' ? 'あげる' : g.fs === 'pull' ? 'まく' : '…',
   setup(g) { const p = player.pos, a = shore(p, -9) ?? player.face; wt = 0; g.a = a; g.tx = p.x + Math.sin(a) * 5.4; g.tz = p.z + Math.cos(a) * 5.4; g.Y = waterAt(g.tx, g.tz); g.pl = waterKind(g.tx, g.tz); g.hold = false; g.put(p.x, p.z, a); player.pose = 'fish'; player.hold = 'rod'; fl.visible = line.visible = true; this.cast(g); g.look(p.x - Math.sin(a - .6) * 3.4, p.y + 2, p.z - Math.cos(a - .6) * 3.4, g.tx, g.Y + .5, g.tz); },
-  cast(g) { g.fs = 'cast'; g.u = 0; g.gauge(null); player.swing = .8; sfx('swish'); g.s0 = null; }, clean() { fl.visible = line.visible = catchM.fish.visible = false; }, hud: g => `${WN[g.pl]}　${Math.round(g.score)}cm`,
-  act(g) { g.hold = true; if (g.fs === 'bite') { g.got = weighted(FISH, g.pl); const d = FISH[g.got]; g.cm = Math.round((d.cm[0] + (d.cm[1] - d.cm[0]) * Math.random() ** 1.5) * 10) / 10; g.fs = 'pull'; g.u = 0; g.d = 1; g.tn = .35; g.sl = 0; g.run = rr(.7, 1.3); g.rn = 0; g.pw = d.pull * (.8 + .4 * (g.cm - d.cm[0]) / (d.cm[1] - d.cm[0] + .1)); splash(g.tx, g.tz, 1, g.Y); sfx('splash'); g.pop(g.pw > 1.5 ? '大物だ！' : 'かかった！', 'ok'); } else if (g.fs === 'wait') { g.fs = 'again'; g.u = 0; sfx('miss'); g.pop('はやすぎた！', 'ng'); } }, up(g) { g.hold = false; },
+  cast(g) { g.fs = 'cast'; g.u = 0; g.gauge(null); player.swing = .8; sfx('swish'); g.s0 = null; }, clean() { fl.visible = line.visible = catchM.fish.visible = false; if (shark) shark.visible = false; }, hud: g => `${WN[g.pl]}　${Math.round(g.score)}cm`,
+  act(g) { g.hold = true; if (g.fs === 'bite') { g.got = hook.force || Math.random() < hook.mega() ? 'mega' : weighted(FISH, g.pl); hook.force = 0; const d = FISH[g.got]; g.cm = Math.round((d.cm[0] + (d.cm[1] - d.cm[0]) * Math.random() ** 1.5) * 10) / 10; g.fs = 'pull'; g.u = 0; g.d = 1; g.tn = .35; g.sl = 0; g.run = rr(.7, 1.3); g.rn = 0; g.pw = d.pull * (.8 + .4 * (g.cm - d.cm[0]) / (d.cm[1] - d.cm[0] + .1)); splash(g.tx, g.tz, 1, g.Y); sfx('splash'); g.pop(g.got === 'mega' ? 'な、なんだ これ！？' : g.pw > 1.5 ? '大物だ！' : 'かかった！', 'ok'); if (g.got === 'mega') { sfx('growl', 1.2, 2, .25); player.shake = .3; } } else if (g.fs === 'wait') { g.fs = 'again'; g.u = 0; sfx('miss'); g.pop('はやすぎた！', 'ng'); } }, up(g) { g.hold = false; },
   idle(g, dt, now) { this.move(g, dt, now, true); }, update(g, dt, now) { this.move(g, dt, now); },
+  // 出た！　川を こわす いきおいで とびあがる メガロドン
+  mega(g, dt, now) {
+    if (!shark) { shark = model('mega'); shark.rotation.order = 'YXZ'; shark.scale.setScalar(1.35); g.scene.add(shark); } const p = player.pos, u = g.u, a = g.a, sx = Math.cos(a), sz = -Math.sin(a), ox = p.x + Math.sin(a) * 8, oz = p.z + Math.cos(a) * 8, Y = g.Y; if (g.left < 6) g.left = 6; fl.position.set(ox, Y, oz);
+    if (!g.ms) { g.ms = 1; g.pop('……え？', 'yo'); sfx('stomp'); g.cut(); g.look(p.x - Math.sin(a) * 4.6 - sx * 2.2, Math.max(Y, p.y) + 2.9, p.z - Math.cos(a) * 4.6 - sz * 2.2, ox, Y + 3.1, oz, 70); shark.visible = false; } player.face = a; player.pose = u > .9 ? 'ears' : 'fish';
+    if (u < 1.1) { player.shake = .12; if (Math.random() < dt * 30) { const q = rr(-5, 5), w = rr(-2, 2); ring(ox + sx * q + Math.sin(a) * w, oz + sz * q + Math.cos(a) * w, 2, Y); splash(ox + sx * q, oz + sz * q, .8, Y); } return; }
+    if (g.ms === 1) { g.ms = 2; sfx('bigsplash'); sfx('roar', 'kaiju'); buzz([200, 50, 400]); player.shake = .6; for (let i = 0; i < 4; i++) splash(ox - sx * (3 + i), oz - sz * (3 + i), 5, Y); pace.slow(.42, 2); g.pop('メガロドンだーーーっ！！', 'yo'); }
+    const k = Math.min(1, (u - 1.1) / 1.9), h = Math.sin(k * Math.PI) * 11 - 4.6, q = lerp(-8, 8, k); shark.visible = k < 1; shark.position.set(ox + sx * q, Y + h, oz + sz * q); shark.rotation.set(-Math.cos(k * Math.PI) * 1.05, Math.atan2(sx, sz), Math.sin(now * 5) * .12); if (k < 1 && Math.random() < dt * 60) splash(shark.position.x + rr(-2, 2), shark.position.z + rr(-2, 2), .5, shark.position.y - 1);
+    if (k >= 1 && g.ms === 2) { g.ms = 3; sfx('bigsplash'); sfx('boom'); player.shake = .7; buzz(400); for (let i = 0; i < 6; i++) splash(ox + sx * rr(3, 8), oz + sz * rr(3, 8), 6, Y); g.score += g.cm; g.pop(`メガロドン　${(g.cm / 100).toFixed(1)}メートル`, 'ok'); sfx('caught'); hook.caught('mega', g.cm); player.pose = 'cheer'; }
+    if (k >= 1) player.pose = 'cheer'; if (u > 5.4) { g.ms = 0; g.cut(); g.look(p.x - Math.sin(a - .6) * 3.4, p.y + 2, p.z - Math.cos(a - .6) * 3.4, g.tx, g.Y + .5, g.tz); player.pose = 'fish'; this.cast(g); }
+  },
   move(g, dt, now, still) {
     g.u += dt; const a = rodTip(), Y = g.Y, tx = g.tx, tz = g.tz; let y = Y + Math.sin(now * 2) * .012;
     if (g.fs === 'cast') { const k = Math.min(1, g.u / .8); g.s0 ||= [a.x, a.z]; fl.position.set(lerp(a.x, tx, k), lerp(a.y, Y, k * k) + Math.sin(k * Math.PI) * 1.2, lerp(a.z, tz, k)); if (k === 1) { g.fs = 'wait'; g.u = 0; g.bt = rr(1.2, 3.4); g.fk = Math.random() < .45 ? g.bt * rr(.35, .6) : 99; ring(tx, tz, .7, Y); sfx('plip'); } }
@@ -60,10 +71,11 @@ add('fish', INA, 'つり 名人', 'うきが しずんだら「あげる！」�
       g.run -= dt; if (g.run < 0) { g.rn = g.rn ? 0 : 1; g.run = g.rn ? rr(.55, .95) * (.7 + g.pw * .3) : rr(.8, 1.8) / (.7 + g.pw * .25); if (g.rn) { g.pop('あばれた！　はなして！', 'ng'); sfx('splash'); buzz(50); } else g.pop('いまのうちに まく！', 'ok'); }
       if (g.hold) { g.tn += dt * (g.rn ? .9 + g.pw * .75 : .16 + g.pw * .1); g.d -= dt * (g.rn ? .05 : .56 / (.55 + g.pw * .6)); } else { g.tn -= dt * (g.rn ? .25 : .75); g.d += dt * (g.rn ? .05 + g.pw * .06 : .02); } g.tn = Math.max(0, g.tn); g.d = Math.min(1.15, g.d); g.sl = g.tn < .06 ? g.sl + dt : 0; g.gauge(Math.min(1, g.tn), .86);
       const q = .28 + .72 * Math.min(1, g.d), w = Math.sin(now * (g.rn ? 9 : 3)) * (g.rn ? .9 : .3), X = player.pos.x + Math.sin(g.a) * 5.4 * q + Math.cos(g.a) * w, Z = player.pos.z + Math.cos(g.a) * 5.4 * q - Math.sin(g.a) * w; fl.position.set(X, Y - .08, Z); if (Math.random() < dt * (g.rn ? 12 : 4)) { ring(X, Z, g.rn ? .9 : .45, Y); if (g.rn) splash(X, Z, .25 + g.pw * .15, Y); }
-      if (g.tn >= 1) { g.fs = 'again'; g.u = -.5; g.gauge(null); sfx('ng'); buzz(90); g.pop('ぷつん！　糸が 切れた…', 'ng'); } else if (g.sl > 1.5) { g.fs = 'again'; g.u = -.3; g.gauge(null); sfx('miss'); g.pop('ゆるめすぎた。にげられた…', 'ng'); } else if (g.d <= 0) { g.fs = 'up'; g.u = 0; g.gauge(null); g.fx = [X, Z]; splash(X, Z, 1, Y); sfx('splash'); } }
+      if (g.tn >= 1) { g.fs = 'again'; g.u = -.5; g.gauge(null); sfx('ng'); buzz(90); g.pop('ぷつん！　糸が 切れた…', 'ng'); } else if (g.sl > 1.5) { g.fs = 'again'; g.u = -.3; g.gauge(null); sfx('miss'); g.pop('ゆるめすぎた。にげられた…', 'ng'); } else if (g.d <= 0) { g.fs = g.got === 'mega' ? 'mega' : 'up'; g.ms = 0; g.u = 0; g.gauge(null); g.fx = [X, Z]; splash(X, Z, 1, Y); sfx('splash'); } }
     else if (g.fs === 'again') { fl.position.set(tx, y, tz); if (g.u > .9) this.cast(g); }
+    else if (g.fs === 'mega') this.mega(g, dt, now);
     else if (g.fs === 'up') { const k = Math.min(1, g.u / .5), p = player.pos, hx = p.x + Math.sin(g.a) * .75, hz = p.z + Math.cos(g.a) * .75; fl.position.set(lerp(g.fx[0], hx, k), lerp(Y, p.y + 1.35, k), lerp(g.fx[1], hz, k)); const f = catchM.fish; f.visible = g.got !== 'boot'; f.scale.setScalar(clamp(g.cm / 16, .6, 3.2)); f.position.copy(fl.position); f.position.y -= .3; f.rotation.set(-Math.PI / 2 + .1, Math.sin(now * 14) * .5, 0); if (k === 1 && g.got && !g.cnt) { g.cnt = 1; const d = FISH[g.got]; if (g.got !== 'boot') g.score += g.cm; g.pop(`${d.name}　${g.cm}cm`, 'ok'); sfx('caught'); buzz(60); hook.caught(g.got, g.cm); } if (g.u > 1.7) { f.visible = false; g.cnt = 0; this.cast(g); } }
-    setLine(a, fl.position, g.fs === 'wait' ? .25 : g.fs === 'pull' ? .3 * (1 - Math.min(1, g.tn * 1.6)) : .05);
+    line.visible = g.fs !== 'mega'; setLine(a, fl.position, g.fs === 'wait' ? .25 : g.fs === 'pull' ? .3 * (1 - Math.min(1, g.tn * 1.6)) : .05);
   }
 });
 add('cray', INA, 'ザリガニ つり', '50びょうで 何びき？　つかんだら ボタンで 引き上げる。速すぎると はなすので、ちょんちょんと 押そう。', [8, 6, 3], {
