@@ -6,7 +6,7 @@ import { time, weather } from './daynight.js';
 import { props } from './world.js';
 import { PLACE, heightAt } from './terrain.js';
 import { surfaceAt } from './physics.js';
-import { BUGS, initBugs, updateBugs, netHit, nearestBug } from './bugs.js';
+import { BUGS, initBugs, updateBugs, netHit, nearestBug, drawMarks, bugsLive, RARE } from './bugs.js';
 import { initFx, updateFx, spark, splash, puff } from './fx.js';
 import { sfx, jingle, setCarSource } from './audio.js';
 import { toast } from './memories.js';
@@ -148,11 +148,11 @@ function result(R) {
 // つかまえた：かず・記録・かごへ
 function gotOne(kind, k, cm) { const d = (kind === 'bug' ? BUGS : FISH)[k], r = caught(kind, k, cm, life.day), ok = keep(kind, k, cm); if (r.first) { if (!fresh.some(f => f[1] === k)) fresh.push([kind, k, cm]); } return { ...r, d, ok }; }
 export function initPlay(s, camera) {
-  scene = s; eye = camera; buildRooms(s); initTraffic(s, camera); initVillagers(s, camera); setCarSource(() => { const a = nearestCar(), b = tractorNear(); return b[0] < a[0] ? b : a; }); initFx(s); initBugs(s); initAsobi(s); spots();
+  scene = s; eye = camera; buildRooms(s); initTraffic(s, camera); initVillagers(s, camera); setCarSource(() => { const a = nearestCar(), b = tractorNear(); return b[0] < a[0] ? b : a; }); initFx(s); initBugs(s, k => !log.bugs[k]); initAsobi(s); spots();
   events.initEvents(s, { hint, gauge, fun, fade, hurt, morning, cancel: () => { cancelMode(); busy = 0; }, done: k => log.fun[k], unbike: () => { if (player.bike) dismount(); }, photo: diary.photo, free, result });
   hook.caught = (k, cm) => { const o = log.fish[k] || [0, 0]; log.fish[k] = [o[0] + 1, Math.max(o[1], cm)]; save(); gotOne('fish', k, cm); }; migrate(log, life.day); if (life.flower) { give('hana', life.flower); delete life.flower; } initBag({ use, power: k => events.charge(k), zukan: openZukan }); initLookout(camera, { fun, end: () => setMode(null) });
   const X = { fun, free, setMode, mode: () => mode, done: k => log.fun[k], busy: () => !!mode || menuOn, card: infoCard, ids: () => ghostNight, h: () => viewH }; initChaos(s, camera, X); initGhost(s, camera, X); hook.mega = () => log.fish.mega ? .03 : Math.min(.5, .03 + .035 * Object.values(log.fish).reduce((a, q) => a + q[0], 0));
-  initMap(s, { can: () => !mode && !menuOn && !fading() && faintT <= 0 && !winOpen() && !events.canRush(), foes: () => events.horde?.() || [], marks: () => markL ||= SPOTS.filter(q => q.id).map(q => { const o = q.k ? ROOMS[q.k].out : [q.x, q.z]; return [o[0], o[1], GAMES[q.id].name]; }) });
+  initMap(s, { can: () => !mode && !menuOn && !fading() && faintT <= 0 && !winOpen() && !events.canRush(), bugs: () => events.busy() || room.key ? [] : bugsLive.map(b => [b.x, b.z, RARE[b.d.r]]), foes: () => events.horde?.() || [], marks: () => markL ||= SPOTS.filter(q => q.id).map(q => { const o = q.k ? ROOMS[q.k].out : [q.x, q.z]; return [o[0], o[1], GAMES[q.id].name]; }) });
   train.onHit = (side, v) => { if (hurt(20, 0, side * Math.min(13, v))) { player.pos.z += side * 1.1; toast('あぶない！', '線路に 入っちゃ だめ！', 3); } };
   cars.onHit = (c, side) => { if (c.v > 6) hurt(8, Math.cos(c.a) * side * 5, -Math.sin(c.a) * side * 5); sfx('horn'); };
   player.onLand = (kind, h) => { const p = player.pos; if (kind === 'dive' || kind === 'water') { if (kind === 'water' && h < .6) { sfx('splash'); return; } if (kind === 'water') return; splash(p.x, p.z, h > 1.6 ? 3 : 1.4); sfx(h > 1.6 ? 'bigsplash' : 'splash'); } else { sfx('land'); if (h > 7 && !player.fight && player.spring <= 1) hurt(Math.min(40, (h - 5) * 4)); } };
@@ -161,7 +161,7 @@ export function initPlay(s, camera) {
 
 let cur = null, bug = null, npc = null, evb = null, door = null;
 function swingNet() {
-  if (player.swing > 0) return; player.swing = 1; sfx('swish');
+  if (player.swing > 0) return; player.swing = 1; sfx('swish'); const q = nearestBug(player.pos); if (q) { const p = player.pos, a = Math.atan2(q.x - p.x, q.z - p.z), d = Math.hypot(q.x - p.x, q.z - p.z), v = Math.max(0, d - 1.5) * 7; player.face = a; if (v > 0) player.kb = [Math.sin(a) * v, Math.cos(a) * v]; }      // 虫の ほうを むいて ふみこむ
   setTimeout(() => { const k = netHit(player.pos, player.face); if (!k) return; const d = BUGS[k], cm = size(d); log.bugs[k] = (log.bugs[k] || 0) + 1; save(); const r = gotOne('bug', k, cm); sfx('caught'); buzz(50); const g = inGame(); if (g?.on && g.def.net) { g.add(d.r > 3 ? 3 : d.r > 2 ? 2 : 1, `${d.name}　＋${d.r > 3 ? 3 : d.r > 2 ? 2 : 1}`, 'ok'); return; } if (!r.first) toast(`${d.name}　${cm}cm`, (r.best ? '記録こうしん！　' : '') + `${r.n}ひき目${r.ok ? '' : '\n虫かごが いっぱい。にがすか、ゆずろう。'}`, 3); }, 170);
 }
 export function act() {
@@ -171,7 +171,7 @@ export function act() {
   if (npc) { fun('talk'); awake.t > 0 ? expTalk(npc) : odd(npc) || npc.talk(); return; } if (bug) { swingNet(); return; } if (door) { useDoor(); return; } if (cur) { cur.go(); return; } swingNet();
 }
 function useDoor() { if (room.key === 'home' && events.busy() && events.comeBack()) { sfx('door'); return; } if (room.key) goOut(); else { if (player.fight) return; goIn(door); } }
-export const actUp = () => { mode?.up?.(); events.release(); };
+export const actUp = () => { mode?.up?.(); };
 const atStand = () => Math.hypot(player.pos.x - GS.x, player.pos.z - GS.z) < 9;
 export function sub() { if (events.canRush()) { events.rush(); return; } if (fading() || menuOn) return; const g = inGame(); if (g) { if (g.free && !player.car && !player.bike && jump()) sfx('hop'); return; } if (mode) setMode(null); else if (player.car) { getOff(); } else if (player.bike) dismount(); else if (busy <= 0 && jump()) sfx('hop'); }
 export function dodge() { if (!player.fight || mode) return; if (roll()) { sfx('dash'); events.onDodge?.(); } }
@@ -185,7 +185,7 @@ export function updatePlay(dt, now, camera, h, active) {
   viewH = h; const p = player.pos, on = events.busy(); if (busy > 0) busy -= dt; updateFx(dt, now, camera.position, h); updateTraffic(dt, now, npcs, on); updateVillagers(dt, now, camera, active); guide(now, active && !on && !mode); updateHints(dt, active && !on && !(mode && $('app').classList.contains('film'))); $('tipCard').classList.toggle('dim', !!mode && !mode.calm); updateMap(dt, active && !mode && !player.fight); if (!active) return; if (fresh.length && !menuOn && !mode && !on && busy <= 0 && !fading() && faintT <= 0 && !(player.swing > 0)) gotCard();
   if (!mode && !on && !room.key && !player.bike && !player.car && busy <= 0 && !menuOn) { if (!log.fun.deck && onDeck(p)) { fun('deck'); setMode(arrive()); } else if (!log.fun.fall && Math.hypot(p.x - props.fall.x, p.z - props.fall.z) < 17) { fun('fall'); setMode(arriveFall()); } }
   events.updateEvents(dt, now, !mode && busy <= 0 && !menuOn && !fading() && faintT <= 0, mode?.calm || onDeck(player.pos, 5) || onNiji() || ghostNight.on); updateGhost(dt, now, !mode && !menuOn && busy <= 0 && !fading() && faintT <= 0); updateChaos(dt, now, !mode && !menuOn && busy <= 0 && !fading() && faintT <= 0);
-  updateBugs(dt, p, player.speed, () => {}); mode?.update?.(dt, now); const g = inGame(); if (g) { const f = g.view(camera, dt) || 56; if (camera.fov !== f) { camera.fov = f; camera.updateProjectionMatrix(); } } $('stick').style.visibility = g && !g.free ? 'hidden' : ''; player.fixed = (g && !g.free) || events.canRush() || (mode && $('app').classList.contains('film')); if (faintT > 0) faintT -= dt * .1;
+  updateBugs(dt, p, player.speed, () => {}); mode?.update?.(dt, now); const g = inGame(); drawMarks(camera, p, !on && !room.key && !menuOn && !player.car && (!mode || (g?.on && g.def.net)) && !$('app').classList.contains('film'), view.w, view.h, now); if (g) { const f = g.view(camera, dt) || 56; if (camera.fov !== f) { camera.fov = f; camera.updateProjectionMatrix(); } } $('stick').style.visibility = g && !g.free ? 'hidden' : ''; player.fixed = (g && !g.free) || events.canRush() || (mode && $('app').classList.contains('film')); if (faintT > 0) faintT -= dt * .1;
   life.food = Math.max(0, life.food - dt * .09); if (!on && !mode && life.hp < MAXHP && life.hp > 0 && life.food > 15) life.hp = Math.min(MAXHP, life.hp + dt * (room.key === 'home' ? 2.2 : .5)); if ((lt += dt) > 2) { lt = 0; saveLife(); }
   if (player.bike && (player.kind === 'water' || player.kind === 'paddy')) dismount();
   if (props.pumpT > 0 && !mode) props.pump.rotation.x = 0; if (!mode && props.pump.rotation.x) props.pump.rotation.x = 0;

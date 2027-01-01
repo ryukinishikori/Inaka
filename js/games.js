@@ -144,7 +144,7 @@ add('tractor', INA, 'トラクター はたおこし', 'トラクターで し�
 }));
 const SOKO = W(1540, 888);
 add('soko', INA, '倉庫の 米だわらつみ', 'ゆれる 米だわらを まっすぐ つもう。何だん いける？', [13, 8, 5], stack({ w: 1.25, h: .58, at: () => [SOKO[0] - 12, SOKO[1] + 3, -1.5], make: g => { const m = g.box(1.25, .56, .8, 0xd8b868); return m; }, scene(g) { g.put(SOKO[0] - 11, SOKO[1] + 5, -2); player.hold = 'carry'; } }));
-add('mushi', INA, '虫とり大会', '90びょうで どれだけ とれる？　走ると 逃げるから、そうっと 近づこう。', [11, 8, 4], { sec: 90, unit: 'ひき', free: true, net: true, btn: 'あみをふる', tip: 'そうっと 近づいて「あみ」', setup(g) { player.hold = 'net'; g.score = 0; }, stay: true });
+add('mushi', INA, '虫とり大会', '90びょうで どれだけ とれる？　光の輪が 目じるし。すぐ そばで 走りつづけると、気づかれる。', [30, 20, 10], { sec: 90, unit: 'てん', free: true, net: true, btn: 'あみをふる', tip: 'そうっと 近づいて「あみ」', setup(g) { player.hold = 'net'; g.score = 0; }, stay: true });
 add('pump', INA, '井戸くみ', '10びょうで、つめたい 井戸水を なんばい？　連打！　ゲージが いっぱいに なると うでが つる。', [76, 62, 42], mash({ unit: 'はい', btn: 'くむ！', tired: 'うでが つった！', setup(g) { const x = BB.x - 10, z = BB.z + .5 - 4 + 4.3; g.put(x, z + .9, Math.PI); const y = H(x, z + 2); g.look(x + 2.2, y + 1.6, z + 2.2, x - .2, y + .9, z - .2); player.pose = 'push'; g.bk = g.box(.5, .42, .5, 0xb08050, x, y + .22, z - .45); }, tap(g) { g.score++; props.pumpT = .5; if (g.n % 3 === 0) sfx('pump'); }, update(g) { player.pose = 'push'; props.pump.rotation.x = Math.abs(Math.sin(g.n * 1.57)) * .7 * (g.pow > 0 ? 1 : 0); if (g.pow > .1) for (let i = 0; i < 2; i++) spark(BB.x - 10 + rr(-.03, .03), props.baa.g + .8, BB.z + .32 - .02, rr(-.1, .1), -.4, .05, 0xa8c8d4, .35, .07); } }));
 
 /* ================= うちの中 ================= */

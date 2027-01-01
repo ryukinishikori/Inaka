@@ -75,7 +75,7 @@ export function updatePlayer(dt, camera, active) {
   const C = player.car; target.set(p.x, p.y + (C ? 1.3 + C.D.len * .12 : player.fight ? 1.5 : 1.25), p.z);
   const cp = Math.cos(cam.pitch), dx = Math.sin(cam.yaw) * cp, dy = Math.sin(cam.pitch), dz = Math.cos(cam.yaw) * cp, D = C ? 4.4 + C.D.len * .8 + Math.abs(C.v) * .05 : inn ? Math.min(player.camDist, 4) : player.camDist + (player.bike ? 1 : F ? 2.6 : 0); let want = D;
   for (let t = .5; t <= D; t += .3) if (blocked(target.x + dx * t, target.y + dy * t, target.z + dz * t)) { want = Math.max(.5, t - .4); break; }
-  dist = want < dist ? want : damp(dist, want, 4, dt); body.visible = !(C && C.kind !== 'tractor') && (dist > .8 || player.fixed) && !(player.inv > .5 && Math.floor(performance.now() / 70) % 2) && !player.hide;
+  dist = want < dist ? want : damp(dist, want, 4, dt); body.visible = !(C && C.kind !== 'tractor') && (dist > .8 || player.fixed) && !(player.inv > .5 && !player.lock && Math.floor(performance.now() / 70) % 2) && !player.hide;
   const side = C || inn ? 0 : .35, ox = Math.cos(cam.yaw) * side, oz = -Math.sin(cam.yaw) * side;
   camera.position.set(target.x + dx * dist + ox, target.y + dy * dist + .15, target.z + dz * dist + oz);
   if (player.shake > .004) { const t = performance.now() / 1000, k = Math.min(.5, player.shake); camera.position.x += Math.sin(t * 47) * k * .5; camera.position.y += Math.sin(t * 61) * k; player.shake *= Math.exp(-dt * (F ? 6 : 3.2)); }

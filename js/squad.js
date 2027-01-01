@@ -30,6 +30,7 @@ export function hitNpc(n, dmg, dx, dz) {
   else if (Math.random() < .3) say(n, pick(['おっと。', 'ぬるいぬるい。', '……それだけか？', 'かすり傷だ。', '服が やぶけた。']), 1.3);
 }
 const revive = n => { n.down = 0; n.hp = 100; n.evade = .8; say(n, pick(['さて、と。つづき。', 'よし、なおった。', 'まだ いけるぞ。']), 1.5); for (let i = 0; i < 16; i++) spark(n.pos.x + rr(-.5, .5), n.pos.y + rr(0, 1), n.pos.z + rr(-.5, .5), 0, rr(1, 3), 0, 0x90ffb0, .8, .14, -1); sfx('heal'); };
+export const showDrones = v => drones.forEach(d => { d.g.visible = v; });
 export const hand = (n, f = .6) => V(n.pos.x + Math.sin(n.face) * f, n.pos.y + (n.lift || 0) + 1.15 * n.rig.top / 1.5, n.pos.z + Math.cos(n.face) * f);
 function think(n, dt, now) {
   const G = GEAR[n.id], p = n.pos; n.jv -= 20 * dt; n.jy = Math.max(0, n.jy + n.jv * dt); if (n.jy === 0) n.jv = Math.max(0, n.jv); n.kx *= Math.exp(-dt * 5); n.kz *= Math.exp(-dt * 5); n.evade = Math.max(0, n.evade - dt); n.hurtT = Math.max(0, (n.hurtT || 0) - dt); n.roll = 0; n.spin = 0; let mx = n.kx, mz = n.kz, v = 0; n.aimY = 0;

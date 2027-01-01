@@ -3,8 +3,9 @@ import * as THREE from './three.js';
 import { model } from './assets.js';
 import { time, weather } from './daynight.js';
 import { trunks } from './world.js';
-import { heightAt, riverDist, pondR, wild, edgeDist } from './terrain.js';
+import { riverDist, pondR, wild, edgeDist } from './terrain.js';
 import { FIELDS } from './map.js';
+import { gy } from './combat.js';
 
 const R = Math.random, rr = (a, b) => a + R() * (b - a), day = () => time.hour > 6.5 && time.hour < 17.5, night = () => time.hour > 19.2 || time.hour < 5.5, inPaddy = (x, z) => FIELDS.some(f => (f.k === 'rice' || f.k === 'gold') && Math.hypot(f.x - x, f.z - z) < f.w * .55);
 // where: tree=木の幹 / air=飛ぶ / ground=草むら。r=めずらしさ(1〜5) cm=大きさ s=ゲームの中での大きさ yen=売るとき
@@ -40,8 +41,23 @@ export const BUGS = {
   koorogi: { name: 'エンマコオロギ', r: 2, cm: [2.6, 3.2], yen: 50, m: 'hopper', tint: [.26, .2, .17], s: .7, where: 'ground', when: night, w: 2.2, at: '草むら', hour: '夜', note: '「コロコロリー」。えんま大王みたいな 顔だけど、歌は いちばん やさしい。' },
   hotaru: { name: 'ゲンジボタル', r: 3, cm: [1.2, 2.0], yen: 0, m: null, where: 'air', when: hr(19.5, 27.5), ok: nearWater, w: 7, y: [.7, 1.7], sp: .5, glow: 1, at: '川や 池の そば', hour: '夜', note: 'おしりの 光で 会話する。大人に なると、水しか のまない。見たら、はなしてあげよう。' }
 };
-const live = [], tinted = {}; let scene, acc = 0, glowTex; const SCALE = 1.9;
-export function initBugs(s) { scene = s; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(.25, '#d8ff70'); r.addColorStop(1, '#0000'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); glowTex = new THREE.CanvasTexture(c); }
+const live = [], tinted = {}; let scene, acc = 0, glowTex, isNew = () => false; const SCALE = 2.9;
+/* ---------- 見つけやすく：光の輪（めずらしさで 色が かわる）と、近くの 虫の 名前 ---------- */
+export const RARE = ['#ffffff', '#ffffff', '#a8ff8a', '#7ad0ff', '#dca0ff', '#ffd24a']; let pts = null, box = null; const tags = [], NP = 18, v3 = new THREE.Vector3(), rc = RARE.map(c => new THREE.Color(c));
+function initMarks(s) {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.lineWidth = 9; g.strokeStyle = '#0007'; g.beginPath(); g.arc(32, 32, 24, 0, 7); g.stroke(); g.lineWidth = 5; g.strokeStyle = '#fff'; g.beginPath(); g.arc(32, 32, 24, 0, 7); g.stroke(); const t = new THREE.CanvasTexture(c), G = new THREE.BufferGeometry();
+  G.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NP * 3), 3)); G.setAttribute('color', new THREE.BufferAttribute(new Float32Array(NP * 4), 4)); pts = new THREE.Points(G, new THREE.PointsMaterial({ map: t, size: 30, sizeAttenuation: false, vertexColors: true, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false })); pts.frustumCulled = false; pts.renderOrder = 6; s.add(pts);
+  box = document.createElement('div'); box.id = 'bugTags'; document.getElementById('nums').before(box); for (let i = 0; i < 3; i++) { const e = document.createElement('div'); e.innerHTML = '<b></b><i></i>'; e.hidden = true; box.append(e); tags.push(e); }
+}
+export function drawMarks(camera, p, on, w, h, now) {
+  const P = pts.geometry.attributes.position, C = pts.geometry.attributes.color; let n = 0; if (on) for (const b of live) { if (n >= NP || b.d.glow) continue; const q = Math.hypot(b.x - p.x, b.z - p.z); if (q > 30) continue; P.setXYZ(n, b.x, b.y + .02, b.z); const c = rc[b.d.r], a = b.flee ? .25 : Math.min(1, (30 - q) / 8) * (.72 + .28 * Math.sin(now * 5 + b.t)); C.setXYZW(n++, c.r, c.g, c.b, a); }
+  pts.visible = n > 0; pts.geometry.setDrawRange(0, n); P.needsUpdate = C.needsUpdate = true;
+  const L = on ? live.filter(b => !b.flee).map(b => [Math.hypot(b.x - p.x, b.z - p.z), b]).filter(q => q[0] < 15).sort((a, b) => a[0] - b[0]) : []; let i = 0;
+  for (const [d, b] of L) { if (i > 2) break; v3.set(b.x, b.y, b.z).applyMatrix4(camera.matrixWorldInverse); if (v3.z > -.4) continue; v3.applyMatrix4(camera.projectionMatrix); if (Math.abs(v3.x) > .96 || Math.abs(v3.y) > .92) continue; const X = (v3.x * .5 + .5) * w, Y = (.5 - v3.y * .5) * h - 19; let hide = false; for (let j = 0; j < i; j++) if (Math.abs(tags[j].X - X) < 120 && Math.abs(tags[j].Y - Y) < 32) hide = true; if (hide) continue; const e = tags[i++]; e.X = X; e.Y = Y; const t = (isNew(b.k) ? 'はじめて！ ' : '') + b.d.name, al = b.al > .35; e.hidden = false; if (e.firstChild.textContent !== t) e.firstChild.textContent = t; const u = al ? '！ そうっと' : d < REACH ? 'あみが とどく' : `${Math.round(d)}m`; if (e.lastChild.textContent !== u) e.lastChild.textContent = u; e.className = al ? 'al' : d < REACH ? 'ok' : ''; e.style.setProperty('--c', RARE[b.d.r]); e.style.transform = `translate(${X.toFixed(1)}px,${Y.toFixed(1)}px) translate(-50%,-100%)`; }
+  for (; i < 3; i++) tags[i].hidden = true;
+}
+export const REACH = 3.8;
+export function initBugs(s, fresh) { scene = s; isNew = fresh || isNew; initMarks(s); const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(.25, '#d8ff70'); r.addColorStop(1, '#0000'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); glowTex = new THREE.CanvasTexture(c); }
 function body(k) {
   const d = BUGS[k], g = new THREE.Group(); g.scale.setScalar(SCALE * (d.s || 1));
   if (d.glow) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xd8ff60, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); s.scale.setScalar(.16); g.add(s); g.userData.glow = s; return g; }
@@ -54,11 +70,11 @@ function spawn(p) {
   let t = R() * ks.reduce((s, k) => s + BUGS[k].w, 0), k = ks[0]; for (const q of ks) if ((t -= BUGS[q].w) < 0) { k = q; break; }
   const d = BUGS[k], b = { k, d, x: 0, y: 0, z: 0, a: R() * 6.28, t: R() * 9, flee: 0 };
   if (d.where === 'tree') {
-    const c = trunks.filter(t => { const q = Math.hypot(t.x - p.x, t.z - p.z); return q > 7 && q < 30 && (!d.broad || t.broad) && (!d.ok || d.ok(t)) && !live.some(l => l.tree === t); }); if (!c.length) return; const tr = c[R() * c.length | 0]; b.tree = tr;
+    const c = trunks.filter(t => { const q = Math.hypot(t.x - p.x, t.z - p.z); return q > 4.5 && q < 24 && (!d.broad || t.broad) && (!d.ok || d.ok(t)) && !live.some(l => l.tree === t); }); if (!c.length) return; const tr = c[R() * c.length | 0]; b.tree = tr;
     b.a = Math.atan2(p.x - tr.x, p.z - tr.z) + rr(-.9, .9); const r = tr.broad ? tr.r * .93 : tr.r * .85; b.x = tr.x + Math.sin(b.a) * r; b.z = tr.z + Math.cos(b.a) * r; b.y = tr.y + rr(1.05, 1.75);
   } else {
-    const a = R() * 6.28, r = rr(9, 26); b.x = p.x + Math.cos(a) * r; b.z = p.z + Math.sin(a) * r; if (edgeDist(b.x, b.z) > 240 || (d.ok && !d.ok(b.x, b.z)) || (d.where === 'ground' && (riverDist(b.x, b.z) < 13 || pondR(b.x, b.z) < 1.1 || inPaddy(b.x, b.z)))) return;
-    b.y = d.where === 'ground' ? heightAt(b.x, b.z) + .05 : Math.max(heightAt(b.x, b.z), -.7) + rr(...d.y); b.hx = b.x; b.hz = b.z; b.hy = b.y;
+    const a = R() * 6.28, r = rr(6, 19); b.x = p.x + Math.cos(a) * r; b.z = p.z + Math.sin(a) * r; if (edgeDist(b.x, b.z) > 240 || (d.ok && !d.ok(b.x, b.z)) || (d.where === 'ground' && (riverDist(b.x, b.z) < 13 || pondR(b.x, b.z) < 1.1 || inPaddy(b.x, b.z)))) return;
+    b.up = d.y ? rr(...d.y) : .24; b.y = gy(b.x, b.z) + b.up; b.hx = b.x; b.hz = b.z;
   }
   b.g = body(k); scene.add(b.g); live.push(b);
 }
@@ -71,22 +87,24 @@ export function updateBugs(dt, p, speed, onFlee) {
   for (let i = live.length - 1; i >= 0; i--) {
     const b = live[i], d = b.d, g = b.g, u = g.userData, q = Math.hypot(b.x - p.x, b.z - p.z); b.t += dt;
     if (q > 42 || (b.flee > 2.6) || (!d.when() && q > 14)) { kill(i); continue; }
-    if (!b.flee && !d.glow && q < 2.1 + d.r * .45 && speed > 4.4 - d.r * .42 && (speed > 4.2 || R() < dt * (.5 + d.r * .35))) { b.flee = .01; b.a = Math.atan2(b.x - p.x, b.z - p.z) + rr(-.5, .5); onFlee(b); }   // 走ると にげる。めずらしい虫は、歩いても 気づく
+    // すぐ そばで 走りつづけると 気づいて にげる（めずらしい虫ほど 早い）。とまれば 落ちつく
+    b.al = Math.max(0, (b.al || 0) + (!b.flee && !d.glow && q < 2.6 + d.r * .2 && speed > 3.6 ? .45 + d.r * .2 : -.8) * dt); if (b.al > 1) { b.al = 0; b.flee = .01; b.a = Math.atan2(b.x - p.x, b.z - p.z) + rr(-.5, .5); onFlee(b); }
+    if (b.flee > (d.where === 'ground' ? .9 : 1.5) && d.where !== 'tree') { b.flee = 0; b.hx = b.x; b.hz = b.z; b.y = gy(b.x, b.z) + b.up; }      // とぶ虫と 草の虫は、また 近くに とまる
     if (b.flee) { b.flee += dt; const s = (d.where === 'ground' ? 3 : 5.5) * (d.hop || 1); b.x += Math.sin(b.a) * s * dt; b.z += Math.cos(b.a) * s * dt; b.y += (d.where === 'ground' ? Math.cos(b.flee * 3) * 2.2 : 2.6) * dt; g.position.set(b.x, b.y, b.z); g.rotation.set(0, b.a + Math.PI, 0); }
     else if (d.where === 'tree') { g.position.set(b.x, b.y, b.z); g.rotation.set(Math.PI / 2, 0, 0); g.rotation.order = 'YXZ'; g.rotation.y = b.a; g.rotation.x = Math.PI / 2; g.rotation.z = Math.sin(b.t * .3) * .3; }
-    else if (d.where === 'ground') { g.position.set(b.x, b.y, b.z); g.rotation.y = b.a; if (q < 3 && R() < dt * (.35 + d.r * .25)) { b.flee = .01; b.a = Math.atan2(b.x - p.x, b.z - p.z); } }
+    else if (d.where === 'ground') { g.position.set(b.x, b.y, b.z); g.rotation.y = b.a; if (q < 7 && R() < dt * (.06 + d.r * .04)) { b.flee = .4; b.a = R() * 6.28; } }
     else {
-      const s = d.sp, hov = d.wing && Math.sin(b.t * .7 + i) > .55 ? .1 : 1; b.a += (Math.sin(b.t * .9 + i * 2) * 1.2 + (Math.hypot(b.x - b.hx, b.z - b.hz) > 5 ? 1.6 : 0)) * dt * hov; b.x += Math.sin(b.a) * s * dt * hov; b.z += Math.cos(b.a) * s * dt * hov;
-      b.y = b.hy + Math.sin(b.t * (d.flap ? 3.1 : 1.1)) * (d.flap ? .22 : .12); g.position.set(b.x, b.y, b.z); g.rotation.y = b.a + Math.PI;
+      const s = d.sp * (q < 6 ? .38 : .7), hov = d.wing && Math.sin(b.t * .7 + i) > .55 ? .1 : 1; b.a += (Math.sin(b.t * .9 + i * 2) * 1.2 + (Math.hypot(b.x - b.hx, b.z - b.hz) > 5 ? 1.6 : 0)) * dt * hov; b.x += Math.sin(b.a) * s * dt * hov; b.z += Math.cos(b.a) * s * dt * hov;
+      b.y += (gy(b.x, b.z) + b.up + Math.sin(b.t * (d.flap ? 3.1 : 1.1)) * (d.flap ? .22 : .12) - b.y) * Math.min(1, dt * 4);      // 地面の 高さに あわせて とぶ g.position.set(b.x, b.y, b.z); g.rotation.y = b.a + Math.PI;
     }
     if (u.w?.length) { const f = d.flap ? Math.sin(b.t * 17) * 1.1 + .15 : Math.sin(b.t * 60) * .3; u.w[0].rotation.z = f; u.w[1].rotation.z = -f; }
     if (u.glow) u.glow.material.opacity = Math.max(.05, Math.sin(b.t * 1.7)) ** 2;
   }
 }
+const inNet = (b, p) => Math.abs(b.y - p.y - 1.2) < 2.8;
 export function netHit(p, face) {       // あみの届く範囲にいる、いちばん近い虫
-  const x = p.x + Math.sin(face) * 1.05, z = p.z + Math.cos(face) * 1.05; let best = -1, bd = 1.35;
-  live.forEach((b, i) => { const d = Math.hypot(b.x - x, b.z - z); if (d < bd && Math.abs(b.y - p.y - 1.2) < 1.7) { bd = d; best = i; } });
+  const x = p.x + Math.sin(face) * 1.3, z = p.z + Math.cos(face) * 1.3; let best = -1, bd = 2.5; live.forEach((b, i) => { const d = Math.hypot(b.x - x, b.z - z); if (d < bd && inNet(b, p)) { bd = d; best = i; } });
   if (best < 0) return null; const k = live[best].k; kill(best); return k;
 }
-export function nearestBug(p, r = 2.6) { let b = null; for (const l of live) { const d = Math.hypot(l.x - p.x, l.z - p.z); if (d < r && !l.flee && Math.abs(l.y - p.y - 1.2) < 1.7) { r = d; b = l; } } return b; }
+export function nearestBug(p, r = REACH) { let b = null; for (const l of live) { const d = Math.hypot(l.x - p.x, l.z - p.z); if (d < r && !l.flee && inNet(l, p)) { r = d; b = l; } } return b; }
 export const bugsLive = live;

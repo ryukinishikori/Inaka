@@ -14,7 +14,7 @@ const $ = id => document.getElementById(id), EX = { x: -262, z: -292, L: 582 }, 
 const img = new Image(); let ready = false; img.onload = () => { ready = true; if (open) paint(); }; img.src = 'assets/map.webp';
 const P = PLACE, NAME = [['うち', P.home.x, P.home.z, 1], ['学校', P.school.x, P.school.z, 1], ['校庭', P.ground.x, P.ground.z], ['体育館', P.gym.x, P.gym.z], ['プール', P.pool.x, P.pool.z], ['スーパーひなた', P.super.x, P.super.z, 1], ['役場', P.hall.x, P.hall.z, 1], ['ヒナタマート', P.conbini.x, P.conbini.z], ['日向駅', P.station.x, P.station.z, 1], ['野球場', P.ball.x, P.ball.z, 1], ['ヒナタモータース', P.cars.x, P.cars.z, 1], ['おばあちゃんち', P.baa.x, P.baa.z, 1], ['水の公園', P.park.x, P.park.z], ['日向神社', P.shrine.x, P.shrine.z, 1], ['お墓', P.grave.x, P.grave.z], ['ガソリンスタンド', P.gas.x, P.gas.z], ['みんなの広場', P.plaza.x, P.plaza.z], ['だがし屋', 20, -18], ['ため池', POND.x, POND.z, 1], ['展望台', HILL.dx, HILL.dz, 1], ['日向の滝', 176, FALL.z, 1], ['赤い橋', 180, -89, 1], ['南の 田んぼ', -14, 176, 1]];
 export const places = NAME;
-let pins = LS.get('natsu-pins', []).filter(p => p && Number.isFinite(p.x) && Number.isFinite(p.z)).slice(0, MAXP), root, marks = () => [], foes = () => [], open = false, S = { x: 0, z: 0, s: 1.5 }, sel = null, mt = 0;
+let pins = LS.get('natsu-pins', []).filter(p => p && Number.isFinite(p.x) && Number.isFinite(p.z)).slice(0, MAXP), root, marks = () => [], foes = () => [], bugs = () => [], open = false, S = { x: 0, z: 0, s: 1.5 }, sel = null, mt = 0;
 const save = () => { LS.set('natsu-pins', pins); flags(); };
 
 /* ---------- 村に立つ 旗 ---------- */
@@ -30,7 +30,7 @@ function mini() {
   const g = mg, p = player.pos, far = player.car || player.bike ? 105 : 62, k = R / far, y = cam.yaw; g.setTransform(D, 0, 0, D, 0, 0); g.clearRect(0, 0, 100, 100); g.save(); g.translate(50, 50); g.beginPath(); g.arc(0, 0, R, 0, 7); g.fillStyle = '#7a8f52'; g.fill(); g.clip(); g.rotate(y);
   if (ready) { const q = img.width / EX.L, r = far * 1.03; g.drawImage(img, (p.x - r - EX.x) * q, (p.z - r - EX.z) * q, r * 2 * q, r * 2 * q, -r * k, -r * k, r * 2 * k, r * 2 * k); } g.restore(); g.save(); g.translate(50, 50);
   const c = Math.cos(y), s = Math.sin(y), put = (x, z, lim = 1) => { const dx = (x - p.x) * k, dz = (z - p.z) * k; let a = dx * c - dz * s, b = dx * s + dz * c; const l = Math.hypot(a, b), m = R * lim; if (l > m) { a *= m / l; b *= m / l; } return [a, b, l > m]; };
-  for (const [x, z, n] of marks()) { void n; const [a, b, o] = put(x, z); if (!o) dot(g, a, b, 2, '#ff8a2a', null); } for (const [x, z, big] of foes()) { const [a, b, o] = put(x, z); if (!o) dot(g, a, b, big ? 5 : 2, '#ff2a18', null); }
+  for (const [x, z, n] of marks()) { void n; const [a, b, o] = put(x, z); if (!o) dot(g, a, b, 2, '#ff8a2a', null); } for (const [x, z, c] of bugs()) { const [a, b, o] = put(x, z); if (!o) dot(g, a, b, 2.4, c, '#0009'); } for (const [x, z, big] of foes()) { const [a, b, o] = put(x, z); if (!o) dot(g, a, b, big ? 5 : 2, '#ff2a18', null); }
   for (const q of pins) { const [a, b, o] = put(q.x, q.z, .92); if (o) dot(g, a, b, 3.2, COL[q.c % 5][1]); else pinAt(g, a, b, COL[q.c % 5][1], .7); } const t = tip.at; if (t) { const [a, b] = put(t[0], t[1], .9); dot(g, a, b, 4.2, '#d8402a', '#ffe27a'); }
   g.beginPath(); g.arc(0, 0, R, 0, 7); g.lineWidth = 2.5; g.strokeStyle = '#fbf6e8'; g.stroke(); me(g, 0, 0, Math.PI - player.face + y, .95); { const a = s * (R - 1), b = -c * (R - 1); g.font = '700 9px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; dot(g, a, b, 6, '#223a4e', '#fbf6e8'); g.fillStyle = '#fff'; g.fillText('北', a, b + .5); } g.restore();
 }
@@ -68,5 +68,5 @@ $('mapX').addEventListener('click', close); $('mapP').addEventListener('click', 
 onLayout(() => { if (open) paint(); });
 
 // o.marks() = ミニゲームの ばしょ [[x, z, 名前]…]、o.foes() = 敵 [[x, z, 大きいか]…]
-export function initMap(scene, o) { root = new THREE.Group(); scene.add(root); marks = o.marks; foes = o.foes || foes; flags(); tap.hit = (x, y) => { if (mc.hidden) return false; const r = mc.offsetLeft + 50, b = mc.offsetTop + 50; return Math.hypot(x - r, y - b) < 50; }; tap.go = () => { if (o.can()) openMap(); }; }
+export function initMap(scene, o) { root = new THREE.Group(); scene.add(root); marks = o.marks; foes = o.foes || foes; bugs = o.bugs || bugs; flags(); tap.hit = (x, y) => { if (mc.hidden) return false; const r = mc.offsetLeft + 50, b = mc.offsetTop + 50; return Math.hypot(x - r, y - b) < 50; }; tap.go = () => { if (o.can()) openMap(); }; }
 export function updateMap(dt, show) { const v = show && player.pos.x < 900; if (mc.hidden === v) mc.hidden = !v; if (v && (mt -= dt) < 0) { mt = .12; mini(); } }
