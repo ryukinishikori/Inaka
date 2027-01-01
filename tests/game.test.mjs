@@ -151,7 +151,7 @@ const buttons = {
       '車：左の ↑↓で 走る・止まる、右の ←→で まがる（指を すべらせても きく）',
       async w => {
         for (const tall of [false, true]) {
-          await w.page.setViewportSize(tall ? { width: 390, height: 844 } : { width: 844, height: 390 });
+          await w.size(...(tall ? [390, 844] : [844, 390]));
           const r = await w.ev(async f => {
             const T = await import('./js/traffic.js'),
               g = __game,
@@ -194,7 +194,7 @@ const buttons = {
           }, `(${press})`);
           assert.deepEqual(r, Array(7).fill(true), tall ? 'たて持ち' : 'よこ持ち');
         }
-        await w.page.setViewportSize({ width: 844, height: 390 });
+        await w.size(844, 390);
       }
     ],
     [
@@ -231,12 +231,7 @@ const buttons = {
             [844, 390],
             [1024, 768]
           ]) {
-            await w.page.setViewportSize({ width: W, height: H });
-            await w.page.waitForFunction(
-              ([W, H]) => document.getElementById('app').clientWidth === W && innerHeight === H && innerWidth === W,
-              [W, H],
-              { polling: 50 }
-            );
+            await w.size(W, H);
             for (const size of [0, 1, 2, 3])
               for (const left of [0, 1]) {
                 const q = await w.ev(
@@ -263,7 +258,7 @@ const buttons = {
           __game.events.dev('stop');
           run(1);
         });
-        await w.page.setViewportSize({ width: 844, height: 390 });
+        await w.size(844, 390);
         assert.deepEqual([...bad], []);
       }
     ]
@@ -805,7 +800,7 @@ const touch = {
               return v;
             }, P);
         for (const tall of [false, true]) {
-          await w.page.setViewportSize(tall ? { width: 390, height: 844 } : { width: 844, height: 390 });
+          await w.size(...(tall ? [390, 844] : [844, 390]));
           const at = (x, y) => (tall ? [390 - y, x] : [x, y]); // ゲーム画面の 場所 → 本当の 画面の 場所
           await start('pk');
           await trace(Array.from({ length: 6 }, (_, i) => at(600 + i * 8, 300 - i * 24)));
@@ -857,7 +852,7 @@ const touch = {
     [
       'せんしゃ：どろを こすると おちる',
       async w => {
-        await w.page.setViewportSize({ width: 844, height: 390 });
+        await w.size(844, 390);
         const r = await w.ev(async () => {
           const T = await import('/js/touch.js'),
             P = __game.play;

@@ -83,13 +83,30 @@ async function open(save = {}) {
       __game.events.auto(false);
     });
   };
+  // 画面の 大きさ・向きを かえて、ゲームが あわせ終わるまで 待つ
+  const size = async (W, H) => {
+    await page.setViewportSize({ width: W, height: H });
+    await page.waitForFunction(
+      ([W, H]) => {
+        const a = document.getElementById('app');
+        return (
+          innerWidth === W &&
+          innerHeight === H &&
+          a.clientWidth === Math.max(W, H) &&
+          a.classList.contains('rot') === H > W
+        );
+      },
+      [W, H],
+      { polling: 50 }
+    );
+  };
   try {
     await begin();
   } catch (e) {
     await ctx.close(); // ひらけなかった ページを のこすと、裏で 動きつづけて ほかの テストが おそくなる
     throw e;
   }
-  return { page, ctx, errors, outside, ready, begin, ev: (f, a) => page.evaluate(f, a) };
+  return { page, ctx, errors, outside, ready, begin, size, ev: (f, a) => page.evaluate(f, a) };
 }
 
 const jobs = GROUPS.map(g => ({ ...g, tests: g.tests.filter(t => (g.name + t[0]).includes(only)) })).filter(
