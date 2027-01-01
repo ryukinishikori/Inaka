@@ -9,6 +9,7 @@ export const life = { yen: num(s.yen, 300, 0, 9999999), hp: num(s.hp, MAXHP, 20,
 let dirty = false; const subs = [];
 export const onLife = f => { subs.push(f); f(); };
 export const saveLife = () => { for (const f of subs) f(); if (dirty) return; dirty = true; setTimeout(() => { dirty = false; LS.set('natsu-life', life); }, 400); };
+addEventListener('pagehide', () => { if (dirty) LS.set('natsu-life', life); });      // 閉じる ときは すぐ 保存
 export const earn = n => { life.yen = Math.max(0, life.yen + Math.round(n)); saveLife(); };
 export const heal = n => { const h = life.hp; life.hp = Math.min(MAXHP, Math.max(0, life.hp + n)); if (h !== life.hp) saveLife(); };
 export const eat = n => { life.food = Math.min(100, life.food + n); saveLife(); };

@@ -227,6 +227,5 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
 #cardIn .town p{grid-column:1/-1;margin:0;font-size:13px}#cardIn .town em{display:inline;margin:0 1px 0 4px;font-size:16px;font-weight:800;color:#2b2a26;font-variant-numeric:tabular-nums}#cardIn .town u{color:var(--shu);font-weight:700;text-decoration:none}
 #cardIn .town.up{display:block;text-align:center}#cardIn .town.up h3{margin:4px 0;font-size:30px}#cardIn .town.up b{display:block;margin-bottom:6px}
 #cardIn:has(.nt) .list{grid-template-columns:1fr 1fr}.list .nt span{flex:1;min-width:0;line-height:1.35}#cardIn .nt small{display:block;margin-top:1px;font-size:11px;font-weight:500;line-height:1.35;color:#5e5a4c}
-.rot #cardIn:has(.nt) .list{grid-template-columns:1fr}
 #cardIn:has(.nt) .cbtn button{background:var(--paper)}
 #cardIn:has(.nt):not(:has(.list button:nth-child(4))) .list{grid-template-columns:1fr}
