@@ -37,6 +37,11 @@ export const life = {
   nigiri: num(s.nigiri, 0, 0, 9999),
   mayor: num(s.mayor, 0, 0, 9999),
   ended: num(s.ended, 0, 0, 999), // エンディングを 見た 夏の 回数
+  ask: Object.fromEntries(
+    Object.entries(s.ask && typeof s.ask === 'object' && !Array.isArray(s.ask) ? s.ask : {}).filter(q =>
+      [1, 2, 3].includes(q[1])
+    )
+  ), // お願いごと：1=うけた 3=みつけた 2=かなえた
   metro: num(s.metro, 0, 0, 1), // 大都会 完成の 映像を 見た
   city: (c => ({
     done: list(c.done).filter(k => typeof k === 'string'),

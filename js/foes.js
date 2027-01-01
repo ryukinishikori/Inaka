@@ -429,7 +429,7 @@ class Giants extends Mob {
       }
     } else {
       o.rotation.set(0, Math.PI + (q.yaw = Math.atan2(-q.u * 0.4, -80) - Math.PI || 0) * 0, 0);
-      r.walk(dt, (v / q.s) * 1.5, 1);
+      r.walk(dt, v / q.s);
       if (v && Math.floor(old / Math.PI) !== Math.floor(r.phase / Math.PI)) {
         this.env.quake(0.028 * q.s, o.position);
         if (Math.random() < 0.6) sfx('stomp', clamp(q.s / 14, 0.1, 0.6));

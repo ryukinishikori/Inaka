@@ -166,28 +166,64 @@ export class Rig {
   setAbs(n, parentWorld, d) {
     this.b[n].o.quaternion.copy(parentWorld).invert().multiply(d).multiply(this.b[n].w);
   } // 足首などを、世界に対して決まった向きに
-  // 歩き・走り。v は秒速、sz は体の大きさ
+  // 歩き・走り。v は秒速、歩はばは 足の 長さから 決まる
+  // 足が 地面に ついて いる あいだは、体が 進む ぶんだけ 足を うしろへ 送る（すべらない）
   walk(dt, v, sz = 1, arms = true) {
-    const step = Math.min(1, v / 1.5),
-      run = Math.min(1, Math.max(0, (v - 2.6) / 2.6));
-    this.phase += (dt * v * (3.7 - run * 1.5)) / sz;
+    const step = Math.min(1, v / 1.1),
+      run = Math.min(1, Math.max(0, (v - 2.2) / 2.2)),
+      L = (this.L1 + this.L2) * 0.985,
+      duty = 0.6 - run * 0.34, // 1しゅうきの うち 足が ついて いる わりあい
+      D = L * Math.min(1.04, 0.34 + 0.5 * v), // ついて いる あいだに 進む 長さ
+      T = D / Math.max(0.05, v * duty);
+    if (sz < 9) this.phase += (dt * 6.2832) / Math.max(0.3, T); // sz が とても 大きい＝形を 作るため だけの よび出し（foes.js）
     const a = Math.sin(this.phase),
       b = Math.cos(this.phase),
-      A = step * (0.42 + 0.34 * run);
+      A = step * (0.42 + 0.34 * run),
+      k0 = 0.07 + run * 0.16,
+      leg = ph => {
+        const u = (((ph / 6.2832) % 1) + 1) % 1;
+        let x, // 足の 前後
+          k = k0;
+        if (u < duty) {
+          x = D * (0.5 - u / duty);
+          k += Math.sin((u / duty) * Math.PI) * (0.1 + run * 0.34);
+        } else {
+          const q = (u - duty) / (1 - duty);
+          x = D * (-0.5 + q * q * (3 - 2 * q));
+          k += Math.sin(Math.pow(q, 0.8) * Math.PI) * (0.85 + run * 0.95) * step;
+        }
+        const r = Math.hypot(this.L1 + this.L2 * Math.cos(k), this.L2 * Math.sin(k)),
+          be = Math.atan2(this.L2 * Math.sin(k), this.L1 + this.L2 * Math.cos(k));
+        return [-Math.asin(Math.max(-0.9, Math.min(0.9, x / r))) - be, k];
+      },
+      // 左足が いちばん 前に ある とき a=0 → 腕は 逆に ふる
+      [lt, ls] = leg(this.phase),
+      [rt, rs] = leg(this.phase + Math.PI);
+    this.set({ lt, rt, ls, rs }, 60, dt);
+    // 走る ときは、両足が はなれて いる あいだ 体が ういて いる
+    const c = this.c,
+      uh = (((this.phase / 3.1416) % 1) + 1) % 1, // 半しゅうき
+      q = (uh / 2 - duty) / Math.max(0.01, 0.5 - duty),
+      ext = (t, s) => this.L1 * Math.cos(t) + this.L2 * Math.cos(t + s);
     this.set(
       {
-        lt: -a * A - run * 0.12,
-        rt: a * A - run * 0.12,
-        ls: Math.max(0, b) * A * (1.35 + run * 0.9) + step * 0.1,
-        rs: Math.max(0, -b) * A * (1.35 + run * 0.9) + step * 0.1,
+        y:
+          run && q > 0
+            ? run * Math.max(0, L * 0.84 + 4 * q * (1 - q) * L * 0.07 - Math.max(ext(c.lt, c.ls), ext(c.rt, c.rs)))
+            : 0
+      },
+      50,
+      dt
+    );
+    this.set(
+      {
         tx: step * 0.04 + run * 0.16,
-        ty: a * step * -0.13,
+        ty: b * step * 0.13,
         hx: -run * 0.1,
         px: 0,
-        pz: b * step * 0.02,
-        y: 0,
-        lo2: -0.08,
-        ro2: -0.08,
+        pz: a * step * 0.025,
+        lo2: -0.05,
+        ro2: -0.05,
         tz: 0
       },
       24,
@@ -196,8 +232,8 @@ export class Rig {
     if (arms)
       this.set(
         {
-          lu: a * A * 0.95,
-          ru: -a * A * 0.95,
+          lu: b * A * 0.95,
+          ru: -b * A * 0.95,
           lf: -0.18 - step * 0.15 - run * 1.05,
           rf: -0.18 - step * 0.15 - run * 1.05,
           lo: 0.02,
@@ -391,6 +427,46 @@ export const POSE = {
     ty: 0.12,
     hx: -0.3
   }),
+  // ラジオ体操：うでを まわす → 横まげ → 前まげ
+  taiso: t => {
+    const u = (t * 0.16) % 1,
+      a = Math.sin(t * 2.1),
+      o = POSE.idle(t);
+    if (u < 0.36)
+      return {
+        ...o,
+        lu: -1.55 + a * 1.35,
+        ru: -1.55 + a * 1.35,
+        lo: 0.3,
+        ro: 0.3,
+        lf: -0.06,
+        rf: -0.06,
+        hx: a * -0.15
+      };
+    if (u < 0.7)
+      return {
+        ...o,
+        tz: a * 0.3,
+        lo2: 0.16,
+        ro2: 0.16,
+        [a > 0 ? 'lu' : 'ru']: -2.9,
+        [a > 0 ? 'lf' : 'rf']: -0.5,
+        [a > 0 ? 'ru' : 'lu']: 0.1,
+        lo: 0.1,
+        ro: 0.1
+      };
+    return {
+      ...o,
+      tx: 0.45 + a * 0.5,
+      px: 0.1 + a * 0.12,
+      lu: -0.9 - a * 0.5,
+      ru: -0.9 - a * 0.5,
+      lf: -0.1,
+      rf: -0.1,
+      lo2: 0.14,
+      ro2: 0.14
+    };
+  },
   light: t => ({
     ...POSE.idle(t),
     lt: -1.0,

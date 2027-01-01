@@ -35,8 +35,9 @@ import * as diary from './diary.js';
 import { ITEMS, bag, give, take, have, keep, consume, quick, openBag, initBag, saveBag, IMG, MAX } from './bag.js';
 import { caught, register, migrate, isReg, size, rare, openZukan } from './zukan.js';
 import { every, later, stop } from './timer.js';
-import { initHints, updateHints, tip } from './hints.js';
+import { initHints, updateHints, tip, setGoal } from './hints.js';
 import { winOpen } from './win.js';
+import { initKurashi, updateKurashi, talkAsk, askList, closed, openAt, wants } from './kurashi.js';
 import { initMap, updateMap } from './mapui.js';
 import { initLookout, scope, gaze, arrive, arriveFall, onDeck, deckAt, fallSeat } from './lookout.js';
 import { button, ICON } from './ui.js';
@@ -1357,6 +1358,19 @@ export function initPlay(s, camera) {
   hear.f = gossip;
   initCity(s, camera, X);
   initHeist(s, camera, X);
+  initKurashi(s, {
+    bag,
+    have,
+    take,
+    saveBag,
+    log,
+    where,
+    toast,
+    fun,
+    later,
+    goal: setGoal,
+    free: () => !mode && !menuOn && !player.lock
+  });
   initParty(s, camera, X);
   initEnding(camera, X);
   initStart(X);
@@ -1473,7 +1487,7 @@ export function act() {
   }
   if (npc) {
     fun('talk');
-    awake.t > 0 ? mindTalk(npc) : odd(npc) || npc.talk();
+    awake.t > 0 ? mindTalk(npc) : odd(npc) || talkAsk(npc) || npc.talk();
     return;
   }
   if (bug) {
@@ -1498,6 +1512,11 @@ function useDoor() {
   if (room.key) goOut();
   else {
     if (player.fight) return;
+    if (closed(door)) {
+      sfx('ng');
+      toast(openAt(door), '', 2);
+      return;
+    }
     goIn(door);
   }
 }
@@ -1558,6 +1577,7 @@ export function updatePlay(dt, now, camera, h, active) {
   updateFx(dt, now, camera.position, h);
   updateTraffic(dt, now, npcs, on);
   updateVillagers(dt, now, camera, active);
+  updateKurashi(dt, now, active);
   guide(now, active && !on && !mode);
   updateHints(dt, active && !on && !(mode && $('app').classList.contains('film')));
   $('tipCard').classList.toggle('dim', !!mode && !mode.calm);
@@ -1652,6 +1672,12 @@ export function updatePlay(dt, now, camera, h, active) {
         s => s.k === room.key && /れいぞう|冷蔵|ごはん/.test(typeof s.label === 'string' ? s.label : '') && s.ok(p)
       ) || null;
   npc = !idle || on || bug || busy > 0 || cur?.id || cur?.hide ? null : nearestNpc(p, cur || door ? 0.7 : 1.9);
+  // 頭の 上に しるしが ある 人は、ほかの ことより 先に 話せる
+  if (!npc && idle && !on && !(busy > 0)) {
+    const n = nearestNpc(p, 1.7);
+    if (n && wants(n)) npc = n;
+  }
+  if (npc) bug = null;
   if (door && !cur && room.key === null && !evb && p.x < 900) {
     const o = ROOMS[door].out,
       d = Math.hypot(p.x - o[0], p.z - o[1]);
@@ -1676,7 +1702,9 @@ export function updatePlay(dt, now, camera, h, active) {
                 : door
                   ? room.key
                     ? 'そとへ 出る'
-                    : ROOMS[door].enter
+                    : closed(door)
+                      ? 'しまっている'
+                      : ROOMS[door].enter
                   : cur
                     ? typeof cur.label === 'function'
                       ? cur.label()
@@ -1719,7 +1747,7 @@ export function updatePlay(dt, now, camera, h, active) {
     }
   } else $('b5').hidden = true;
 }
-export { SPOTS, quick, openBag, openZukan, initHints, save as saveLog, goHome, room, goIn, goOut };
+export { askList, SPOTS, quick, openBag, openZukan, initHints, save as saveLog, goHome, room, goIn, goOut };
 void rr;
 void spark;
 void puff;

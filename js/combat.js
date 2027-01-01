@@ -1701,7 +1701,7 @@ class Skin {
             24,
             dt
           );
-        else r.walk(dt, (v / f.s) * 1.35, 1);
+        else r.walk(dt, v / f.s);
         r.apply();
         r.mesh.material.emissive?.setRGB(f.flash * 0.8 + 0.1, f.flash * 0.8 + 0.07, f.flash * 0.8 + 0.05);
         ri++;

@@ -281,7 +281,7 @@ initMenu({
   mark: play.markGot,
   fall: play.fallPoint
 });
-play.initHints(() => diary.todo());
+play.initHints(() => [...play.askList(), ...diary.todo()]);
 const press = (id, down, up) => {
   const b = $(id);
   b.addEventListener('pointerdown', e => {

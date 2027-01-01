@@ -175,6 +175,7 @@ export class Npc {
       return;
     }
     if (this.out || (far > 190 && !this.held && !alert.on)) {
+      if (this.kasa && this.out) this.kasaM.visible = false;
       this.root.visible = false;
       if (this.out) return;
       if (this.stops.length) return;
@@ -238,7 +239,7 @@ export class Npc {
       p.y += (Math.max(s.y, s.kind === 'water' ? waterAt(p.x, p.z) - 0.85 : -99) - p.y) * (1 - Math.exp(-dt * 14));
     }
     this.root.visible =
-      far < 120 &&
+      far < (this.out ? 0 : 120) &&
       (p.x < 900 || !!room.key) &&
       this.root.position.distanceToSquared(camAt.set(cam.position.x, cam.position.y - 1, cam.position.z)) > 1.3;
     if (this.root.visible) this.apply(dt, now);
@@ -272,6 +273,7 @@ export class Npc {
         9,
         dt
       );
+    if (this.kasa && this.v <= 0.12) g.set(this.arms(t), 14, dt);
     const near = !this.ctrl && Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z) < 5 && !alert.on;
     if (!this.ctrl)
       g.set(
@@ -308,13 +310,10 @@ export class Npc {
     say(this, l[this.li++ % l.length], 3.2);
   }
   linesNow() {
-    const c = Math.random() < 0.4 ? hear.f?.(this) : null;
+    const c = Math.random() < 0.2 ? hear.f?.(this) : null;
     if (c) return [c];
-    const h = time.hour;
     if (this.news && Math.random() < 0.6) return [this.news];
-    if (weather.rain > 0.4 && !this.staff) return ['ひと雨きたねえ。すぐやむよ。'];
-    if ((h > 18.8 || h < 5.5) && !this.staff) return this.night || ['もう おそいよ。気をつけて帰りなさいね。'];
-    return this.lines;
+    return this.lines0?.(this) || this.lines;
   }
 }
 const Q = new THREE.Quaternion(),
@@ -348,12 +347,6 @@ function cast() {
       { x: BB.x - 17, z: BB.z + 15, f: -2.6, pose: 'hoe', item: 'kuwa', sec: 24, carry: 1 },
       { x: BB.x - 25, z: BB.z + 11, f: 1.6, pose: 'hoe', item: 'kuwa', sec: 20, carry: 1 },
       { x: BB.x - 14, z: BB.z + 9, f: 0.6, pose: 'idle', sec: 8 }
-    ],
-    lines: [
-      'ことしの なすは、ええ出来だ。',
-      'この刀か？　一秒に 三万回 ふるえる。大根も よく切れるぞ。',
-      '半鐘を鳴らせば、みんな集まる。空き地の 火の見やぐらだ。',
-      '腰が痛いと言っとる場合じゃない。巨人には ひざカックンだ。'
     ]
   });
   add('baa', 'おばあちゃん', {
@@ -363,14 +356,7 @@ function cast() {
       { x: BB.x + 1.5, z: K + 6.8, f: 0.2, pose: 'idle', sec: 16 },
       { x: BB.x + 4, z: K + 9, f: 3.0, pose: 'light', sec: 9 },
       { x: BB.x - 7.5, z: K + 6, f: -1.4, pose: 'crouch', sec: 14 }
-    ],
-    lines: [
-      'おかえり。すいか、切ってあるよ。',
-      'この ガトリングはねえ、嫁入り道具なんだよ。',
-      'ぼうしは ちゃんと かぶっていくんだよ。',
-      '毎分 六千発。豆まきの ときに 便利でねえ。'
-    ],
-    night: ['花火、あぶないから 水をくんでおいで。']
+    ]
   });
   add('obaa', 'ヨシさん', {
     at: [props.choku[0] + 2.2, props.choku[1] - 2, 1.57],
@@ -378,33 +364,15 @@ function cast() {
     stops: [
       { x: props.choku[0] + 2.1, z: props.choku[1] - 2, f: 1.57, pose: 'idle', sec: 30 },
       { x: props.choku[0] + 2.4, z: props.choku[1] + 2.2, f: -1.8, pose: 'light', sec: 12 }
-    ],
-    lines: [
-      'ぜんぶ百円だよ。お代は 缶に入れとくれ。',
-      'トマト、食べてくかい？　冷えてるよ。',
-      'ミサイルは 野菜といっしょ。朝どりが いちばん 飛ぶの。'
     ]
   });
-  add('ossan', '田中のおっちゃん', {
-    at: [-60, 124, 0],
-    pitch: 0.8,
-    lines: [
-      'おう！　田んぼは おれの命よ。',
-      'ロケットハンマーはな、燃料が 軽油だ。トラクターと いっしょ。',
-      'トラクターは ゆっくりが いちばん はやいんだ。'
-    ]
-  });
+  add('ossan', '田中のおっちゃん', { at: [-60, 124, 0], pitch: 0.8 });
   add('obasan', '駄菓子屋のおばちゃん', {
     at: [25.3, -18.4, 0.2],
     pitch: 1.2,
     stops: [
       { x: 25.3, z: -18.4, f: 0.2, pose: 'idle', sec: 26 },
       { x: 18, z: -17.4, f: -0.6, pose: 'mow', sec: 14 }
-    ],
-    lines: [
-      'いらっしゃい。くじ、引いてくかい？',
-      'その丸いの？　あめ玉じゃないよ、グレネード。',
-      'UFOが来ると、テレビの写りが わるくなるのよ。'
     ]
   });
   add('gasu', 'スタンドのケンさん', {
@@ -414,12 +382,6 @@ function cast() {
       { x: GS.x + 4.6, z: GS.z - 6.8, f: 3.1, pose: 'wave', sec: 9 },
       { x: GS.x - 5, z: GS.z - 4, f: 1.6, pose: 'idle', sec: 16 },
       { x: GS.x + 7.6, z: GS.z - 3, f: 1.9, pose: 'mow', sec: 10 }
-    ],
-    lines: [
-      'オーライ、オーライ！',
-      '自転車？　空気、入れてやるよ。ただでいいって。',
-      'プラズマ、満タンで。……あ、こっちの話。',
-      '宇宙人も たまに満タンにしていくよ。'
     ]
   });
   add('cook', '食堂の大将', {
@@ -428,11 +390,6 @@ function cast() {
     stops: [
       { x: 37.4, z: -18.2, f: 0.1, pose: 'idle', sec: 22 },
       { x: 44.6, z: -17.4, f: -0.5, pose: 'mow', sec: 12 }
-    ],
-    lines: [
-      'へい らっしゃい！　冷やし中華、はじめたよ。',
-      'ビーム包丁はな、切り口が こげるのが 玉にきずだ。',
-      '巨人の日は、大盛りの日だ。'
     ]
   });
   add('shobo', '消防団のコウジさん', {
@@ -442,12 +399,6 @@ function cast() {
       { x: PZ.x + 9.4, z: PZ.z - 1, f: 0.3, pose: 'idle', sec: 16 },
       { x: PZ.x + 5, z: PZ.z + 2, f: 2.9, pose: 'crouch', sec: 14 },
       { x: PZ.x + 12, z: PZ.z + 1, f: 2.4, pose: 'idle', sec: 10 }
-    ],
-    lines: [
-      '点検よし！　放水砲よし！',
-      '巨人には 水がいちばん。ダイヤも切れる 水圧だけどね。',
-      '第三分団は 巨人・宇宙人 担当なんだ。火事は 第一分団。',
-      'その半鐘を たたくと、出動だぞ。'
     ]
   });
   add('neesan', '役場のゆみさん', {
@@ -457,11 +408,6 @@ function cast() {
       { x: HA.x - 7, z: HA.z + 12.6, f: 0.1, pose: 'idle', sec: 14 },
       { x: HA.x + 7, z: HA.z + 13, f: 0.4, pose: 'talk', sec: 10 },
       { x: PK.x - 4, z: PK.z + 3, f: 2.4, pose: 'idle', sec: 14 }
-    ],
-    lines: [
-      '征服の とどけ出は、窓口で うけたまわっています。',
-      'ドローンは 町の備品です。さわらないでね。',
-      'きょうは 巨人も UFOも、だいたい 時間どおりね。'
     ]
   });
   add('girl', 'みさき', {
@@ -471,12 +417,6 @@ function cast() {
       { x: PK.x + 5, z: PK.z + 3, f: 1.4, pose: 'crouch', sec: 14 },
       { x: PK.x - 15, z: PK.z - 2, f: -2.2, pose: 'idle', sec: 10 },
       { x: PK.x + 14, z: PK.z + 4, f: 0.2, pose: 'waveBig', sec: 6 }
-    ],
-    lines: [
-      'ねえねえ、カブトムシ見た？',
-      'レールガン、じゆうけんきゅうで 作ったの。',
-      '巨人の おなかの音、すっごいの！',
-      'しゅくだい？　……なんのこと？'
     ]
   });
   // 町で くらす人たち
@@ -492,13 +432,7 @@ function cast() {
     staff: 1,
     tint: [1.05, 0.92, 0.86],
     pitch: 1.18,
-    pose: 'mow',
-    lines: [
-      'おかえり。手、あらった？',
-      'ごはん できてるよ。ちゃぶ台に すわりなさい。',
-      '巨人？　きのう ゴミ出しのときに 会ったわよ。',
-      '宿題は？　……そう、そういう顔ね。'
-    ]
+    pose: 'mow'
   });
   ex('yuta', 'ゆうた', 'boy', {
     at: [gx - 10, gz + 4, 0],
@@ -510,12 +444,7 @@ function cast() {
       [4, -8],
       [20, 7],
       [-4, 9]
-    ].map(([a, b]) => ({ x: gx + a, z: gz + b, sec: rr(0.3, 2) })),
-    lines: [
-      'ＰＫ しようぜ！　ゴールのとこで 待ってる！',
-      '校舎の 屋上、紙ひこうきが めちゃくちゃ とぶんだって。',
-      'おれ、跳び箱 8段 とべるし。'
-    ]
+    ].map(([a, b]) => ({ x: gx + a, z: gz + b, sec: rr(0.3, 2) }))
   });
   ex('saku', 'さくら', 'girl', {
     at: [gx + 12, gz - 6, 0],
@@ -527,8 +456,7 @@ function cast() {
       [12, 9],
       [24, -9],
       [0, 2]
-    ].map(([a, b]) => ({ x: gx + a, z: gz + b, sec: rr(0.5, 3) })),
-    lines: ['だるまさんが ころんだ、校舎の うらで やってるよ。', 'となりの駅まで 電車で いったこと ある？']
+    ].map(([a, b]) => ({ x: gx + a, z: gz + b, sec: rr(0.5, 3) }))
   });
   ex('sensei', 'はやし先生', 'gasu', {
     at: [SC.x + 7, SC.z + 9, 0.2],
@@ -537,11 +465,6 @@ function cast() {
     stops: [
       { x: SC.x + 7, z: SC.z + 9, f: 0.2, pose: 'fold', sec: 22 },
       { x: SC.x - 14, z: SC.z + 9, f: 0.2, pose: 'idle', sec: 15 }
-    ],
-    lines: [
-      '夏休みでも、校庭は あいているぞ。',
-      '避難訓練は しない。みんな もう 慣れてるからな。',
-      '教室で 計算クイズを 出しておいた。やってみろ。'
     ]
   });
   const [ex1, ez1] = props.platform.L(-1, 0.6);
@@ -553,52 +476,31 @@ function cast() {
     stops: [
       { x: ex1, z: ez1, f: -0.14, pose: 'fold', sec: 30 },
       { ...(([x, z]) => ({ x, z }))(props.platform.L(9, 1)), f: -0.14, pose: 'idle', sec: 14 }
-    ],
-    lines: [
-      'つぎの 電車は、もうすぐ。……たぶん。',
-      '踏切で 電車と きょうそうする子が いてねえ。',
-      '巨人の日は、徐行運転です。'
     ]
   });
   ex('part', 'レジの よしえさん', 'obasan', {
     at: [...R('super', 'reg', 0.9, -0.2), -1.57],
     staff: 1,
     tint: [0.9, 1.05, 0.9],
-    pitch: 1.22,
-    lines: ['いらっしゃいませー。', 'レジ、てつだってくれる？　おこづかい出すわよ。', '夕方の タイムセールは、戦場よ。']
+    pitch: 1.22
   });
   ex('ten', 'コンビニの店長', 'gasu', {
     at: [...R('conbini', 'work', 0.1, 0), -1.57],
     staff: 1,
     tint: [1.05, 0.9, 0.8],
-    pitch: 0.96,
-    lines: [
-      'いらっしゃいませ。あたため ますか？',
-      '夜中に 宇宙人が おでん買いに くるんだ。',
-      '24時間 あいてます。襲来の日も。'
-    ]
+    pitch: 0.96
   });
   ex('syacho', '車屋の 社長', 'ossan', {
     at: [...R('cars', 'buy', 0.3, -1.9), 0.1],
     staff: 1,
     tint: [0.8, 0.86, 1.05],
-    pitch: 0.8,
-    lines: [
-      'いい車 あるよ！　子どもでも 乗れるやつ！',
-      '日向町は ぜんぶ 私道だからね。10さいでも だいじょうぶ。',
-      'ゲームの 中だけだよ、ほんとは。'
-    ]
+    pitch: 0.8
   });
   ex('kacho', '役場の 係長', 'jii', {
     at: [...R('hall', 'stamp', 0, -2.2), 0],
     staff: 1,
     tint: [0.85, 0.88, 0.95],
-    pitch: 0.76,
-    lines: [
-      'はんこが、はんこが おわらん……。',
-      '「巨人 来訪届」は、三枚つづりです。',
-      '征服は、まず 番号札を とってください。'
-    ]
+    pitch: 0.76
   });
   ex('sanpo', 'さんぽの キヨさん', 'baa', {
     at: [PZ.x - 10, PZ.z + 13.4, 1.57],
@@ -609,11 +511,6 @@ function cast() {
       { x: -52, z: 12, f: 0, sec: 9 },
       { x: -96, z: 10.4, f: 0, sec: 9 },
       { x: -76, z: 11, f: 3.1, sec: 12 }
-    ],
-    lines: [
-      'きょうも いい天気だねえ。',
-      'うちの ミケ、見なかったかい？　路地に いると 思うんだけど。',
-      'この先の 空き家、夜に 灯りが つくんだよ。'
     ]
   });
   ex('kaimono', '買いもの帰りの人', 'obasan', {
@@ -624,8 +521,7 @@ function cast() {
       { x: SU.x - 8, z: SU.z + 14.4, f: 0.2, sec: 8 },
       { x: SU.x + 4, z: SU.z + 14.6, f: 0.6, pose: 'talk', sec: 12 },
       { x: SU.x + 20, z: SU.z + 14.6, f: 0, sec: 8 }
-    ],
-    lines: ['たまごが 98円よ！　いそいで！', 'カートが そこらじゅうに 置きっぱなしで、こまるわよねえ。']
+    ]
   });
   ex('machi', '電車を 待つ人', 'cook', {
     at: [...props.platform.L(5, -0.1), -0.14],
@@ -633,15 +529,13 @@ function cast() {
     seat: 0.46,
     pose: 'sit',
     tint: [0.8, 0.85, 0.9],
-    pitch: 0.85,
-    lines: ['仕事は となり町。でも 襲来の日は、在宅。', '電車に のるなら、扉が あいたときに な。']
+    pitch: 0.85
   });
   ex('kantoku', '野球の 監督', 'ossan', {
     at: [props.home.x - 4, props.home.z + 3, -2.3],
     tint: [1, 0.95, 0.8],
     pitch: 0.78,
-    pose: 'fold',
-    lines: ['バッティング練習、するか？　球は 速いぞ。', '隕石が来たら、うちの 打線の 出番だ。']
+    pose: 'fold'
   });
 }
 export function nearestNpc(p, r = 1.9) {

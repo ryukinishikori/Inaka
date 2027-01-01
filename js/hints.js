@@ -47,7 +47,7 @@ export function aimAt(a) {
     next();
     return;
   }
-  show(a.ic || 'flag', a.n, a.x || '');
+  show(a.ic || 'flag', a.n, a.tx || '');
   way();
 }
 const show = (ic, t, x, n = '') => {
@@ -60,7 +60,7 @@ const show = (ic, t, x, n = '') => {
   $('tipX').textContent = x;
 };
 const pos = e => (typeof e.at === 'function' ? e.at() : e.at || null),
-  IC = { inv: 'horn', game: 'flag', fun: 'sit', mem: 'book', bug: 'net', fish: 'fish' };
+  IC = { inv: 'horn', game: 'flag', fun: 'sit', mem: 'book', bug: 'net', fish: 'fish', ask: 'hand' };
 const KEY = 'natsu-goal';
 export function initHints(f) {
   list = f;
@@ -83,9 +83,15 @@ function put(e) {
   cur = e || null;
   came = false;
   if (cur) LS.set(KEY, cur.id);
+  if (aim || step) return;
   show(cur ? IC[cur.c] : 'book', cur ? cur.q : 'ぜんぶ 書けた！', cur ? cur.h : '');
   way();
 }
+// たのまれごとなど：この 目標に する
+export const setGoal = id => {
+  const e = list().find(e => e.id === id);
+  if (e) put(e);
+};
 // つぎの 目標を 1つ えらぶ。いま できて、近くて、さっきと ちがう しゅるいの もの
 // 決めたら、できるか 自分で かえるまで うごかさない
 export function next() {
@@ -103,7 +109,8 @@ export function next() {
     let k = q ? Math.hypot(q[0] - p.x, q[1] - p.z) : 260;
     if (p.x > 900) k = 60;
     if (e.now && !e.now()) k += 900;
-    if (last && e.c === last.c) k += 90;
+    if (e.c === 'ask') k -= 150;
+    else if (last && e.c === last.c) k += 90;
     k += Math.random() * 50;
     if (k < s) {
       s = k;
@@ -144,5 +151,5 @@ export function updateHints(dt, on) {
   if (!q || player.pos.x > 900) return;
   const d = Math.hypot(q[0] - player.pos.x, q[1] - player.pos.z);
   if (d < 5) came = true;
-  else if (came && d > 45) next();
+  else if (came && d > 45 && cur.c !== 'ask') next();
 }

@@ -481,7 +481,7 @@ function animate(dt) {
   if (step && v > 0.5 && Math.floor(old / Math.PI) !== Math.floor(g.phase / Math.PI)) player.onStep?.(player.kind);
   const net = player.hold === 'net',
     run = Math.min(1, v / 5.5),
-    a = Math.sin(g.phase) * run;
+    a = Math.cos(g.phase) * run;
   if (player.stun > 0) g.set({ ...POSE.float(t), lt: -1.3, rt: -1.1, y: -0.05, px: -0.25 }, 12, dt);
   else if (player.dodge > 0) {
     const q = 1 - player.dodge / 0.44;

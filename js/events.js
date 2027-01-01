@@ -58,6 +58,7 @@ import { quick } from './bag.js';
 import { opt, lv } from './options.js';
 import { omen } from './omen.js';
 import { once, knows } from './learn.js';
+import { callOut, winDay } from './kurashi.js';
 
 const $ = id => document.getElementById(id),
   rr = (a, b) => a + Math.random() * (b - a),
@@ -536,13 +537,6 @@ export function newDay() {
     r = opt('raid');
   ev.plan =
     life.day < 2 || (r === 2 && life.day % 2) ? {} : { [k === 'tanabata' || Math.random() < 0.4 ? 'b' : 'a']: k };
-  if (ev.stay) {
-    for (const [n, s] of ev.stay) {
-      n.stops = s;
-      n.wait = 0;
-    }
-    ev.stay = null;
-  }
   for (const n of npcs) n.news = null;
 }
 export function start(kind) {
@@ -556,6 +550,7 @@ export function start(kind) {
   N[2] = Math.round(N[2] * FORMS[ev.form][1]);
   Object.assign(ev, { kind, last: kind, phase: 'omen', t: 0, hp: 100, vill: 100, crisis: false });
   ev.count++;
+  callOut();
   alert.on = true;
   queue = [];
   mash = 0;
@@ -2035,6 +2030,7 @@ function finish() {
       ) * 10,
     r = ev.vill > 75 && !st.ko ? 'S' : ev.vill > 50 ? 'A' : ev.vill > 25 ? 'B' : 'C';
   life.wins++;
+  winDay();
   earn(Math.max(200, yen));
   sfx('yen');
   jingle();
@@ -2078,13 +2074,9 @@ function home() {
   leaveSquad();
   for (const n of Q) {
     n.ghost = false;
-    if (n === who.ossan)
-      n.go(tractor.x, tractor.z + 1.4, 1.6, () => {
-        tractor.driver = n;
-        n.wait = 1e9;
-      });
+    n.slot = null; // 1日の 予定に もどる
   }
-  for (const n of npcs) if (n.stops.length && n !== who.ossan) n.wait = rr(0.2, 3);
+  for (const n of npcs) if (n.stops.length && !n.held) n.wait = rr(0.2, 3);
 }
 /* ---------- まけたとき ---------- */
 const JOKE = [
@@ -2221,13 +2213,12 @@ function defeat() {
         player.hide = false;
         time.set(6.5);
         api.morning('……ゆめ？　いいや、きのうは 負けた。\nでも、みんな もう 畑に 出ている。');
-        ev.stay = [];
         G.forEach((g, i) => {
           const n = who[g.id];
           if (!n) return;
           n.news = JOKE[(life.loses + i) % JOKE.length];
-          if (i < 2 && n.stops.length) {
-            ev.stay.push([n, n.stops]);
+          if (i < 2) {
+            n.graveT = life.day; // ひるまで お墓の まえ
             const s = slot(Math.max(0, life.graves.length - G.length + i));
             n.stops = [{ x: s[0], z: s[1] + 1.3, f: Math.PI, pose: i ? 'fold' : 'pray', sec: 40 }];
             n.pos.set(s[0], heightAt(s[0], s[1]), s[1] + 1.3);
