@@ -232,7 +232,7 @@ export const openMode = m => {
   setMode(m);
 };
 export const startGame = id => {
-  if (events.busy() || mode) return;
+  if (events.busy() || mode || menuOn) return; // カードを 読んで いる あいだは はじめない
   getOffAll();
   setMode(new Game(GAMES[id], env));
 };

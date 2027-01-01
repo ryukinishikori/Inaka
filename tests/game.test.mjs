@@ -468,6 +468,7 @@ const games = [0, 1, 2].map(part => ({
             L = Object.keys(P.GAMES).filter((_, i) => i % 3 === part);
           for (const id of L) {
             try {
+              if (card()) tapCard(); // 虫とりの あとの「図鑑に のせる」など
               P.startGame(id);
               run(0.2);
               tapCard();
