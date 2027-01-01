@@ -1,6 +1,6 @@
 // 自動テスト：GitHub の Mac の中の iPhone シミュレーターで、本物の iOS の WebKit で 動くか 確かめる（公開するアプリには入らない）
 (async () => {
-  const A = NATSU_APP, log = A.log, wait = ms => new Promise(f => setTimeout(f, ms)), $ = id => document.getElementById(id), shot = async n => { log('SHOT ' + n); await wait(7000); };
+  const A = NATSU_APP, log = A.log, wait = ms => new Promise(f => setTimeout(f, ms)), $ = id => document.getElementById(id), shot = async n => { await wait(2500); await new Promise(f => { A.shotDone = f; log('SHOT ' + n); setTimeout(f, 30000); }); };
   const t0 = performance.now(); while (!/^(タップ|よみこめません|この)/.test($('msg').textContent)) { if (performance.now() - t0 > 240000) break; await wait(200); }
   log(`LOAD ${$('msg').textContent} ${((performance.now()) / 1000).toFixed(1)}s`);
   const g = window.__game, { saveLife } = await import('./js/store.js'), fontOk = async f => { try { return (await document.fonts.load(f, '夏あ')).length > 0; } catch (e) { return String(e); } };

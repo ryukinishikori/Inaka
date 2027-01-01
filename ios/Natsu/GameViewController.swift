@@ -85,11 +85,28 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
         case "buzz": (b["hard"] as? Bool == true ? thud : tap).impactOccurred()
         case "awake": UIApplication.shared.isIdleTimerDisabled = b["on"] as? Bool ?? false
         #if DEBUG
-        case "test": print("NATSU_TEST \(b["m"] as? String ?? "")"); fflush(stdout)
+        case "test": testLog(b["m"] as? String ?? "")
         #endif
         default: break
         }
     }
+
+    #if DEBUG
+    /// 自動テスト：記録と 画面の写真を Documents に のこす（GitHub の Mac が 読みとる）
+    private func testLog(_ m: String) {
+        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let file = dir.appendingPathComponent("test.log")
+        if !FileManager.default.fileExists(atPath: file.path) { FileManager.default.createFile(atPath: file.path, contents: nil) }
+        if let h = try? FileHandle(forWritingTo: file) { h.seekToEndOfFile(); h.write(Data((m + "\n").utf8)); h.closeFile() }
+        guard m.hasPrefix("SHOT ") else { return }
+        let name = String(m.dropFirst(5))
+        web.takeSnapshot(with: nil) { [weak self] image, error in
+            try? image?.jpegData(compressionQuality: 0.9)?.write(to: dir.appendingPathComponent("shot-\(name).jpg"))
+            if let error { self?.testLog("SHOTERR \(error.localizedDescription)") }
+            self?.web.evaluateJavaScript("NATSU_APP.shotDone && NATSU_APP.shotDone()")
+        }
+    }
+    #endif
 
     // MARK: - 画面のうつり変わり
 

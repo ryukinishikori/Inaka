@@ -12,21 +12,17 @@ wait
 APP=build/dd/Build/Products/Debug-iphonesimulator/Natsu.app; BID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")
 du -sh "$APP"; xcrun simctl install "$ID" "$APP"
 
-run() {       # $1=起動の合図 $2=待つ秒
-  local log="build/$1.log"; : > "$log"
-  xcrun simctl launch --console-pty --terminate-running-process "$ID" "$BID" -autotest ${3:-} > "$log" 2>&1 & local pid=$! seen=0
-  for _ in $(seq "$2"); do
-    sleep 1; n=$(grep -c 'NATSU_TEST SHOT' "$log" || true)
-    if [ "$n" -gt "$seen" ]; then seen=$n; name=$(grep 'NATSU_TEST SHOT' "$log" | tail -1 | tr -d '\r' | awk '{print $3}'); sleep 2; xcrun simctl io "$ID" screenshot "build/shots/$name.png" >/dev/null 2>&1 || true; fi
-    grep -q 'NATSU_TEST DONE' "$log" && break
-  done
-  xcrun simctl terminate "$ID" "$BID" || true; kill $pid 2>/dev/null || true; grep 'NATSU_TEST' "$log" | tr -d '\r' || cat "$log" | tail -40
+run() {       # $1=名前 $2=待つ秒 $3=追加の合図
+  local dir log="build/$1.log" end=$((SECONDS + $2)); dir="$(xcrun simctl get_app_container "$ID" "$BID" data)/Documents"; rm -f "$dir/test.log"
+  xcrun simctl launch --terminate-running-process "$ID" "$BID" -autotest ${3:-}
+  while [ $SECONDS -lt $end ]; do sleep 2; grep -q '^DONE' "$dir/test.log" 2>/dev/null && break; done
+  echo "$1: 起動から $((SECONDS - end + $2))秒"; cp "$dir/test.log" "$log" 2>/dev/null || touch "$log"; cp "$dir"/shot-*.jpg build/shots/ 2>/dev/null || true; cat "$log"
 }
-echo "== 1回目：ひととおり 動かす"; run first 330
-echo "== 2回目：ブラウザ部分の 記録が 消えた つもりで、ひかえから もどす"; run second 200 -restoretest
+echo "== 1回目：ひととおり 動かす"; run first 420
+echo "== 2回目：ブラウザ部分の 記録が 消えた つもりで、ひかえから もどす"; run second 240 -restoretest
 
-for f in build/shots/*.png; do [ -e "$f" ] || continue; s=/tmp/s.jpg; sips -Z 760 -s format jpeg -s formatOptions 42 "$f" --out $s >/dev/null; n=$(basename "$f" .png); echo "::group::画像 $n"; base64 -i $s | tr -d '\n' | fold -w 3000 | sed "s/^/IMG:$n:/"; echo; echo '::endgroup::'; done
+for f in build/shots/*.jpg; do [ -e "$f" ] || continue; s=/tmp/s.jpg; sips -Z 760 -s format jpeg -s formatOptions 42 "$f" --out $s >/dev/null; n=$(basename "$f" .jpg); echo "::group::画像 $n"; base64 -i $s | tr -d '\n' | fold -w 3000 | sed "s/^/IMG:$n:/"; echo; echo '::endgroup::'; done
 fail=0; ck() { if grep -qE "$2" "build/$1.log"; then echo "✓ $3"; else echo "::error::✗ $3"; fail=1; fi; }
-ck first 'LOAD タップ' '読みこめた'; ck first 'FONTS \[true,true,true\]' '文字（フォント）が 入っている'; ck first 'audio=running' '音が 動いている'; ck first 'lost=false' '最後まで 描けた'; ck first 'NATSU_TEST LAST' '最後まで 進んだ'; ck second 'RESTORE restored=true yen=4321' '記録を ひかえから もどせた'
-if grep -hE 'NATSU_TEST (ERROR|REJECT|CONSOLE)' build/first.log build/second.log; then echo '::error::✗ エラーが 出ている'; fail=1; fi
+ck first 'LOAD タップ' '読みこめた'; ck first 'FONTS \[true,true,true\]' '文字（フォント）が 入っている'; ck first 'audio=running' '音が 動いている'; ck first 'lost=false' '最後まで 描けた'; ck first '^LAST' '最後まで 進んだ'; ck second 'RESTORE restored=true yen=4321' '記録を ひかえから もどせた'
+if grep -hE '^(ERROR|REJECT|CONSOLE|SHOTERR)' build/first.log build/second.log; then echo '::error::✗ エラーが 出ている'; fail=1; fi
 exit $fail

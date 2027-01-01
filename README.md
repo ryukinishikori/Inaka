@@ -103,6 +103,9 @@ Settings → Pages → Source「Deploy from a branch」→ Branch「main」「/(
 ## 自分のパソコンで動かす
 このフォルダで `python3 -m http.server` を実行し、`http://localhost:8000` を開きます（index.html を直接開いても動きません）。
 
+## iPhone アプリ版
+`ios/` に、このゲームをそのまま入れた iPhone アプリの一式があります。自分の Mac がなくても、GitHub の Mac でビルドして TestFlight へ送れます。手順は [`ios/README.md`](ios/README.md) を見てください。
+
 ## ファイル
 | ファイル | 役割 |
 |---|---|
@@ -137,6 +140,7 @@ Settings → Pages → Source「Deploy from a branch」→ Branch「main」「/(
 | `js/daynight.js` | 時間の流れ、空（1日の長さは `DAY`） |
 | `js/audio.js` / `js/cicada.js` / `js/music.js` | 効果音と環境音／セミの声／BGM（すべてプログラムで合成） |
 | `assets/` | 3Dモデルと画像 |
+| `ios/` / `.github/workflows/ios.yml` | iPhone アプリ版／そのビルドの指示 |
 | `tools/blender/` | `assets/` を作った Blender 用 Python |
 | `tools/reference/` | 標高データから山の形を作る Python |
 
