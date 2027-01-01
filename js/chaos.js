@@ -16,32 +16,23 @@ import { aimAt } from './hints.js';
 import { life, earn, heal, eat } from './store.js';
 import { view } from './view.js';
 import * as events from './events.js';
+import { initMind, mindOn, mindOff, updateMind } from './mind.js';
 
 const swingBat = s => { player.atk = { s, t: 0, T: .45 }; }, $ = id => document.getElementById(id), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), lerp = (a, b, k) => a + (b - a) * k, ease = k => k * k * (3 - 2 * k), V3 = THREE.Vector3;
 const add = (id, chap, name, rule, medal, d) => { GAMES[id] = { id, chap, name, rule, medal, ...d }; }, lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
 let scene, eye, A = {}; const nextUp = { wake: 0, war: 0 };                  // ミニゲームが おわってから はじまること
-export function initChaos(s, camera, api) { scene = s; eye = camera; A = api; buildBow(); }
+export function initChaos(s, camera, api) { scene = s; eye = camera; A = api; buildBow(); initMind(s, api); }
 
 /* ---------- かき氷で 頭が キーン → 能力が 開花 ---------- */
-// みんなの「へんな 経験の 回数」が 見えて、足が はやくなり、高く とべる
-export const wake = { t: 0, T: 80 };
-const EXP = { jii: ['巨人の 膝を 切った', 2048], baa: ['ガトリングで 豆まき', 41], obaa: ['トマトと 会話した', 9120], ossan: ['トラクターに 話しかけた', 3650], obasan: ['一等の くじを 見た', 1], gasu: ['宇宙船に 給油した', 87], cook: ['まかないで 気絶した', 12], shobo: ['半鐘を まちがえた', 30], neesan: ['ハンコに 追われる 夢', 365], girl: ['大人の ふりを した', 204], mom: ['「宿題は？」と 言った', 99999], yuta: ['じゃんけんで 後出し', 777], saku: ['授業中に おなかが 鳴った', 58], sensei: ['黒板に 話しかけた', 1200], ekiin: ['指さし 確認した', 1048576], part: ['レジの お金が ふえた', 3], ten: ['卵を うばわれた', 365], syacho: ['車を なでた', 5400], kacho: ['会議で ねた', 612], sanpo: ['犬に 道を 教わった', 19], kaimono: ['買う物を わすれた', 2111], machi: ['竜を せんたく物と まちがえた', 2], kantoku: ['ベンチを けって 泣いた', 44] };
-const ETC = ['UFOに のせて もらった', 'カッパと すもうを とった', 'タヌキに 化かされた', '宇宙人に 道を きかれた', 'スイカに しかられた', 'お化けに 傘を 貸した', '自販機に おじぎした', '時間が 5分 もどった'], exp = n => EXP[n.id] || [ETC[(n.id?.length || 3) % ETC.length], 7];
-const tags = [];
+// みんなの 心の声と、うまった お宝が 見えて（mind.js）、足が はやくなり、高く とべる
+export const wake = { t: 0, T: 100 };
 export function awaken(sec = wake.T) {
-  const first = wake.t <= 0; wake.t = Math.max(wake.t, sec); player.run = 1.75; player.spring = 1.8; $('wake').hidden = false; $('wake').classList.add('in'); sfx('kiin', 2.2); A.fun('exp'); if (events.busy()) events.charge(1); if (first) toast('キーン！！　能力 開花', '足が はやい。高く とべる。\nみんなの「へんな 経験の 回数」まで 見える！', 4.5);
+  const first = wake.t <= 0; wake.t = Math.max(wake.t, sec); player.run = 1.75; player.spring = 1.8; $('wake').hidden = false; $('wake').classList.add('in'); sfx('kiin', 2.2); A.fun('exp'); mindOn(); if (events.busy()) events.charge(1); if (first) toast('キーン！！　能力 開花', '金色の 光の 下に、お宝が うまっている！\nみんなの 心の声も 聞こえる。足も はやい。', 5);
 }
-function sleepy() { wake.t = 0; player.run = player.spring = 1; $('wake').hidden = true; for (const t of tags) t.el.hidden = true; toast('すっと 消えた', '頭の キーンが なおった。\nふつうの 小学生に もどった。', 3.5); }
-const talks = [(t, n) => `……なぜ それを。そう、「${t}」は ${n}回だ。`, (t, n) => `${n}回？　ちゃんと 数えて いたのね……。`, t => `「${t}」のこと、だれにも 言わないで。`, (t, n) => `正しくは ${n + 1}回だ。さっき ふえた。`];
-export const expTalk = n => { const [t, k] = exp(n); n.look(player.pos.x, player.pos.z); say(n, pick(talks)(t, k.toLocaleString ? k : k), 3.4); };
+function sleepy() { wake.t = 0; player.run = player.spring = 1; $('wake').hidden = true; mindOff(); toast('すっと 消えた', '頭の キーンが なおった。\nもう 一度 見たければ、また かき氷だ。', 3.5); }
 const pv = new V3();
 function updateWake(dt, now) {
-  if (wake.t <= 0) return; wake.t -= dt; $('wakeIn').style.width = clamp(wake.t / wake.T) * 100 + '%'; if (wake.t <= 0) { sleepy(); return; } if (player.speed > 5 && Math.random() < dt * 26) spark(player.pos.x + rr(-.3, .3), player.pos.y + rr(.1, 1.1), player.pos.z + rr(-.3, .3), 0, rr(.1, .8), 0, 0xbfeaff, rr(.3, .7), .09, 0);
-  const p = player.pos, off = A.busy() || events.busy(), L = off ? [] : npcs.filter(n => n.root.visible && !n.gone && Math.hypot(n.pos.x - p.x, n.pos.z - p.z) < 34).sort((a, b) => Math.hypot(a.pos.x - p.x, a.pos.z - p.z) - Math.hypot(b.pos.x - p.x, b.pos.z - p.z)).slice(0, 6);
-  for (let i = 0; i < Math.max(L.length, tags.length); i++) {
-    let t = tags[i]; if (!t) { t = tags[i] = { el: document.createElement('div'), n: null }; t.el.className = 'exp'; t.el.innerHTML = '<b></b><small></small>'; $('exps').append(t.el); } const n = L[i]; if (!n) { t.el.hidden = true; t.n = null; continue; }
-    if (t.n !== n) { t.n = n; const [a, k] = exp(n); t.el.firstChild.textContent = k.toLocaleString() + '回'; t.el.lastChild.textContent = a; } pv.set(n.pos.x, n.pos.y + (n.tall || 1.9) + .1, n.pos.z).project(eye); const hid = pv.z > 1 || Math.abs(pv.x) > .96 || Math.abs(pv.y) > .96; t.el.hidden = hid; if (!hid) t.el.style.transform = `translate(${((pv.x * .5 + .5) * view.w).toFixed(1)}px,${((.5 - pv.y * .5) * view.h).toFixed(1)}px) translate(-50%,-100%)`;
-  } void now;
+  if (wake.t <= 0) return; wake.t -= dt; $('wakeIn').style.width = clamp(wake.t / wake.T) * 100 + '%'; if (wake.t <= 0) { sleepy(); return; } if (player.speed > 5 && Math.random() < dt * 26) spark(player.pos.x + rr(-.3, .3), player.pos.y + rr(.1, 1.1), player.pos.z + rr(-.3, .3), 0, rr(.1, .8), 0, 0xbfeaff, rr(.3, .7), .09, 0); updateMind(dt, now, eye);
 }
 let iceG, iceM; function ice() {                                          // 氷の山：白に 赤い シロップ
   if (!iceG) { iceG = new THREE.ConeGeometry(.3, .62, 26, 14).translate(0, .31, 0); const P = iceG.attributes.position, c = []; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(z, x), q = Math.sin(a * 5 + y * 31) * .018 + Math.sin(a * 11 - y * 47) * .012, r = Math.hypot(x, z) || 1, bulge = 1 + Math.sin(clamp(y / .62) * Math.PI) * .42; P.setXYZ(i, x * bulge * (1 + q / r), y + q * .6, z * bulge * (1 + q / r)); const k = clamp((y / .62 + Math.sin(a * 3) * .13 + Math.sin(a * 7) * .06 - .36) * 3.4); c.push(lerp(.93, .95, k), lerp(.97, .06, k), lerp(1, .1, k)); } iceG.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); iceG.computeVertexNormals(); iceM = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: 0x8899aa, emissive: 0x1a2024 }); }
