@@ -22,8 +22,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ios-${{ github.ref }}
-  cancel-in-progress: true
+  group: ios-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}   # TestFlight に送っている途中では 止めない
 
 jobs:
   test:
@@ -58,10 +58,30 @@ jobs:
           xcodebuild -help | grep -E 'app-store-connect|destination : ' | head -3
           xcrun altool --help 2>&1 | grep -E 'upload-app|upload-package|API_PRIVATE_KEYS_DIR' | head -4 || true
 
+  keys:
+    name: 鍵と設定が そろっているか
+    if: github.event_name == 'workflow_dispatch' && inputs.upload
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - run: |
+          bad=0; no() { echo "::error::$1"; bad=1; }
+          for k in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID IOS_BUNDLE_ID; do [ -n "${!k}" ] || no "$k が まだ 登録されていません（ios/README.md の「3」を見てください）"; done
+          [ -z "$ASC_KEY_P8" ] || [[ "$ASC_KEY_P8" == *"BEGIN PRIVATE KEY"*"END PRIVATE KEY"* ]] || no 'ASC_KEY_P8 は、.p8 ファイルの中身を 最初の行から 最後の行まで ぜんぶ 入れてください'
+          [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || no 'バージョンは 1.0.0 のように書いてください'
+          exit $bad
+
   testflight:
     name: TestFlight に送る
     if: github.event_name == 'workflow_dispatch' && inputs.upload
-    needs: test
+    needs: [keys, test]
     runs-on: xcode-27
     timeout-minutes: 30
     env:
@@ -80,8 +100,6 @@ jobs:
         env:
           KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
-          for k in KEY_ID ISSUER_ID TEAM_ID KEY_P8 BUNDLE_ID; do [ -n "${!k}" ] || { echo "::error::$k が まだ 登録されていません（ios/README.md の「3」を見てください）"; exit 1; }; done
-          [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || { echo "::error::バージョンは 1.0.0 のように書いてください"; exit 1; }
           umask 077; printf '%s\n' "$KEY_P8" > "$RUNNER_TEMP/key.p8"
       - run: ios/archive.sh
       - name: 署名して TestFlight に送る
