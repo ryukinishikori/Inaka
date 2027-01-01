@@ -25,13 +25,22 @@ const HOW = [['歩く', '画面の 左がわを なぞる。大きく 動かす�
 const FIGHT = [['ぼくたちは 青い輪、敵は 赤い輪', '左上の 丸い レーダーでも、敵の いる 方が わかる。'], ['うつ・なぐる（大ボタン）', '1回 おすと 1回 こうげき。いちばん 近い 敵を 自動で ねらう。近いと なぐる。視点は 右がわを なぞって 自分で 動かす。'], ['赤は 外へ 出る', '赤い 円や 帯が、うちがわから いっぱいに なったら 来る。その前に 歩いて 外へ。「よける」も つかえる。'], ['黄色は ジャンプ', '黄色い 輪や 帯は とんで よける。「ジャンプ！」と 出たら おす。'], ['必殺', '丸い ゲージが いっぱいに なったら。村の みんなが いっせいに うつ。'], ['ながれ', '① 群れを たおす → ② 親玉の こうげきを よけて ひるませ、とびつく → ③ 連打で とどめ。'], ['村の まもり', '青い ゲージが 0に なると 負け。敵を 早く たおすほど へりにくい。']];
 const help = L => root => { const d = el('dl', 'how2'); for (const [a, b] of L) d.append(el('dt', '', a), el('dd', '', b)); root.append(d); };
 export function openMenu(tab) {
-  openWin({ title: 'メニュー', cls: 'menuw', tab, sub: () => `${life.day}日目`, tabs: [{ k: 'main', t: 'せってい', draw: main }, { k: 'how', t: 'あそびかた', draw: help(HOW) }, { k: 'fight', t: '戦いかた', draw: help(FIGHT) }, { k: 'dev', t: '開発者', draw: dev }] });
+  openWin({ title: 'メニュー', cls: 'menuw', tab, sub: () => `${life.day}日目`, tabs: [{ k: 'main', t: 'せってい', draw: main }, { k: 'how', t: 'あそびかた', draw: help(HOW) }, { k: 'fight', t: '戦いかた', draw: help(FIGHT) }].concat(APP ? [{ k: 'about', t: 'アプリの こと', draw: about }] : [], !APP || APP.dev ? [{ k: 'dev', t: '開発者', draw: dev }] : []) });
 }
 function main(root) {
   sec(root, '音', [btn(A.muted() ? '音を 出す' : '音を けす', () => { A.mute(); drawWin(); }), btn(bgmOn() ? 'BGM：オン' : 'BGM：オフ', () => { bgmOn(!bgmOn()); sfx('ok'); drawWin(); }, bgmOn() ? 'on' : '')]); sec(root, '町づくり', [btn(`${townName()}を 大きくする`, () => { closeWin(); if (events.busy()) say('襲来中は できません'); else if (!A.playing()) setTimeout(openTown, 60); })]); sec(root, 'いどう', [btn('うちへ かえる', () => { closeWin(); A.home(); })]);
   sec(root, '画質（重いときは 自動で 下がります）', [['きれい（熱くなりやすい）', 0], ['ふつう（おすすめ）', 2], ['かるい', 4]].map(([t, n]) => btn(t, () => { A.quality(n); sfx('ok'); drawWin(); }, A.q() === n ? 'on' : '')));
   sec(root, 'うごきの なめらかさ（60は 電池を たくさん 使い、熱くなります）', [[30, '30コマ（おすすめ）'], [60, '60コマ']].map(([n, t]) => btn(t, () => { A.fps(n); sfx('ok'); drawWin(); }, A.fps() === n ? 'on' : '')));
   sec(root, '戦いの れんしゅう', [btn('つぎの 戦いで あそびかたを 出す', () => { LS.set('natsu-tut2', 0); sfx('ok'); say('つぎの 戦いで', 'あそびかたを もう一度 出します。'); closeWin(); })]);
+}
+/* ---------- アプリ版だけの ページ：プライバシー・素材・ライセンス ---------- */
+const APP = window.NATSU_APP, MADE = [['3Dエンジン', 'three.js（MIT License © 2010-2023 three.js authors）'], ['文字', 'Klee One © The Klee Project Authors／Zen Kaku Gothic New © The Zen Kaku Gothic Project Authors／Shippori Mincho B1 © The Shippori Mincho Project Authors（どれも SIL Open Font License 1.1）'], ['人の 形', 'MakeHuman / MPFB2（CC0 1.0）'], ['地面や 木の 質感', 'Poly Haven、ambientCG（CC0 1.0）'], ['山の 形', 'Mapzen Terrain Tiles。Global ETOPO1 terrain data: U.S. National Oceanic and Atmospheric Administration. SRTM and GMTED2010 terrain data courtesy of the U.S. Geological Survey.']];
+function about(root) {
+  const d = el('dl', 'how2'), add = (a, b) => d.append(el('dt', '', a), el('dd', '', b));
+  add('プライバシー', 'このアプリは、名前や 場所などの 情報を あつめません。広告も ありません。ゲームは 通信せずに 動きます。'); add('ゲームの 記録', 'この iPhone の 中だけに しまいます（iPhone の バックアップには ふくまれます）。アプリを 消すと、記録も 消えます。');
+  for (const [a, b] of MADE) add(a, b); add('お話', '町・店・人物は すべて 作りものです。'); root.append(d);
+  const go = [['プライバシーポリシー', APP.privacy], ['お問い合わせ', APP.support]].filter(x => x[1]).map(([t, u]) => btn(t, () => { location.href = u; })); if (go.length) sec(root, 'ホームページ（Safari で ひらきます）', go);
+  const pre = el('pre', 'lic'); sec(root, 'ライセンスの 全文', [['three.js', 'three/LICENSE'], ['Klee One', 'fonts/OFL-Klee.txt'], ['Zen Kaku Gothic New', 'fonts/OFL-ZenKaku.txt'], ['Shippori Mincho B1', 'fonts/OFL-Shippori.txt']].map(([t, u]) => btn(t, () => fetch(u).then(r => r.text()).then(x => { pre.textContent = x; pre.scrollIntoView({ block: 'nearest' }); })))); root.append(pre, el('p', 'sm', `バージョン ${APP.version}（${APP.build}）`));
 }
 /* ---------- 開発者メニュー ---------- */
 const warp = (x, z, f = 0, y) => { A.stop(); closeWin(); setRoom(null); warpTo(x, z, f, y); cam.pitch = .14; };
