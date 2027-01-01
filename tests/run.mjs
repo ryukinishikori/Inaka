@@ -1,0 +1,116 @@
+// テストを ぜんぶ 動かす：npm test
+//   npm test -- お金        名前に「お金」が 入る テストだけ
+//   WORKERS=1 npm test      1つずつ（おそい パソコン向け）
+//   SHOTS=1 npm test        失敗しなくても 画面を tests/shots に 残す
+import fs from 'node:fs';
+import { chromium } from 'playwright';
+import { serve } from './server.mjs';
+import { GROUPS } from './game.test.mjs';
+import { names } from './names.test.mjs';
+
+const only = process.argv[2] || '',
+  dir = new URL('./shots/', import.meta.url).pathname;
+let bad = 0,
+  good = 0;
+const say = (ok, name, sec, why = '') => {
+  ok ? good++ : bad++;
+  console.log(`${ok ? '○' : '×'} ${name}（${sec.toFixed(1)}秒）${why && '\n    ' + why.replaceAll('\n', '\n    ')}`);
+};
+
+if (!only) {
+  const L = names();
+  say(!L.length, 'コードに 出てくる 名前が、ぜんぶ 用意されている', 0, L.join('\n'));
+}
+
+const server = await serve(0),
+  url = `http://localhost:${server.address().port}/`,
+  browser = await chromium.launch({
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+  });
+
+// ゲームを ひらく。時計は 止めて、run(秒) で すすめる
+async function open(save = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }),
+    page = await ctx.newPage(),
+    errors = [],
+    outside = [];
+  page.on('pageerror', e => errors.push(e.stack.split('\n').slice(0, 3).join(' | ')));
+  page.on('console', m => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  page.on('request', r => {
+    if (!r.url().startsWith(url) && !/^(data|blob):/.test(r.url())) outside.push(r.url());
+  });
+  await page.addInitScript(s => {
+    if (sessionStorage.getItem('ready')) return; // 読みなおしても 記録を 上書きしない
+    sessionStorage.setItem('ready', '1');
+    for (const k in s) localStorage.setItem(k, typeof s[k] === 'string' ? s[k] : JSON.stringify(s[k]));
+  }, save);
+  await page.goto(url);
+  const ready = () =>
+    page.waitForFunction(
+      () => /^(タップ|よみこめません|このブラウザ)/.test(document.getElementById('msg').textContent),
+      null,
+      { timeout: 90000 }
+    );
+  const begin = async () => {
+    await ready();
+    await page.evaluate(() => {
+      window.requestAnimationFrame = () => 0;
+      document.getElementById('title').click();
+      window.T = performance.now() / 1000;
+      window.run = (sec, step = 1 / 20) => {
+        for (let t = 0; t < sec; t += step) {
+          T += step;
+          __game.tick(step, step, T * 1000);
+        }
+      };
+      window.card = () => (document.getElementById('card').hidden ? '' : document.getElementById('cardIn').textContent);
+      window.tapCard = (s = '.go') =>
+        (document.querySelector('#cardIn ' + s) || document.querySelector('#cardIn .cbtn button')).click();
+      // ふりがなと すきまを のぞいた 文字
+      window.plain = e => {
+        const c = e.cloneNode(true);
+        c.querySelectorAll('rt').forEach(r => r.remove());
+        return c.textContent.replace(/[ 　]/g, '');
+      };
+      __game.events.auto(false);
+    });
+  };
+  await begin();
+  return { page, ctx, errors, outside, begin, ev: (f, a) => page.evaluate(f, a) };
+}
+
+const jobs = GROUPS.map(g => ({ ...g, tests: g.tests.filter(t => (g.name + t[0]).includes(only)) })).filter(
+  g => g.tests.length
+);
+async function worker() {
+  for (let g = jobs.shift(); g; g = jobs.shift()) {
+    let w = null;
+    for (const [name, f] of g.tests) {
+      const t0 = Date.now(),
+        full = `${g.name}：${name}`;
+      let why = '';
+      try {
+        w ||= await open(g.save);
+        await f(w);
+        if (w.errors.length) why = '画面の エラー\n' + [...new Set(w.errors)].join('\n');
+      } catch (e) {
+        why = e.message.split('\n').slice(0, 24).join('\n');
+      }
+      if (w) w.errors.length = 0;
+      if ((why || process.env.SHOTS) && w) {
+        fs.mkdirSync(dir, { recursive: true });
+        await w.ev(() => __game.paintFrame(T * 1000)).catch(() => {});
+        await w.page.screenshot({ path: `${dir}${full.replace(/[ 　/]/g, '_')}.png` }).catch(() => {});
+      }
+      say(!why, full, (Date.now() - t0) / 1000, why);
+    }
+    await w?.ctx.close();
+  }
+}
+await Promise.all(Array.from({ length: Number(process.env.WORKERS) || 3 }, worker));
+await browser.close();
+server.close();
+console.log(`\n${good}こ 合格、${bad}こ 失敗`);
+process.exit(bad ? 1 : 0);

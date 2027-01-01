@@ -1,0 +1,16 @@
+{
+  "name": "natsu-no-kaerimichi",
+  "private": true,
+  "type": "module",
+  "description": "ゲーム本体に ビルドは いらない。これは テストと 整形の ための 道具だけ",
+  "scripts": {
+    "start": "node tests/server.mjs",
+    "test": "node tests/run.mjs",
+    "format": "prettier --write js tests style.css"
+  },
+  "devDependencies": {
+    "acorn": "8.16.0",
+    "playwright": "1.63.0",
+    "prettier": "3.9.0"
+  }
+}

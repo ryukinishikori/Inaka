@@ -1,0 +1,30 @@
+# push するたびに、ゲームを ほんとうに 動かして たしかめる（tests/）
+name: テスト
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths-ignore: ['ios/**', '**.md', 'tools/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    name: ゲームを 動かして たしかめる
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: shots
+          path: tests/shots

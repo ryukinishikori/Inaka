@@ -1,0 +1,438 @@
+// ゲームの テスト。GROUPS の 1つの group は、1つの 画面を 使いまわして 上から 順に 動かす。
+//   save = はじめに 入れておく 記録　tests = [名前, する こと]…
+// する ことの 中：w.ev(関数, 引数) = 画面の 中で 動かす　run(秒) = ゲームの 時間を すすめる
+import assert from 'node:assert/strict';
+import { battle } from './bot.mjs';
+
+const KNOW = { 'natsu-start': 5, 'natsu-tut2': 1 }, // 案内と れんしゅうは もう おわった ことに する
+  KINDS = ['giant', 'alien', 'kaiju', 'dokuro', 'tako', 'tanabata', 'suika', 'ryu'],
+  life = o => ({ ...KNOW, 'natsu-life': o });
+
+const first = {
+  name: 'はじめて',
+  tests: [
+    [
+      '外の サイトに たよらない',
+      async w => {
+        assert.deepEqual(w.outside, []);
+        assert.match(await w.page.title(), /夏の帰り道/);
+      }
+    ],
+    [
+      'せつめいの カード → 5つの 案内 → ごほうび',
+      async w => {
+        const step = () => w.ev(() => Number(localStorage.getItem('natsu-start')));
+        await w.ev(() => run(1.5));
+        assert.match(await w.ev(() => card()), /8月31日/);
+        await w.ev(() => tapCard());
+        assert.equal(await step(), 0);
+        await w.ev(() => {
+          for (let i = 0; i < 90; i++) {
+            __game.player.pos.x += 0.1;
+            run(0.05);
+          }
+        });
+        assert.equal(await step(), 1, '歩いた');
+        await w.ev(() => {
+          for (let i = 0; i < 40; i++) {
+            __game.cam.yaw += 0.05;
+            run(0.05);
+          }
+        });
+        assert.equal(await step(), 2, '見まわした');
+        await w.ev(() => {
+          __game.play.log.bugs.abura = 1;
+          run(0.3);
+        });
+        assert.equal(await step(), 3, '虫を とった');
+        await w.ev(() => {
+          __game.play.log.game.kaki = { b: 1, m: 1, n: 1 };
+          run(0.3);
+        });
+        assert.equal(await step(), 4, 'ゲームで あそんだ');
+        const before = await w.ev(() => __game.life.yen);
+        await w.ev(() => {
+          __game.openTown();
+          tapCard('.cbtn button');
+          run(0.3);
+        });
+        assert.equal(await step(), 5, '看板を 見た');
+        assert.equal(await w.ev(() => __game.life.yen), before + 500);
+      }
+    ],
+    [
+      '1日めは 襲来が 来ない',
+      async w => {
+        const kind = await w.ev(() => {
+          __game.events.auto(true);
+          for (let i = 0; i < 20; i++) run(10, 0.25);
+          __game.events.auto(false);
+          return __game.events.ev.kind || '';
+        });
+        assert.equal(kind, '');
+      }
+    ]
+  ]
+};
+
+const money = {
+  name: 'お金',
+  save: life({ yen: 1000, city: { done: ['ginza', 'bank', 'ekimae', 'apart', 'asobi', 'dept'] } }),
+  tests: [
+    [
+      'ねるだけでは ふえない',
+      async w => {
+        const [a, b] = await w.ev(() => {
+          const g = __game;
+          run(1);
+          g.life.city.sec = 0;
+          const from = g.life.yen;
+          for (let i = 0; i < 5; i++) {
+            g.play.morning();
+            run(1);
+          }
+          return [from, g.life.yen];
+        });
+        assert.ok(b - a < 100, `5日 ねたら ${b - a}円 ふえた`);
+      }
+    ],
+    [
+      '起きて 遊んだ 時間の ぶんだけ 町の 収入が 入る',
+      async w => {
+        const got = await w.ev(() => {
+          const g = __game,
+            f = sec => {
+              g.life.city.sec = sec;
+              const from = g.life.yen;
+              g.play.morning();
+              run(1);
+              return g.life.yen - from;
+            };
+          return [f(300), f(600)];
+        });
+        assert.ok(got[0] > 1000, `半日 ${got[0]}円`);
+        assert.ok(Math.abs(got[1] - got[0] * 2) < got[0] * 0.05, `半日 ${got[0]}円・1日 ${got[1]}円`);
+      }
+    ],
+    [
+      '昼に ふとんで 朝まで ねられない',
+      async w => {
+        const off = await w.ev(() => {
+          const g = __game;
+          g.time.set(13);
+          g.setRoomT('home');
+          g.play.morning();
+          run(1);
+          g.time.set(13);
+          run(0.3);
+          g.play.act();
+          run(0.3);
+          return [...document.querySelectorAll('#cardIn .list button')].map(b => [b.textContent, b.disabled]);
+        });
+        const all = off.find(b => b[0].includes('朝まで'));
+        assert.ok(all, 'ふとんの 画面が ひらく');
+        assert.equal(all[1], true);
+        await w.ev(() => tapCard('.cbtn button'));
+      }
+    ]
+  ]
+};
+
+const pause = {
+  name: '止める',
+  save: KNOW,
+  tests: [
+    [
+      'メニューを ひらいている あいだは、タイマーも 止まる',
+      async w => {
+        const r = await w.ev(async () => {
+          const { later } = await import('./js/timer.js');
+          let n = 0;
+          later(1, () => n++);
+          document.getElementById('menuBtn').click();
+          run(5);
+          const shut = n;
+          document.getElementById('winX').click();
+          run(1.5);
+          return [shut, n];
+        });
+        assert.deepEqual(r, [0, 1]);
+      }
+    ],
+    [
+      'メニューを ひらいている あいだは、時刻も すすまない',
+      async w => {
+        const d = await w.ev(() => {
+          document.getElementById('menuBtn').click();
+          const a = __game.time.hour;
+          run(20);
+          document.getElementById('winX').click();
+          return __game.time.hour - a;
+        });
+        assert.equal(d, 0);
+      }
+    ]
+  ]
+};
+
+const endings = {
+  name: 'エンディング',
+  save: life({ day: 31, yen: 5000, wins: 3 }),
+  tests: [
+    [
+      '8月31日の 夜 → 花火 → 通知表 → もういちど 8月1日',
+      async w => {
+        const text = await w.ev(() => {
+          __game.time.set(19.9);
+          run(34);
+          return card();
+        });
+        assert.match(text, /通知表/);
+        const r = await w.ev(() => {
+          tapCard();
+          run(3);
+          return [__game.life.day, __game.life.ended, __game.life.yen >= 5000, __game.room.key];
+        });
+        assert.deepEqual(r, [32, 1, true, 'home']);
+      }
+    ],
+    [
+      '大都会 完成の 映像は 1回だけ',
+      async w => {
+        const r = await w.ev(() => {
+          __game.setRoomT(null);
+          __game.devTown('all');
+          run(24);
+          const t = card();
+          tapCard();
+          run(4);
+          return [t, card(), __game.life.metro];
+        });
+        assert.match(r[0], /大都会 ヒナタ/);
+        assert.deepEqual(r.slice(1), ['', 1]);
+      }
+    ]
+  ]
+};
+
+const setting = {
+  name: 'せってい',
+  save: KNOW,
+  tests: [
+    [
+      'ふりがなの 読み',
+      async w => {
+        const L = {
+          '一日に 二百回 押す。日が くれる。':
+            '一(いち)日(にち)に 二(に)百(ひゃく)回(かい) 押(お)す。日(ひ)が くれる。',
+          '宇宙人が 三人、村の 人と 二人で':
+            '宇宙(うちゅう)人(じん)が 三(さん)人(にん)、村(むら)の 人(ひと)と 二人(ふたり)で',
+          '山の主が 来た。だれも 来ない。': '山(やま)の主(ぬし)が 来(き)た。だれも 来(こ)ない。'
+        };
+        const got = await w.ev(async L => {
+          const { furigana } = await import('./js/ruby.js');
+          return L.map(s =>
+            furigana(s, false)
+              .map(([t, r]) => t + (r && `(${r})`))
+              .join('')
+          );
+        }, Object.keys(L));
+        assert.deepEqual(got, Object.values(L));
+      }
+    ],
+    [
+      '左ききに すると、スティックが 右・ボタンが 左',
+      async w => {
+        const x = await w.ev(async () => {
+          const { setOpt } = await import('./js/options.js');
+          setOpt('left', 1);
+          const at = id => document.getElementById(id).getBoundingClientRect().left;
+          const r = [at('act'), at('stick')];
+          setOpt('left', 0);
+          return [...r, at('act'), at('stick')];
+        });
+        assert.ok(x[0] < x[1] && x[2] > x[3], x.join());
+      }
+    ],
+    [
+      '小さすぎる 文字（11px みまん）と ボタン（44px みまん）が ない',
+      async w => {
+        const bad = await w.ev(() => {
+          const out = new Set(),
+            seen = e =>
+              e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+              e.getBoundingClientRect().width > 2;
+          const look = where => {
+            const t = document.createTreeWalker(document.getElementById('app'), NodeFilter.SHOW_TEXT);
+            while (t.nextNode()) {
+              const e = t.currentNode.parentElement,
+                s = t.currentNode.textContent.trim();
+              if (s && seen(e) && !e.closest('rt') && parseFloat(getComputedStyle(e).fontSize) < 11)
+                out.add(`${where}：文字「${s}」`);
+            }
+            for (const b of document.querySelectorAll('button')) {
+              if (!seen(b) || b.id === 'tipCard' || getComputedStyle(b).pointerEvents === 'none') continue;
+              const r = b.getBoundingClientRect();
+              if (Math.min(r.width, r.height) < 42.5)
+                out.add(`${where}：ボタン「${b.textContent}」${r.width | 0}×${r.height | 0}`);
+            }
+          };
+          look('はじめ');
+          for (const id of ['menuBtn', 'bagBtn', 'zukBtn']) {
+            document.getElementById(id).click();
+            for (let i = 0; i < document.querySelectorAll('#winTabs button').length; i++) {
+              document.querySelectorAll('#winTabs button')[i].click();
+              look(id + i);
+            }
+            document.getElementById('winX').click();
+            run(0.2);
+          }
+          document.getElementById('bookBtn').click();
+          look('絵日記');
+          document.getElementById('closeBtn').click();
+          run(0.2);
+          __game.openTown();
+          look('町づくり');
+          tapCard('.cbtn button');
+          return [...out];
+        });
+        assert.deepEqual(bad, []);
+      }
+    ],
+    [
+      'はじめから：記録は 消えて、せっていは のこる',
+      async w => {
+        await w.ev(async () => {
+          const { setOpt } = await import('./js/options.js');
+          setOpt('size', 3);
+          __game.life.yen = 77777;
+          __game.life.day = 9;
+          run(3);
+          document.getElementById('menuBtn').click();
+        });
+        const press = t =>
+          w.ev(t => [...document.querySelectorAll('#winBody button')].find(b => plain(b).includes(t)).click(), t);
+        await press('記録を消して');
+        await Promise.all([w.page.waitForEvent('framenavigated'), press('ぜんぶ消して')]);
+        await w.begin();
+        const r = await w.ev(async () => {
+          const { opt } = await import('./js/options.js');
+          return [__game.life.yen, __game.life.day, opt('size')];
+        });
+        assert.deepEqual(r, [300, 1, 3]);
+      }
+    ]
+  ]
+};
+
+const broken = {
+  name: 'こわれた 記録',
+  save: {
+    ...KNOW,
+    'natsu-life': '{"yen":"たくさん","day":-5,"city":[1,2],"graves":"x"}',
+    'natsu-play': '[[[',
+    'natsu-bag': '{"n":null}',
+    'natsu-zukan': '5',
+    'natsu-opt': '{"lv":"x","size":99}',
+    'natsu-diary': 'null'
+  },
+  tests: [
+    [
+      'それでも ゲームが はじまる',
+      async w => {
+        const r = await w.ev(() => {
+          run(3);
+          return [__game.life.yen, __game.life.day];
+        });
+        assert.deepEqual(r, [300, 1]);
+      }
+    ]
+  ]
+};
+
+// ミニゲーム：はじめて、てきとうに さわって、さいごまで 行く
+const games = [0, 1, 2].map(part => ({
+  name: `ミニゲーム${part + 1}`,
+  save: KNOW,
+  tests: [
+    [
+      'ぜんぶ はじまって、ぜんぶ おわる',
+      async w => {
+        const bad = await w.ev(part => {
+          const out = [],
+            P = __game.play,
+            L = Object.keys(P.GAMES).filter((_, i) => i % 3 === part);
+          for (const id of L) {
+            try {
+              P.startGame(id);
+              run(0.2);
+              tapCard();
+              let t = 0;
+              // 歩いたり えらんだり しないと すすまない ゲームは、しばらく 動かして から 点を 入れて おわらせる
+              const end = ['kimo', 'order', 'daruma', 'news', 'stone'].includes(id) ? 25 : 1e9;
+              while (t < 240 && P.inGame() && P.inGame().st !== 'result') {
+                P.act();
+                P.actUp();
+                document.querySelector('#gmPick button')?.dispatchEvent(new PointerEvent('pointerdown'));
+                run(0.5, 1 / 15);
+                t += 0.5;
+                if (t > end) P.inGame()?.finish(P.GAMES[id].medal[1]);
+              }
+              if (!P.inGame()) out.push(`${id} とちゅうで 消えた`);
+              else if (t >= 240) out.push(`${id} 240秒 たっても おわらない`);
+              P.cancelMode();
+              run(0.3);
+            } catch (e) {
+              out.push(`${id} ${e.stack.split('\n').slice(0, 2).join(' ')}`);
+              P.cancelMode();
+            }
+          }
+          return out;
+        }, part);
+        assert.deepEqual(bad, []);
+      }
+    ]
+  ]
+}));
+
+// 襲来：「ふつう」で、よける人は 勝てる・連打だけの 人は 勝てない
+const half = Number(process.env.RAIDS) || (process.env.CI ? 2 : 8), // GitHub では 日がわりで 2しゅるい
+  day = Math.floor(Date.now() / 864e5),
+  raids = Array.from({ length: half }, (_, i) => KINDS[(day * half + i) % KINDS.length]).map(k => ({
+    name: `襲来 ${k}`,
+    save: KNOW,
+    tests: [
+      ['よければ 勝てる', async w => assert.equal(...(await battle(w, k, 'dodge', 'かち')))],
+      ['連打だけでは 勝てない', async w => assert.equal(...(await battle(w, k, 'mash', 'まけ')))],
+      [
+        'とどめの あと、成績が 出て 村に もどる',
+        async w => {
+          const r = await w.ev(k => {
+            const E = __game.events;
+            E.dev('stop');
+            run(1);
+            if (card()) tapCard();
+            E.start(k);
+            run(7.5);
+            E.dev('skip');
+            E.dev('boss');
+            run(2);
+            E.dev('win');
+            for (let i = 0; i < 90 && !card(); i++) {
+              run(0.5);
+              if (E.canRush()) E.rush();
+              else if (E.ev.phase === 'charge') E.button()?.go();
+            }
+            const t = card();
+            tapCard();
+            for (let i = 0; i < 80 && E.busy(); i++) run(0.5);
+            return [t, E.busy()];
+          }, k);
+          assert.match(r[0], /円/);
+          assert.equal(r[1], false);
+        }
+      ]
+    ]
+  }));
+
+export const GROUPS = [first, money, pause, endings, setting, broken, ...games, ...raids];

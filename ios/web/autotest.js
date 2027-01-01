@@ -59,6 +59,10 @@
   await shot('title');
   $('title').click();
   await wait(3000);
+  await shot('first'); // はじめての カード
+  document.querySelector('#cardIn .go')?.click();
+  localStorage.setItem('natsu-start', '5');
+  await wait(1000);
   await shot('play');
   const a = g.renderer.info.render;
   let n = 0,
@@ -81,6 +85,7 @@
   await shot('about');
   $('winX').click();
   const C = await import('./js/city.js');
+  g.life.metro = 1; // 大都会 完成の 映像は ここでは 出さない
   C.devTown('all');
   await wait(2000);
   g.player.pos.set(3, g.S(3, 10), 10);
