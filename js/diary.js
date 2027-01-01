@@ -11,6 +11,8 @@ import { INV, GAME, FUN, MEM, BUG, FISH as FTEXT } from './diarytext.js';
 import { sketch } from './pencil.js';
 import { pic, putPic, hasPic, openAlbum, onPics } from './album.js';
 import { IMG } from './bag.js';
+import { later } from './timer.js';
+import { life, dayOf } from './store.js';
 
 const $ = id => document.getElementById(id),
   KEY = 'natsu-diary';
@@ -238,7 +240,7 @@ const all = () => CH.flatMap(c => c.L),
     d: P.day,
     w: weather.rain > 0.4 ? 'ゆうだち' : time.hour > 19 || time.hour < 5 ? 'ほしぞら' : 'はれ'
   });
-function count() {
+export function count() {
   const L = all(),
     n = L.filter(e => P.pg[e.id]).length;
   $('count').textContent = P.new || '';
@@ -265,10 +267,10 @@ export function check() {
   const [n, m] = count();
   stamp(N[0].t);
   if (n === m)
-    setTimeout(() => {
+    later(5, () => {
       jingle();
       stamp('夏休み、ぜんぶ 書けた！');
-    }, 5000);
+    });
 }
 let st = 0;
 function stamp(t) {
@@ -338,14 +340,10 @@ export function take(s, canvas) {
   m.src = IMG(s.id.slice(2)); // 虫と魚は、つかまえた ものを 大きく かく
 }
 export function newDay() {
-  P.day++;
+  P.day = life.day;
   store();
 }
-const date = d => {
-  const n = 31 + d,
-    m = n > 62 ? 9 : 8;
-  return `${m}月${n - (m === 9 ? 62 : 31)}日（${'金土日月火水木'[d % 7]}）`;
-};
+const date = d => `8月${dayOf(d)}日（${'金土日月火水木'[dayOf(d) % 7]}）`;
 function render() {
   document.querySelectorAll('#tabs button').forEach(b => {
     const c = CH.find(q => q.k === b.dataset.k);

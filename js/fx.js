@@ -4,6 +4,7 @@ import { time, weather } from './daynight.js';
 import { sky } from './ground.js';
 import { sfx } from './audio.js';
 import { waterAt } from './terrain.js';
+import { later } from './timer.js';
 const N = 2200,
   P = new Float32Array(N * 3),
   V = new Float32Array(N * 3),
@@ -264,7 +265,7 @@ export function updateFx(dt, now, cam, h) {
     spark(s.x, y, s.z, rr(-1, 1), -4, 0, 0xffc890, 0.4, 1.3, 2);
     if (s.t >= 1) {
       burst(s.x, s.top, s.z, rr(0.8, 1.25));
-      setTimeout(() => sfx('boom', 0.8), 900);
+      later(0.9, () => sfx('boom', 0.8));
       shells.splice(i, 1);
     }
   }

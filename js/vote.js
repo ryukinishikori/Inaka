@@ -12,6 +12,7 @@ import { who, say } from './villagers.js';
 import { spark, puff } from './fx.js';
 import { toast } from './memories.js';
 import { life, saveLife } from './store.js';
+import { later } from './timer.js';
 
 const $ = id => document.getElementById(id),
   HA = PLACE.hall,
@@ -451,14 +452,12 @@ GAMES.senkyo = {
   },
   after(g, m) {
     if (!m)
-      setTimeout(
-        () =>
-          toast(
-            '宇宙人 町長の 一日',
-            'きょう 一日、村の 人の 話し方が へんに なる。\nあしたに なれば、みんな わすれる。',
-            4.5
-          ),
-        400
+      later(0.4, () =>
+        toast(
+          '宇宙人 町長の 一日',
+          'きょう 一日、村の 人の 話し方が へんに なる。\nあしたに なれば、みんな わすれる。',
+          4.5
+        )
       );
   },
   clean(g) {

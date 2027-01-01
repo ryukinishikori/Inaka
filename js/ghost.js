@@ -14,6 +14,7 @@ import { spark, puff } from './fx.js';
 import { toast } from './memories.js';
 import { life, saveLife, heal, earn } from './store.js';
 import * as events from './events.js';
+import { later } from './timer.js';
 
 const $ = id => document.getElementById(id),
   wrap = a => Math.atan2(Math.sin(a), Math.cos(a)),
@@ -375,7 +376,7 @@ function follow() {
         firefly.off = 1;
         this.y0 = cam.yaw;
       });
-      setTimeout(() => {
+      later(0.95, () => {
         if (A.mode() !== this) return;
         this.st = 1;
         player.lock = false;
@@ -387,7 +388,7 @@ function follow() {
           '知らない 道だ。おくに、白い 明かりが 見える。\nおじいちゃんが 言っていた。「なにが あっても、ふりかえるな」',
           4.5
         );
-      }, 950);
+      });
       this.d = 17;
       this.v = 0;
       this.s = 0;
@@ -456,7 +457,7 @@ function follow() {
             unface();
             home(true);
           });
-          setTimeout(() => A.setMode(null), 440);
+          later(0.44, () => A.setMode(null));
         }
         return;
       }
@@ -526,7 +527,7 @@ function follow() {
           const q = PATH[PATH.length - 1];
           warpTo(q[0], q[1], dirOn(GOAL));
         }, false);
-        setTimeout(() => {
+        later(0.9, () => {
           A.fun('horror');
           jingle();
           heal(40);
@@ -536,7 +537,7 @@ function follow() {
             '気がつくと、いつもの 道に 立っていた。\n手の 中に、だれかの お守りと 500円。「えらいね」と、うしろで 声が した。',
             4.5
           );
-        }, 900);
+        });
       }
     }
   };
@@ -556,9 +557,8 @@ function home(caught) {
   }
   life.hp = Math.max(25, life.hp - 20);
   saveLife();
-  setTimeout(
-    () => toast('……ゆめ？', 'ふとんの 中で 目が さめた。\nまくらもとに、ぬれた 足あとが ふたつ ついている。', 4.5),
-    500
+  later(0.5, () =>
+    toast('……ゆめ？', 'ふとんの 中で 目が さめた。\nまくらもとに、ぬれた 足あとが ふたつ ついている。', 4.5)
   );
 }
 export const redSpot = {

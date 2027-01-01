@@ -12,6 +12,7 @@ import { life, earn } from './store.js';
 import { view } from './view.js';
 import { time } from './daynight.js';
 import * as events from './events.js';
+import { every, stop } from './timer.js';
 
 const $ = id => document.getElementById(id),
   rr = (a, b) => a + Math.random() * (b - a),
@@ -165,7 +166,7 @@ function dig() {
   player.pose = 'pray';
   player.lock = true;
   let n = 0;
-  const t = setInterval(() => {
+  const t = every(0.33, () => {
     sfx('land');
     for (let i = 0; i < 14; i++)
       spark(
@@ -182,7 +183,7 @@ function dig() {
       );
     puff(q.x, q.y + 0.2, q.z, 0.8, 0.7, 0xa08058);
     if (++n < 3) return;
-    clearInterval(t);
+    stop(t);
     player.lock = false;
     player.pose = null;
     spots.splice(spots.indexOf(q), 1);
@@ -196,7 +197,7 @@ function dig() {
     for (let i = 0; i < 26; i++)
       spark(q.x, q.y + 0.3, q.z, rr(-2, 2), rr(3, 7), rr(-2, 2), pick([0xffd040, 0xfff0a0]), 1.1, 0.16);
     toast(`＋${y.toLocaleString()}円`, `「${name}」を ほりあてた！`, 3.4);
-  }, 330);
+  });
 }
 
 /* ---------- はじまり・おわり・まいフレーム ---------- */

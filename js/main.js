@@ -1,5 +1,7 @@
 // ゲーム全体の流れ
 import * as THREE from './three.js';
+import { later, stepTimers } from './timer.js';
+import { beginStart } from './start.js';
 import { loadAssets, DATA, captureEnv } from './assets.js';
 import { quality } from './ground.js';
 import { buildCityTex } from './citytex.js';
@@ -19,7 +21,9 @@ import * as events from './events.js';
 import { npcs, who } from './villagers.js';
 import { cars, train, mine } from './traffic.js';
 import { ROOMS, room, goIn, goOut, setRoom } from './rooms.js';
-import { life, pace, saveLife, work, LS } from './store.js';
+import { life, pace, saveLife, work, LS, dayOf } from './store.js';
+import { tip } from './hints.js';
+import { devTown } from './city.js';
 import { initHud } from './hud.js';
 import { props } from './world.js';
 import * as diary from './diary.js';
@@ -197,6 +201,7 @@ $('title').addEventListener('click', () => {
   resetInput();
   perf.t = perf.n = 0;
   $('title').classList.add('off');
+  later(0.8, beginStart);
 });
 diary.initDiary(play);
 setOnFound(diary.check);
@@ -318,6 +323,7 @@ let fcOn = false;
 function tick(dt, real, now) {
   const go = playing && !bookOpen && !winOpen();
   if (winOpen()) dt = 0;
+  if (go) stepTimers(Math.min(real, 0.25));
   updatePlayer(dt, camera, go);
   const mv = play.filming();
   if (mv && fcOn) camera.position.copy(filmCam);
@@ -359,7 +365,7 @@ function paintFrame(now = 0) {
 }
 // 絵日記の 絵は、ぼくが ちゃんと 写る ところから
 const lens = new THREE.PerspectiveCamera(46, 16 / 9, 0.3, 1000),
-  BACK = { f_deck: 1, f_sunset: 1, f_stars: 1, f_fall: 1, f_view: 1, f_hanabi: 1 };
+  BACK = { f_deck: 1, f_sunset: 1, f_stars: 1, f_fall: 1, f_view: 1, f_hanabi: 1, f_metro: 1 };
 function portrait(s) {
   const p = player.pos,
     inn = p.x > 900,
@@ -432,7 +438,7 @@ function frame(now) {
     dt = Math.min(0.05, Math.max(0, real));
   last = now;
   tick(dt * pace.step(real), real, now);
-  const c = clockText();
+  const c = `8月${dayOf(life.day)}日　${clockText()}`;
   if (c !== clock) $('clock').textContent = clock = c;
   const shot = diary.due();
   if (shot) {
@@ -466,6 +472,9 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 window.__game = {
+  tipAt: () => tip.at,
+  devTown,
+  LS,
   eco,
   tune,
   paintFrame,

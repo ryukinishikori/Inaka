@@ -29,11 +29,12 @@ import { ROOMS, room, inRoom, buildRooms, doorAt, goIn, goOut, fade, fading, set
 import { Game, rr, pick } from './game.js';
 import { GAMES, AKIYA } from './games.js';
 import { initAsobi, shore, hook, CRAY, FISH } from './asobi.js';
-import { life, heal, eat, earn, saveLife, MAXHP, LS, pace } from './store.js';
+import { life, heal, eat, earn, saveLife, MAXHP, LS, pace, dayOf, DAYS } from './store.js';
 import * as events from './events.js';
 import * as diary from './diary.js';
 import { ITEMS, bag, give, take, have, keep, consume, quick, openBag, initBag, saveBag, IMG, MAX } from './bag.js';
 import { caught, register, migrate, isReg, size, rare, openZukan } from './zukan.js';
+import { every, later, stop } from './timer.js';
 import { initHints, updateHints, tip } from './hints.js';
 import { winOpen } from './win.js';
 import { initMap, updateMap } from './mapui.js';
@@ -57,6 +58,8 @@ import {
   wheelAt
 } from './city.js';
 import { initParty, party } from './party.js';
+import { initEnding, isLast, endSummer, isMetro, metropolis } from './ending.js';
+import { initStart, updateStart, sawTown } from './start.js';
 import { heistSpots, initHeist, updateHeist } from './heist.js';
 export { FISH, GAMES };
 
@@ -268,13 +271,11 @@ function faint() {
   pace.slow(0.3, 1.1);
   $('down').hidden = false;
   const fight = events.busy();
-  setTimeout(
-    () =>
-      fade(() => {
-        $('down').hidden = true;
-        wake(fight);
-      }),
-    2000
+  later(2, () =>
+    fade(() => {
+      $('down').hidden = true;
+      wake(fight);
+    })
   );
 }
 function wake(fight) {
@@ -373,14 +374,14 @@ export function use(k) {
   player.hold = '';
   sfx(/ramune|mugicha/.test(k) ? 'pop' : 'eat');
   busy = 1.8;
-  setTimeout(() => {
+  later(1.7, () => {
     free();
     if (consume(k)) {
       if (k === 'yakizakana') fun('grill');
       sfx('heal');
       toast(d.n, d.t, 3.5);
     }
-  }, 1700);
+  });
 }
 // 買うと もちものに 入る。つづけて 買える
 const stock = (k, yen) => [
@@ -530,12 +531,12 @@ function dinner() {
   }
   say(who.mom, 'はい、めしあがれ。', 3);
   let n = 0;
-  const iv = setInterval(() => {
+  const iv = every(0.9, () => {
     sfx('eat');
-    if (++n > 2) clearInterval(iv);
-  }, 900);
+    if (++n > 2) stop(iv);
+  });
   busy = 3.6;
-  setTimeout(() => {
+  later(3.5, () => {
     L.forEach(b => scene.remove(b));
     free();
     player.pos.z += 0.9;
@@ -544,7 +545,7 @@ function dinner() {
     sfx('heal');
     fun('meal');
     toast(m[0], m[1] + '\nごちそうさまでした。', 4);
-  }, 3500);
+  });
 }
 const BEDTIME = 18; // これより 前は 朝まで ねられない（ねるだけで 日が すすむのを ふせぐ）
 function bed() {
@@ -560,14 +561,12 @@ function bed() {
         life.nap = life.day;
         saveLife();
         layDown();
-        setTimeout(
-          () =>
-            fade(() => {
-              time.set(Math.min(28.5, time.hour + 1));
-              heal(30);
-              up();
-            }),
-          1500
+        later(1.5, () =>
+          fade(() => {
+            time.set(Math.min(28.5, time.hour + 1));
+            heal(30);
+            up();
+          })
         );
       }
     ]
@@ -596,9 +595,13 @@ function sleep() {
     say(who.mom, 'いまは ねてる 場合じゃ ないわよ！', 3);
     return;
   }
+  if (isLast()) {
+    endSummer(morning);
+    return;
+  }
   layDown();
-  setTimeout(() => sfx('snore'), 1300);
-  setTimeout(() => fade(() => morning()), 2300);
+  later(1.3, () => sfx('snore'));
+  later(2.3, () => fade(() => morning()));
 }
 export function morning(text) {
   time.set(6.5);
@@ -614,7 +617,17 @@ export function morning(text) {
   cam.yaw = 0.7;
   cam.pitch = 0.42;
   fun('sleep');
-  toast('あさ 6時半', text || 'ラジオ体操の 音楽が きこえる。\nきょうも いい天気だ。', 4);
+  const d = dayOf(life.day);
+  toast(
+    `8月${d}日　あさ 6時半`,
+    text ||
+      (d === DAYS
+        ? 'きょうで 夏休みも おわり。\n夜は、村の みんなと 花火を 見よう。'
+        : d === DAYS - 1
+          ? '夏休みは、あと 2日。'
+          : 'ラジオ体操の 音楽が きこえる。\nきょうも いい天気だ。'),
+    4
+  );
 }
 function tv() {
   player.lock = true;
@@ -628,12 +641,12 @@ function tv() {
   player.lock = true;
   player.pose = 'floor';
   sfx('tv');
-  setTimeout(() => sfx('tv'), 1400);
-  setTimeout(() => {
+  later(1.4, () => sfx('tv'));
+  later(2, () => {
     free();
     fun('tv');
     weatherShow();
-  }, 2000);
+  });
 }
 
 /* ---------- 電車で となり町へ ---------- */
@@ -650,34 +663,30 @@ function trainRide() {
   busy = 9;
   train.t = Math.min(train.t, 2.2);
   fun('train');
-  setTimeout(
-    () =>
-      fade(() => {
-        toast(
-          'となり町',
-          pick([
-            'えいがを 見て、クレープを 食べた。',
-            '大きな 本屋で、図鑑を たちよみした。',
-            'デパートの 屋上で、ソフトクリーム。'
-          ]) + '\n帰りの 電車は、夕日が きれいだった。',
-          5
-        );
-      }),
-    4200
+  later(4.2, () =>
+    fade(() => {
+      toast(
+        'となり町',
+        pick([
+          'えいがを 見て、クレープを 食べた。',
+          '大きな 本屋で、図鑑を たちよみした。',
+          'デパートの 屋上で、ソフトクリーム。'
+        ]) + '\n帰りの 電車は、夕日が きれいだった。',
+        5
+      );
+    })
   );
-  setTimeout(
-    () =>
-      fade(() => {
-        player.hide = false;
-        time.set(Math.min(28, d + 1.5));
-        eat(15);
-        heal(20);
-        const [x, z] = props.platform.L(4, 0);
-        warpTo(x, z, props.ry0 + Math.PI, props.platform.y);
-        free();
-        busy = 0;
-      }),
-    7600
+  later(7.6, () =>
+    fade(() => {
+      player.hide = false;
+      time.set(Math.min(28, d + 1.5));
+      eat(15);
+      heal(20);
+      const [x, z] = props.platform.L(4, 0);
+      warpTo(x, z, props.ry0 + Math.PI, props.platform.y);
+      free();
+      busy = 0;
+    })
   );
 }
 
@@ -712,12 +721,12 @@ function pray(text, title, snd, f) {
   player.hold = '';
   player.face = f;
   sfx(snd);
-  setTimeout(() => sfx('clap'), snd === 'bell' ? 1100 : 100);
+  later((snd === 'bell' ? 1100 : 100) / 1000, () => sfx('clap'));
   busy = 2.6;
-  setTimeout(() => {
+  later(2.5, () => {
     free();
     toast(title, text, 5);
-  }, 2500);
+  });
 }
 let SPOTS = [];
 const G = (id, x, z, r = 2, k = null, y) => ({
@@ -838,11 +847,11 @@ function spots() {
           player.face = Math.PI;
           sfx('hansho');
           busy = 2.8;
-          setTimeout(() => {
+          later(2.7, () => {
             free();
             fun('bell');
             if (!events.busy()) events.start(events.next_());
-          }, 2700);
+          });
         },
         null,
         'bell'
@@ -856,13 +865,13 @@ function spots() {
       earn(-50);
       timed(1.8, () => {
         sfx('coin');
-        setTimeout(() => {
+        later(0.7, () => {
           fun('kuji');
           const k = Math.random() < 0.08 ? KUJI[0] : pick(KUJI.slice(1));
           if (k[2]) earn(k[2]);
           toast(k[0], k[1], 5);
           k === KUJI[0] ? jingle() : sfx('caught');
-        }, 700);
+        });
       });
     }),
     D(28.8, -19.6, 1.6, '飲み物を買う', () => {
@@ -883,9 +892,9 @@ function spots() {
       player.pose = 'talk';
       player.face = 0;
       sfx('coin');
-      setTimeout(() => sfx('bite'), 700);
+      later(0.7, () => sfx('bite'));
       busy = 3;
-      setTimeout(() => {
+      later(2.9, () => {
         free();
         fun('phone');
         toast(
@@ -897,12 +906,12 @@ function spots() {
           ]),
           5
         );
-      }, 2900);
+      });
     }),
     D(ST.x + 22, ST.z - 9.9, 1.2, '手紙を出す', () =>
       timed(1.2, () => {
         sfx('swish');
-        setTimeout(() => sfx('can'), 350);
+        later(0.35, () => sfx('can'));
         fun('post');
         toast('てがみ', '「てんこうした 友だちへ。きょうも町は平和です」', 4);
       })
@@ -1228,17 +1237,23 @@ function gotCard() {
   jingle();
 }
 // 読むだけの カード（天気予報など）
-function infoCard(html, t = 'とじる') {
+// f = ボタンを 押した あと　alt = [もう1つの ボタンの 文字, 押した あと]
+function infoCard(html, t = 'とじる', f = null, alt = null) {
   const c = $('cardIn');
   c.innerHTML = html + '<div class="cbtn"></div>';
-  const b = document.createElement('button');
-  b.className = 'go';
-  b.textContent = t;
-  b.addEventListener('click', () => {
-    closeMenu();
-    sfx('ok');
-  });
-  c.querySelector('.cbtn').append(b);
+  const add = (text, cls, g) => {
+    const b = document.createElement('button');
+    b.className = cls;
+    b.textContent = text;
+    b.addEventListener('click', () => {
+      closeMenu();
+      sfx('ok');
+      g?.();
+    });
+    c.querySelector('.cbtn').append(b);
+  };
+  if (alt) add(alt[0], '', alt[1]);
+  add(t, 'go', f);
   $('card').hidden = false;
   menuOn = true;
   player.lock = true;
@@ -1247,7 +1262,7 @@ function infoCard(html, t = 'とじる') {
 // 戦いの 成績
 function result(R) {
   if (menuOn || fading()) {
-    setTimeout(() => result(R), 800);
+    later(0.8, () => result(R));
     return;
   }
   if (mode) cancelMode();
@@ -1352,6 +1367,11 @@ export function initPlay(s, camera) {
     done: k => log.fun[k],
     busy: () => !!mode || menuOn,
     card: infoCard,
+    fade,
+    log: () => log,
+    sawTown,
+    games: () => SPOTS.filter(s => s.id && s.k === null && !s.hide),
+    played: () => Object.values(log.game).some(o => o.n > 0),
     ids: () => ghostNight,
     h: () => viewH
   };
@@ -1360,6 +1380,8 @@ export function initPlay(s, camera) {
   initCity(s, camera, X);
   initHeist(s, camera, X);
   initParty(s, camera, X);
+  initEnding(camera, X);
+  initStart(X);
   initChaos(s, camera, X);
   initGhost(s, camera, X);
   hook.mega = () =>
@@ -1422,7 +1444,7 @@ function swingNet() {
     player.face = a;
     if (v > 0) player.kb = [Math.sin(a) * v, Math.cos(a) * v];
   } // 虫の ほうを むいて ふみこむ
-  setTimeout(() => {
+  later(0.17, () => {
     const k = netHit(player.pos, player.face);
     if (!k) return;
     const d = BUGS[k],
@@ -1443,7 +1465,7 @@ function swingNet() {
         (r.best ? '記録こうしん！　' : '') + `${r.n}ひき目${r.ok ? '' : '\n虫かごが いっぱい。にがすか、ゆずろう。'}`,
         3
       );
-  }, 170);
+  });
 }
 export function act() {
   if (fading() || faintT > 0 || menuOn || winOpen()) return;
@@ -1580,6 +1602,12 @@ export function updatePlay(dt, now, camera, h, active) {
     !mode && busy <= 0 && !menuOn && !fading() && faintT <= 0,
     mode?.calm || onDeck(player.pos, 5) || onNiji() || ghostNight.on
   );
+  const idle0 = !mode && !menuOn && !on && busy <= 0 && !fading() && !winOpen();
+  updateStart(idle0);
+  if (idle0 && !fresh.length) {
+    if (isLast() && time.hour > 19.8) endSummer(morning);
+    else if (isMetro()) metropolis();
+  }
   updateCity(dt, now, camera, !mode && !menuOn && !on && busy <= 0 && !fading() && !winOpen());
   updateHeist(dt, now);
   updateGhost(dt, now, !mode && !menuOn && busy <= 0 && !fading() && faintT <= 0);

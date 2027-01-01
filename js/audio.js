@@ -3,6 +3,7 @@ import { time, weather } from './daynight.js';
 import { riverDist, pondR, PLACE, clamp, wild } from './terrain.js';
 import * as zemi from './cicada.js';
 import { initMusic, updateMusic, bgm, bgmOn, prepBgm } from './music.js';
+import { later } from './timer.js';
 
 export const tension = { v: 0 }; // 襲来のときの張りつめた空気
 export { bgm, bgmOn, prepBgm };
@@ -848,7 +849,7 @@ const SFX = {
     hiss('bandpass', 2300, 1.4, 0.14 * k, 0.03);
   },
   march: () => {
-    for (let i = 0; i < 6; i++) setTimeout(() => ready() && SFX.taiko(i % 2 ? 0.7 : 1), i * 980 + 100);
+    for (let i = 0; i < 6; i++) later((i * 980 + 100) / 1000, () => ready() && SFX.taiko(i % 2 ? 0.7 : 1));
   },
   omen: () => {
     const g = out(0.4);

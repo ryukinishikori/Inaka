@@ -36,6 +36,8 @@ export const life = {
   nap: num(s.nap, 0, 0, 9999),
   nigiri: num(s.nigiri, 0, 0, 9999),
   mayor: num(s.mayor, 0, 0, 9999),
+  ended: num(s.ended, 0, 0, 999), // エンディングを 見た 夏の 回数
+  metro: num(s.metro, 0, 0, 1), // 大都会 完成の 映像を 見た
   city: (c => ({
     done: list(c.done).filter(k => typeof k === 'string'),
     broken: list(c.broken).filter(k => typeof k === 'string'),
@@ -47,6 +49,10 @@ export const life = {
     put: num(c.put, 0, 0, 1e9)
   }))(s.city && typeof s.city === 'object' ? s.city : {})
 };
+// 夏休みは 31日。おわったら 2回めの 8月1日へ（町や 絵日記は そのまま つづく）
+export const DAYS = 31,
+  dayOf = d => ((d - 1) % DAYS) + 1,
+  summer = d => Math.floor((d - 1) / DAYS) + 1;
 let dirty = false;
 const subs = [];
 export const onLife = f => {

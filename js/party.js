@@ -1,17 +1,17 @@
 // スイカを たおした あと：川で ひやして、村じゅうで スイカパーティー（映像）
 import * as THREE from './three.js';
 import { MAT, model } from './assets.js';
-import { player, cam } from './player.js';
-import { npcs, who, hush } from './villagers.js';
+import { player } from './player.js';
+import { gather, stage, caption as cap } from './cast.js';
+import { who, hush } from './villagers.js';
 import { surfaceAt } from './physics.js';
 import { waterAt } from './terrain.js';
 import { mow } from './ground.js';
-import { time, weather } from './daynight.js';
+import { time } from './daynight.js';
 import { spark, splash } from './fx.js';
 import { sfx, jingle } from './audio.js';
 
-const $ = id => document.getElementById(id),
-  V = (x, y, z) => new THREE.Vector3(x, y, z),
+const V = (x, y, z) => new THREE.Vector3(x, y, z),
   rr = (a, b) => a + Math.random() * (b - a),
   clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)),
   ease = t => t * t * (3 - 2 * t),
@@ -95,21 +95,15 @@ function kit() {
     }
   });
 }
-const cap = s => {
-  $('cap').textContent = s;
-  $('cap').classList.remove('in');
-  void $('cap').offsetWidth;
-  if (s) $('cap').classList.add('in');
-};
 
 export function party(done) {
   let i = -1,
     t = 0,
     T = 0,
     hour = 0,
-    home = null;
+    unstage = null,
+    cast = [];
   const objs = [],
-    cast = [],
     bob = [],
     add = (o, x, y, z, ry = 0, s = 1) => {
       o.position.set(x, y, z);
@@ -241,15 +235,9 @@ export function party(done) {
     bgm: 'asobi',
     enter() {
       G = kit();
-      $('app').classList.add('film');
       hush();
       hour = time.hour;
-      time.set(15.9);
-      weather.force = 0;
-      home = [player.pos.clone(), player.face, cam.yaw];
-      player.lock = true;
-      player.hold = '';
-      player.speed = 0;
+      unstage = stage(15.9);
       grass = mow([
         [CX - 0.3, CZ + 3.9, 6.2, 2.4],
         [CX - 3.9, CZ, 2.4, 6],
@@ -348,42 +336,13 @@ export function party(done) {
         sprout.add(l);
       }
       // 村の 人 ぜんいん：わに なって すわる。ざぶざぶ 川がわは あける
-      const P = npcs.filter(n => n.pos.x < 900 || n.staff || n.stops),
-        seats = [];
+      const seats = [];
       for (let j = 0; j < 9; j++) seats.push([3.1, 0.75 + (j * (N * 2 - 1.5)) / 8]);
       for (let j = 0; j < 17; j++) seats.push([4.75, 0.55 + (j * (N * 2 - 1.1)) / 16]);
       let m = 0;
-      for (const n of P.slice(0, 26)) {
-        cast.push({
-          n,
-          k: [
-            n.pos.clone(),
-            n.face,
-            n.pose,
-            n.item,
-            n.seat,
-            n.out,
-            n.gone,
-            n.fly,
-            n.held,
-            n.ctrl,
-            n.path,
-            n.wait,
-            n.ghost
-          ]
-        });
-        const c = cast[cast.length - 1];
-        n.hold(null);
-        n.held = null;
-        n.fly = null;
-        n.out = false;
-        n.gone = false;
-        n.v = 0;
-        n.roll = n.spin = n.lift = 0;
-        n.path = [];
-        n.ctrl = a => {
-          a.root.visible = true;
-        };
+      cast = gather(26);
+      for (const c of cast) {
+        const { n } = c;
         let x, z;
         if (n === who.jii) {
           x = CX - 0.85;
@@ -421,24 +380,8 @@ export function party(done) {
       grass?.();
       player.hide = false;
       for (const o of objs) o.h ? o.b.o.remove(o.h) : scene.remove(o);
-      for (const { n, k } of cast) {
-        [, n.face, n.pose, , n.seat, n.out, n.gone, n.fly, n.held, n.ctrl, n.path, n.wait, n.ghost] = k;
-        n.pos.copy(k[0]);
-        n.hold(k[3]);
-        n.v = 0;
-        n.act = null;
-      }
-      $('app').classList.remove('film');
-      cap('');
-      weather.force = null;
-      time.set(hour > 15.9 ? hour : 16.3);
-      if (home) {
-        player.pos.copy(home[0]);
-        player.face = home[1];
-        cam.yaw = home[2];
-      }
-      player.pose = null;
-      player.hold = 'net';
+      for (const c of cast) c.back();
+      unstage?.(hour > 15.9 ? hour : 16.3);
       A.fun('spaty');
       done?.();
     },

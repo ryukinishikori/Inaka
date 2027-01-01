@@ -3,6 +3,7 @@ import * as THREE from './three.js';
 import { player } from './player.js';
 import { surfaceAt } from './physics.js';
 import { jingle } from './audio.js';
+import { later } from './timer.js';
 
 // r=見つかる距離, hint=見つける前に手帳に出る手がかり
 export const SPOTS = [
@@ -127,7 +128,7 @@ export const setOnFound = f => {
 };
 export const isFound = id => found.has(id);
 export function toast(title, text, sec = 6.5) {
-  sec = Math.min(sec, 4.5);
+  sec = Math.min(sec, text.length > 55 ? 7.5 : 4.5);
   const t = $('toast');
   t.textContent = '';
   const b = document.createElement('b');
@@ -160,10 +161,8 @@ export function updateMemories(now) {
     jingle();
     toast('思い出：' + s.name, s.text);
     if (found.size === SPOTS.length)
-      setTimeout(
-        () =>
-          toast('思い出が ぜんぶ そろった', 'ぜんぶ、ちゃんと覚えていた。\nさあ、もうすこし遠まわりして帰ろう。', 9),
-        7500
+      later(7.5, () =>
+        toast('思い出が ぜんぶ そろった', 'ぜんぶ、ちゃんと覚えていた。\nさあ、もうすこし遠まわりして帰ろう。', 9)
       );
   });
 }

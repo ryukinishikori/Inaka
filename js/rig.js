@@ -360,6 +360,8 @@ export const POSE = {
     ls: 0.12,
     rs: 0.1
   }),
+  // 空を 見上げる
+  sky: t => ({ ...POSE.idle(t), hx: -0.42, tx: -0.08, lu: 0.12, ru: 0.12 }),
   wave: t => ({ ...POSE.idle(t), ru: -2.75, rf: -0.35 + Math.sin(t * 8) * 0.35, ro: 0.15, tz: -0.04 }),
   waveBig: t => ({
     ...POSE.idle(t),

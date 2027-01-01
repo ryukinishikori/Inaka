@@ -12,21 +12,35 @@ let list = () => [],
   tick = 0,
   seen = 0;
 let aim = null,
+  step = null, // はじめての 案内
   openT = 0;
 export const tip = {
   get cur() {
     return cur;
   },
   get at() {
-    return box.hidden ? null : aim ? [aim.x, aim.z] : cur ? pos(cur) : null;
+    return box.hidden ? null : goal();
   },
   get name() {
-    return aim ? aim.n : cur?.q;
+    return step ? step.t : aim ? aim.n : cur?.q;
   }
 };
+const goal = () => (step ? step.at?.() || null : aim ? [aim.x, aim.z] : cur ? pos(cur) : null);
+// はじめての 案内：おわるまで ずっと 出しておく。null で いつもの ヒントに もどる
+export function lead(s) {
+  step = s;
+  box.classList.toggle('lead', !!s);
+  if (!s) {
+    next();
+    return;
+  }
+  show('flag', s.t, s.x, `${s.n}/${s.of}`);
+  way();
+}
 // 地図で えらんだ ばしょへ。ついたら ヒントに もどる
 export function aimAt(a) {
   aim = a;
+  if (step) return;
   box.classList.toggle('aim', !!a);
   if (!a) {
     next();
@@ -35,7 +49,8 @@ export function aimAt(a) {
   show('flag', a.n, '地図で えらんだ ばしょ。紙を さわると やめる。');
   way();
 }
-const show = (ic, t, x) => {
+const show = (ic, t, x, n = '') => {
+  $('tipT').dataset.n = n;
   box.classList.remove('in');
   void box.offsetWidth;
   box.classList.add('in');
@@ -49,6 +64,7 @@ export function initHints(f) {
   list = f;
   box.addEventListener('click', () => {
     sfx('page');
+    if (step) return;
     if (openT > 0) {
       if (aim) aimAt(null);
       else next();
@@ -62,7 +78,7 @@ export function initHints(f) {
 export function next() {
   // いま できることを 先に。ひとまわり するまで 同じものは 出さない
   t = SEC;
-  if (aim) return;
+  if (aim || step) return;
   const all = list();
   L = L.filter(e => all.includes(e));
   if (!L.length) {
@@ -98,7 +114,7 @@ export function next() {
   way();
 }
 function way() {
-  const q = aim ? [aim.x, aim.z] : cur && pos(cur),
+  const q = goal(),
     p = player.pos;
   $('tipW').hidden = !q || p.x > 900;
   if ($('tipW').hidden) return;
@@ -111,7 +127,7 @@ export function updateHints(dt, on) {
   if (box.hidden === on) box.hidden = !on;
   if (!on) return;
   if (openT > 0 && (openT -= dt) <= 0) box.classList.remove('open');
-  if (aim && Math.hypot(aim.x - player.pos.x, aim.z - player.pos.z) < 7) {
+  if (aim && !step && Math.hypot(aim.x - player.pos.x, aim.z - player.pos.z) < 7) {
     sfx('ok');
     aimAt(null);
   }
@@ -120,5 +136,5 @@ export function updateHints(dt, on) {
     tick = 0.15;
     way();
   }
-  if (!aim && cur && !list().includes(cur)) next();
+  if (!aim && !step && cur && !list().includes(cur)) next();
 }

@@ -1,7 +1,7 @@
 // メニュー：音・うちへ かえる・あそびかた・画質 と、開発者メニュー
 import { openWin, closeWin, drawWin, el, btn } from './win.js';
 import { sfx, bgmOn } from './audio.js';
-import { life, saveLife, MAXHP, LS } from './store.js';
+import { life, saveLife, MAXHP, LS, dayOf, summer } from './store.js';
 import { time, weather } from './daynight.js';
 import { player, warpTo, cam } from './player.js';
 import { KIND, ORDER } from './kinds.js';
@@ -72,7 +72,7 @@ export function openMenu(tab) {
     title: 'メニュー',
     cls: 'menuw',
     tab,
-    sub: () => `${life.day}日目`,
+    sub: () => `8月${dayOf(life.day)}日${summer(life.day) > 1 ? `（${summer(life.day)}回めの 夏）` : ''}`,
     tabs: [
       { k: 'main', t: 'せってい', draw: main },
       { k: 'how', t: 'あそびかた', draw: help(HOW) },

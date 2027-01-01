@@ -17,6 +17,7 @@ import { toast } from './memories.js';
 import { view } from './view.js';
 import { moreCars } from './traffic.js';
 import * as events from './events.js';
+import { every, later, stop } from './timer.js';
 
 const $ = id => document.getElementById(id),
   V = (x, y, z) => new THREE.Vector3(x, y, z),
@@ -749,7 +750,7 @@ export function repair(k) {
   player.pose = 'pray';
   const n = nameOf(k);
   let i = 0;
-  const t = setInterval(() => {
+  const t = every(0.26, () => {
     sfx('can', 0.9 + (i % 2) * 0.2);
     const e = target(k);
     for (let j = 0; j < 8; j++)
@@ -766,7 +767,7 @@ export function repair(k) {
         9
       );
     if (++i < 6) return;
-    clearInterval(t);
+    stop(t);
     player.lock = false;
     player.pose = null;
     fix(k);
@@ -774,7 +775,7 @@ export function repair(k) {
     A.fun('fix');
     jingle();
     toast(`${n}が なおった！`, 'トンテンカン。まえより ちょっと じょうぶに なった。', 3.5);
-  }, 260);
+  });
 }
 function repairAll() {
   const y = C.broken.reduce((a, k) => a + cost(k), 0);
@@ -805,6 +806,7 @@ const nearBroken = p => {
 
 /* ---------- 町づくりの 画面 ---------- */
 export function openTown() {
+  A.sawTown?.();
   const r = rank(),
     now = PLAN.slice(r * 3, r * 3 + 3).filter(p => !has(p.id)),
     nx = PLAN[r * 3 + 3],
@@ -997,7 +999,7 @@ function works(p, up) {
           warpTo(HA.x - 10, HA.z + 15.5);
           break;
         }
-      if (up) setTimeout(() => levelUp(), 500);
+      if (up) later(0.5, () => levelUp());
       else toast(`${p.t}が できた！`, `人口 ${people().toLocaleString()}人　町から 1日 ${yen(income())}`, 5);
       saveLife();
     },
@@ -1040,7 +1042,7 @@ function works(p, up) {
         jingle();
         sfx('cheer');
         for (let j = 0; j < 7; j++)
-          setTimeout(() => {
+          later((j * 330) / 1000, () => {
             const x = c.x + rr(-0.7, 0.7) * R,
               y = c.y + Math.min(60, from.top) + rr(4, 14),
               z = c.z + rr(-0.7, 0.7) * R;
@@ -1062,7 +1064,7 @@ function works(p, up) {
               );
             }
             sfx('boom', 0.25);
-          }, j * 330);
+          });
       }
       const k = ease(clamp(t / T2)),
         a = from.a + (k - 0.5) * 0.55,
@@ -1306,7 +1308,7 @@ export function updateCity(dt, now, camera, quiet) {
     saveLife();
     if (y > 0) {
       earn(y);
-      setTimeout(() => {
+      later(2.6, () => {
         sfx('yen');
         toast(
           `町から ＋${yen(y)}`,
@@ -1315,7 +1317,7 @@ export function updateCity(dt, now, camera, quiet) {
             : `きのう 町を 歩いた 時間の ぶん（${Math.round(k * 100)}%）。もっと 遊ぶと、もっと 入る。`,
           5
         );
-      }, 2600);
+      });
     }
   }
 }

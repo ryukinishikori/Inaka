@@ -6,6 +6,7 @@ import { addBox } from './physics.js';
 import { props } from './world.js';
 import { PLACE, heightAt } from './terrain.js';
 import { sfx } from './audio.js';
+import { later } from './timer.js';
 const { home: HO, super: SU, conbini: CO, hall: HA, school: SC, gym: GY, station: ST, cars: CA } = PLACE,
   $ = id => document.getElementById(id);
 // obake = お化け屋敷。ドアからは 入れない（ミニゲームで 入る）
@@ -86,20 +87,21 @@ function oneSide(m, X, hw, hd) {
   g.setIndex(out);
 }
 const PLACE_RY = () => -0.14258583497139982;
-let busyT = 0;
-export const fading = () => busyT > performance.now();
+let busyN = 0; // 画面が 暗く なって いる あいだ 1 いじょう
+export const fading = () => busyN > 0;
 export function fade(f, dark = true) {
   const e = $('fade');
-  busyT = performance.now() + 640;
+  busyN++;
+  later(0.64, () => busyN--);
   e.classList.toggle('dark', dark);
   e.classList.add('on');
-  setTimeout(() => {
+  later(0.42, () => {
     try {
       f();
     } finally {
-      setTimeout(() => e.classList.remove('on'), 130);
+      later(0.13, () => e.classList.remove('on'));
     }
-  }, 420);
+  });
 }
 export function setRoom(k) {
   if (room.key) ROOMS[room.key].g.visible = false;

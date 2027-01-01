@@ -1697,6 +1697,28 @@ svg {
 #tipCard.open #tipT {
   white-space: normal;
 }
+/* はじめての 案内：せつめいも ずっと 出しておく */
+#tipCard.lead {
+  max-width: 250px;
+  padding: 6px 11px 7px 9px;
+  background: #16262fe0;
+  border-left: 5px solid var(--kin);
+  border-radius: 6px 13px 13px 6px;
+}
+#tipCard.lead #tipT {
+  font-size: 13px;
+  white-space: normal;
+}
+#tipCard.lead #tipT::before {
+  content: 'あんない ' attr(data-n) '　';
+  display: block;
+  font-size: 11px;
+  color: var(--kin);
+}
+#tipCard.lead #tipX {
+  display: block;
+  font-size: 12px;
+}
 #tipCard.aim #tipIc,
 #tipCard.aim #tipT {
   color: #ffe27a;
@@ -3398,4 +3420,61 @@ svg {
 }
 .lic:empty {
   display: none;
+}
+
+/* はじめの カードと 通知表 */
+#cardIn .goal {
+  display: grid;
+  gap: 7px;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+  margin: 4px 0 8px;
+}
+#cardIn .goal li {
+  display: flex;
+  align-items: center;
+}
+#cardIn .goal i {
+  flex: none;
+  background: #3d6b58;
+  font-weight: 700;
+}
+.tuchi {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin: 2px 0 8px;
+}
+.tuchi th,
+.tuchi td {
+  border: 1px solid #8b9a88;
+  padding: 3px 8px;
+  text-align: left;
+}
+.tuchi th {
+  background: #e4ebdc;
+  white-space: nowrap;
+}
+.tuchi td:nth-child(3) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.tuchi td:last-child {
+  text-align: center;
+  font-size: 16px;
+  color: var(--shu);
+}
+#cardIn .sen {
+  text-align: left;
+  color: var(--shu);
+  font-family: var(--te);
+}
+.cbtn button {
+  padding: 0 14px;
+}
+/* 案内の 紙と 「絵日記に かいた」が 重ならないように */
+#app:has(#tipCard.lead:not([hidden])) #stamp {
+  top: calc(var(--st) + 168px);
 }

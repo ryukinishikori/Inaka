@@ -130,7 +130,7 @@ let scene,
   mob = null,
   boss = null,
   film = null,
-  later = [],
+  queue = [],
   clock = 0,
   flash = 0,
   ember = 0xff7a30,
@@ -173,7 +173,7 @@ let here = false,
   carHome = null,
   ride2 = 0;
 export const busy = () => !!ev.kind;
-const after = (t, f) => later.push([clock + t, f]),
+const after = (t, f) => queue.push([clock + t, f]),
   fighting = () => ev.phase === 'fight';
 const caption = (who_, text) => {
   const c = $('cap');
@@ -397,6 +397,7 @@ function W_init() {
   };
 }
 import { initCombat as initW } from './combat.js';
+import { later } from './timer.js';
 function just() {
   if (player.inv > 0.5 || clock - (st.jt ?? -9) < 0.5) return;
   st.jt = clock;
@@ -558,7 +559,7 @@ export function start(kind) {
   Object.assign(ev, { kind, last: kind, phase: 'omen', t: 0, hp: 100, vill: 100, crisis: false });
   ev.count++;
   alert.on = true;
-  later = [];
+  queue = [];
   mash = 0;
   hush();
   weather.force = K.sky.rain ? 1 : 0;
@@ -1960,7 +1961,7 @@ function final() {
     const p = tgt();
     flashNow(1);
     sfx('boom', 1.6);
-    setTimeout(() => sfx('boom', 1), 350);
+    later(0.35, () => sfx('boom', 1));
     quake(1.1);
     for (let i = 0; i < 3; i++) burst(p.x + rr(-14, 14) * i, p.y + rr(-6, 14) * i, p.z, 1.4 - i * 0.25, 220, 3.4);
     mob.flee();
@@ -2392,9 +2393,9 @@ function cleanup() {
   mood.off();
   omen.dragon = omen.eye = 0;
   weather.force = null;
-  setTimeout(() => {
+  later(90, () => {
     weather.bow = 0;
-  }, 90000);
+  });
   alert.on = false;
   here = false;
   cmb = 0;
@@ -2405,7 +2406,7 @@ function cleanup() {
   }
   ev.kind = null;
   ev.phase = '';
-  later = [];
+  queue = [];
   $('app').classList.remove('film', 'omen', 'dawn');
 }
 function bar() {}
@@ -2571,9 +2572,9 @@ export function updateEvents(dt, now, idle, calm = false) {
     return;
   }
   ev.t += dt;
-  for (let i = later.length - 1; i >= 0; i--)
-    if (later[i][0] <= clock) {
-      const f = later.splice(i, 1)[0][1];
+  for (let i = queue.length - 1; i >= 0; i--)
+    if (queue[i][0] <= clock) {
+      const f = queue.splice(i, 1)[0][1];
       f();
       if (!ev.kind) return;
     }
@@ -2789,7 +2790,7 @@ export function dev(c) {
       omen.dragon = omen.eye = 0;
       weather.force = null;
       alert.on = false;
-      later = [];
+      queue = [];
       for (const n of npcs) n.wait = rr(0.2, 2);
       ev.kind = null;
       ev.phase = '';
