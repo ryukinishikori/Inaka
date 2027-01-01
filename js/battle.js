@@ -38,7 +38,7 @@ export function log(text, cls = '') {
   p.textContent = text;
   b.append(p);
   L.push({ p, t: 5 });
-  while (L.length > 4) L.shift().p.remove();
+  while (L.length > 2) L.shift().p.remove();
 }
 export function allyKill(n, f) {
   allyN++;
@@ -47,9 +47,9 @@ export function allyKill(n, f) {
 function logs(dt) {
   allyT -= dt;
   if (allyN && allyT < 0) {
-    log(allyN > 1 ? `みかたが ${allyN}体 たおした` : allyWho, 'al');
+    if (!L.length) log(allyN > 1 ? `みかたが ${allyN}体 たおした` : allyWho, 'al');
     allyN = 0;
-    allyT = 1.8;
+    allyT = 7;
   }
   for (let i = L.length - 1; i >= 0; i--) {
     const q = L[i];
@@ -308,7 +308,8 @@ function marks(s, c) {
       A = Math.atan2(s.bossAt.x - p.x, s.bossAt.z - p.z) - (cam.yaw + Math.PI);
     O.classList.toggle('off', off);
     const [x, y] = off ? [view.w / 2 - Math.sin(A) * view.w * 0.4, view.h * 0.34] : px(q);
-    O.textContent = off ? (Math.sin(A) > 0 ? '◀ 親玉' : '親玉 ▶') : '▼ 親玉';
+    O.textContent = Math.sin(A) > 0 ? '◀ 親玉' : '親玉 ▶';
+    O.hidden = !off;
     O.style.transform = `translate(${x.toFixed(1)}px,${(off ? y : Math.max(view.h * 0.3, y - 26)).toFixed(1)}px) translate(-50%,-50%)`;
   }
   // たおれた なかま
@@ -385,7 +386,7 @@ const set = (id, t) => {
   if (e.textContent !== t) e.textContent = t;
 };
 function goal(s) {
-  if (s.charge) return ['とどめだ！　ボタンを 連打！', 'hot'];
+  if (s.charge) return [`とどめだ！　${s.goal}`, 'hot'];
   if (!s.here) return ['みんなが たたかっている。うちで ひと休み', ''];
   if (teaching()) return [`${step + 1}/${TUT.length}　${TUT[step].t}`, 'tut'];
   if (s.ride) return ['弱点に とりついた！　連打！', 'hot'];
@@ -394,8 +395,11 @@ function goal(s) {
     return [s.snack ? '体力が 少ない！　食べものボタンで 回復' : '体力が 少ない！　敵から はなれて よけよう', 'bad'];
   if (s.gauge >= 1) return ['必殺が つかえる！　「必殺」を 押そう', 'hot'];
   if (s.vill < 30) return ['村が あぶない！　敵の数を へらせ', 'bad'];
-  if (s.crisis) return [`親玉の 攻撃を よけろ！　あと${s.round - Math.min(s.round - 1, s.bossN)}回で ひるむ`, ''];
-  return [`敵を たおせ！　あと ${Math.max(0, s.need - s.kills)}体で 親玉が 出てくる`, ''];
+  if (s.crisis) return [`親玉の 攻撃を よけきれ！　あと${s.round - Math.min(s.round - 1, s.bossN)}回で ひるむ`, ''];
+  return [
+    `${s.left === 'あと 0体' ? '' : s.left.includes('秒') ? 'まもりぬけ！　' : '敵を たおせ！　'}${s.left}で 親玉が 出てくる`,
+    ''
+  ];
 }
 export function updateBattle(dt, now, s, c) {
   const show = !!s;
@@ -419,20 +423,11 @@ export function updateBattle(dt, now, s, c) {
     return;
   }
   set('btName', s.crisis ? s.K.boss : `${NAME[W.kind][0]}の 群れ`);
-  set(
-    'btNum',
-    s.charge
-      ? ''
-      : s.crisis
-        ? `体力 ${Math.ceil((s.bossHp / s.bossMax) * 100)}%`
-        : `あと ${Math.max(0, s.need - s.kills)}体`
-  );
-  $('btFoe').style.setProperty('--h', s.crisis ? s.bossHp / s.bossMax : 1 - clamp(s.kills / s.need));
-  set('btVil', `村の まもり ${Math.ceil(s.vill)}%`);
+  set('btNum', s.charge ? '' : s.crisis ? `体力 ${Math.ceil((s.bossHp / s.bossMax) * 100)}%` : s.left);
+  $('btFoe').style.setProperty('--h', s.crisis ? s.bossHp / s.bossMax : 1 - s.prog);
+  set('btVil', `${Math.ceil(s.vill)}%`);
   $('btOur').style.setProperty('--h', s.vill / 100);
   $('btOur').classList.toggle('low', s.vill < 30);
-  const ph = s.charge ? 3 : s.crisis ? 2 : 1;
-  $('btPh').className = 'p' + ph;
   const [t, k] = goal(s);
   if (t !== last) {
     last = t;
@@ -464,6 +459,7 @@ export function updateBattle(dt, now, s, c) {
     e.className = d.k === 'jump' ? (now_ ? 'j go' : 'j') : '';
   } else safe -= dt;
   e.hidden = !(safe > 0 && play);
+  $('btCall').classList.toggle('quiet', !e.hidden); // 足もとの 合図が 出ている あいだは、上の 文字を うすく
   $('b3').classList.toggle('now', !!d && d.k === 'out' && !e.hidden);
   $('sub').classList.toggle('now', !!now_);
 }

@@ -602,9 +602,9 @@ function sleep() {
 }
 export function morning(text) {
   time.set(6.5);
+  life.day++;
   events.newDay();
   diary.newDay();
-  life.day++;
   life.hp = MAXHP;
   life.food = Math.max(35, life.food - 30);
   saveLife();
@@ -1307,6 +1307,7 @@ export function initPlay(s, camera) {
   events.initEvents(s, {
     hint,
     gauge,
+    mark,
     fun,
     fade,
     hurt,

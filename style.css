@@ -2375,57 +2375,25 @@ svg {
   pointer-events: none;
   text-shadow: 0 1px 3px #000c;
 }
-#btPh {
-  display: flex;
-  gap: 3px;
-  margin-bottom: 3px;
-}
-#btPh i {
-  flex: 1;
-  font: 700 10px/16px var(--ui);
-  text-align: center;
-  background: #0d1a2090;
-  color: #ffffff80;
-}
-#btPh i:first-child {
-  border-radius: 8px 0 0 8px;
-}
-#btPh i:last-child {
-  border-radius: 0 8px 8px 0;
-}
-#btPh.p1 i:nth-child(1),
-#btPh.p2 i:nth-child(2),
-#btPh.p3 i:nth-child(3) {
-  background: #ffd83a;
-  color: #2a2008;
-  text-shadow: none;
-}
-#btPh.p2 i:nth-child(1),
-#btPh.p3 i:nth-child(-n + 2) {
-  background: #3d6b58d0;
-  color: #fff;
-}
 #bt p {
+  position: relative;
+  z-index: 1;
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
-  margin: 0 1px 1px;
-  font: 700 12px/16px var(--ui);
+  align-items: center;
+  margin: 0 8px;
+  height: 100%;
+  font: 700 12px/1 var(--ui);
 }
-#btNum {
-  font-size: 13px;
+#btNum,
+#btVil {
   font-variant-numeric: tabular-nums;
-}
-#bt .v {
-  font-size: 10px;
-  line-height: 13px;
-  margin-top: 2px;
 }
 .bb {
   --h: 1;
   position: relative;
-  height: 11px;
-  border-radius: 3px;
+  height: 19px;
+  border-radius: 10px;
   background: #0d1a20c8;
   overflow: hidden;
   box-shadow: 0 0 0 1px #ffffff40;
@@ -2439,21 +2407,22 @@ svg {
   transform-origin: 0 0;
 }
 .bb::before {
-  background: #ffe9c0;
+  background: #e59a56;
   transition: transform 0.7s 0.25s;
 }
 .bb::after {
-  background: #f0452c;
+  background: #c9331c;
   transition: transform 0.15s;
 }
 #btOur {
-  height: 7px;
+  height: 16px;
+  margin-top: 3px;
 }
 #btOur::after {
-  background: #3fa4ff;
+  background: #1f76c8;
 }
 #btOur.low::after {
-  background: #ffb020;
+  background: #b06a00;
   animation: lowhp2 0.6s infinite;
 }
 #btLine {
@@ -2733,6 +2702,9 @@ svg {
 #btCall.in {
   animation: callin 0.25s both;
 }
+#btCall.foe.quiet {
+  visibility: hidden;
+}
 @keyframes callin {
   from {
     opacity: 0;
@@ -2753,7 +2725,12 @@ svg {
   paint-order: stroke fill;
   pointer-events: none;
   white-space: nowrap;
-  animation: lowhp 0.22s infinite alternate;
+  animation: dan 0.22s infinite alternate;
+}
+@keyframes dan {
+  to {
+    transform: translate(-50%, -50%) scale(1.08);
+  }
 }
 #btDan.j {
   -webkit-text-stroke-color: #7a5600;
@@ -2763,7 +2740,7 @@ svg {
 }
 #btDan.go {
   font-size: clamp(30px, 12vmin, 52px);
-  animation: lowhp 0.16s infinite alternate;
+  animation: dan 0.16s infinite alternate;
 }
 #b3.now,
 #sub.now {

@@ -296,6 +296,7 @@ export function loadAssets(progress) {
   card('trees');
   for (const i of [1, 2, 3, 4]) card('cloud' + i);
   MAT.scale = P({ map: tex('scale'), normalMap: nrm('scale'), ...N(1.4), specular: 0x1c1a14, shininess: 14 });
+  MAT.scale.color.setScalar(1.7);
   MAT.skinwet = P({ map: tex('skinwet'), normalMap: nrm('skinwet'), ...N(0.9), specular: 0x9a8a84, shininess: 60 });
   MAT.bone = P({
     map: TEX.plaster,

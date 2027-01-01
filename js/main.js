@@ -332,9 +332,9 @@ function tick(dt, real, now) {
     renderer.domElement.height
   );
   if (h0 >= 28 && time.hour < 6) {
+    life.day++;
     events.newDay();
     diary.newDay();
-    life.day++;
     saveLife();
   }
   updateOmen(dt, now / 1000, camera, player.pos.x > 900);
