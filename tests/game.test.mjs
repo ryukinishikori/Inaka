@@ -395,6 +395,59 @@ const games = [0, 1, 2].map(part => ({
   ]
 }));
 
+// 開発者メニューの ボタンを ぜんぶ おして、40秒ずつ てきとうに 遊ぶ（へんな できごと・映像・ワープ・天気・町づくり）
+const events = [0, 1].map(part => ({
+  name: `できごと${part + 1}`,
+  save: { ...KNOW, 'natsu-q': 0 },
+  tests: [
+    [
+      '開発者メニューの ぜんぶの ボタン',
+      async w => {
+        const bad = await w.ev(part => {
+          const P = __game.play,
+            out = [];
+          const list = () => {
+            if (card()) tapCard();
+            run(0.2);
+            document.getElementById('menuBtn').click();
+            [...document.querySelectorAll('#winTabs button')].at(-1).click();
+            return [...document.querySelectorAll('#winBody button')];
+          };
+          const all = list().map(plain);
+          document.getElementById('winX').click();
+          for (let i = part; i < all.length; i += 2) {
+            try {
+              const b = list()[i];
+              if (!b) {
+                out.push(`${all[i]}：メニューが ひらかない`);
+                continue;
+              }
+              b.click();
+              if (!document.getElementById('win').hidden) document.getElementById('winX').click();
+              for (let k = 0; k < 40; k++) {
+                run(1, 1 / 10);
+                if (card()) tapCard();
+                else if (k % 3 === 0) {
+                  P.act();
+                  P.actUp();
+                }
+              }
+              __game.events.dev('stop');
+              P.cancelMode();
+              P.leave();
+              run(1);
+            } catch (e) {
+              out.push(`${all[i]}：${e.stack.split('\n').slice(0, 3).join(' ')}`);
+            }
+          }
+          return out;
+        }, part);
+        assert.deepEqual(bad, []);
+      }
+    ]
+  ]
+}));
+
 // 襲来：「ふつう」で、よける人は 勝てる・連打だけの 人は 勝てない
 const half = Number(process.env.RAIDS) || (process.env.CI ? 2 : 8), // GitHub では 日がわりで 2しゅるい
   day = Math.floor(Date.now() / 864e5),
@@ -438,4 +491,4 @@ const half = Number(process.env.RAIDS) || (process.env.CI ? 2 : 8), // GitHub �
     tests: kinds.slice(i * 2, i * 2 + 2).flatMap(raid)
   }));
 
-export const GROUPS = [...games, ...raids, first, money, pause, endings, setting, broken]; // おそい ものから
+export const GROUPS = [...events, ...games, ...raids, first, money, pause, endings, setting, broken]; // おそい ものから
