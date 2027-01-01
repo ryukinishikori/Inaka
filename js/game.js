@@ -8,6 +8,7 @@ import { earn } from './store.js';
 import { who } from './villagers.js';
 import { ICON } from './ui.js';
 import { ges } from './gesture.js';
+import { padOn, padOff, padTick, pull } from './touch.js';
 
 const $ = id => document.getElementById(id),
   clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)),
@@ -104,7 +105,7 @@ export class Game {
     this.st = 'card';
     show('gm', false);
     this.card(
-      `<div class="gc">${ges(d.g || 'tap')}<div><h3></h3><p></p></div></div><ul>${[3, 2, 1].map(m => `<li class="m${m}${r.m >= m ? ' has' : ''}"><i>${MED[m]}</i>${fmt(d, d.medal[3 - m])}</li>`).join('')}</ul>`,
+      `<div class="gc">${ges(d.g || d.pad?.g || 'tap')}<div><h3></h3><p></p></div></div><ul>${[3, 2, 1].map(m => `<li class="m${m}${r.m >= m ? ' has' : ''}"><i>${MED[m]}</i>${fmt(d, d.medal[3 - m])}</li>`).join('')}</ul>`,
       'はじめる',
       'やめる',
       () => this.begin(),
@@ -139,6 +140,7 @@ export class Game {
     $('gmTime').textContent = '';
     this.def.setup?.(this);
     player.lock = true;
+    if (this.def.pad) padOn(this, this.def.pad);
   }
   finish(v) {
     if (this.over) return;
@@ -151,6 +153,7 @@ export class Game {
     player.lock = true;
     show('gmAsk', false);
     show('gmLane', false);
+    padOff();
     this.env.gauge(null);
     this.env.mark(null);
     this.env.hint('');
@@ -190,7 +193,7 @@ export class Game {
       void p.offsetWidth;
       p.classList.add('in');
     }
-    this.pt = t ? 1 : 0;
+    this.pt = t && !/yo|keep/.test(c) ? 1.4 : 0; // しばらくしたら 消す
   }
   add(n, t, c) {
     this.score += n;
@@ -342,6 +345,11 @@ export class Game {
     n.pose = pose;
     return n;
   }
+  // 3Dの 場所 → 画面の 場所（touch.js と おなじ はかり方）。def.see が いる
+  seen(v) {
+    const q = new V3().copy(v).applyMatrix4(this.vp);
+    return [((q.x + 1) / 2) * this.asp, (1 - q.y) / 2];
+  }
   drop(o) {
     this.scene.remove(o);
     const i = this.objs.indexOf(o);
@@ -404,6 +412,7 @@ export class Game {
     show('gm', false);
     show('gmAsk', false);
     show('gmLane', false);
+    padOff();
     this.st = 'off';
     if (ran && !this.def.stay) {
       const [x, z, f, y] = this.home;
@@ -421,13 +430,14 @@ export class Game {
       if ($('card').hidden) return;
       this.begin();
     } else if (this.st === 'result') this.begin();
-    else if (this.st === 'run') this.def.act?.(this);
+    else if (this.st === 'run') this.def.pad ? this.def.pad.key?.(this) : this.def.act?.(this);
   }
   up() {
-    if (this.st === 'run') this.def.up?.(this);
+    if (this.st === 'run') this.def.pad ? this.def.pad.keyUp?.(this) : this.def.up?.(this);
   }
   update(dt, now) {
     const d = this.def;
+    if (d.pad) padTick(dt);
     if (this.st === 'count') {
       this.ct -= dt;
       const n = Math.ceil(this.ct / 0.8 - 0.35);
@@ -458,6 +468,7 @@ export class Game {
           f();
           if (this.st !== 'run') return;
         }
+      if (this.pt > 0 && (this.pt -= dt) <= 0) this.pop('');
       d.update?.(this, dt, now);
       if (this.st !== 'run') return;
       const tt = d.sec ? this.left.toFixed(1) : d.low && !d.hideTime ? this.t.toFixed(1) : '';
@@ -494,6 +505,14 @@ export class Game {
     this.sm = false;
     camera.position.copy(this.cp);
     camera.lookAt(this.cl);
+    if (this.def.see) {
+      camera.updateMatrixWorld();
+      (this.vp ||= new THREE.Matrix4()).multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      this.asp = camera.aspect;
+    }
+    // カメラの すぐ まえに 立った 村人は かくす
+    for (const n of Object.values(who))
+      if (!n.ctrl && Math.hypot(n.pos.x - camera.position.x, n.pos.z - camera.position.z) < 2.6) n.root.visible = false;
     return fov;
   }
 }
@@ -510,46 +529,43 @@ export const shuffle = a => {
   }
   return b;
 };
-// ゲージを止める。shots 回。o.shot(g, q(0〜1), i, next)
-export const aim = o => ({
+// 下へ ひっぱって、はなす。ためた ぶんだけ とぶ。shots 回
+// o.on(g, 力 0〜1.2, 向き)  o.shot(g, 力, i, next, 向き)
+export const sling = o => ({
   ...o,
-  btn: g => (g.gs === 'aim' ? o.go : ''),
+  btn: '',
   hud: g => `${Math.min(o.shots, g.i + 1)}/${o.shots}　${o.total ? o.total(g) : fmt(o, g.score)}`,
   setup(g) {
     g.i = 0;
-    g.mi = -1;
-    g.gt = 0;
     g.gs = 'aim';
     o.setup?.(g);
   },
-  act(g) {
-    if (g.gs !== 'aim') return;
-    g.gs = 'fly';
-    const q = clamp(1 - Math.abs(g.gv - g.mk) / ((o.width || 0.5) * 0.86));
-    g.gauge(null);
-    o.shot(g, q, g.i, () => {
-      g.i++;
-      if (g.i >= o.shots) g.finish(g.score);
-      else {
-        g.gs = 'aim';
-        g.gt = Math.random();
-        o.again?.(g);
-      }
-    });
-  },
-  update(g, dt, now) {
-    if (g.gs === 'aim') {
-      g.gt += dt;
-      const sp = (o.speed || 1.3) * 1.18 * (1 + g.i * (o.faster || 0.07));
-      if (g.mi !== g.i) {
-        g.mi = g.i;
-        g.mk = g.i ? clamp((o.mark ?? 0.8) + rr(-0.2, 0.14), 0.45, 0.94) : (o.mark ?? 0.8);
-      }
-      g.gv = Math.abs(((g.gt * sp) % 2) - 1);
-      g.gauge(g.gv, g.mk);
+  pad: pull(
+    (g, dx, dy, l) => {
+      if (g.gs === 'aim') o.on(g, Math.min(1.2, l / (o.len || 0.42)), Math.atan2(-dx, dy));
+    },
+    (g, dx, dy, l) => {
+      if (g.gs !== 'aim') return;
+      const w = Math.min(1.2, l / (o.len || 0.42));
+      o.on(g, 0, 0);
+      if (w < 0.12) return;
+      g.gs = 'fly';
+      o.shot(
+        g,
+        w,
+        g.i,
+        () => {
+          g.i++;
+          if (g.i >= o.shots) g.finish(g.score);
+          else {
+            g.gs = 'aim';
+            o.again?.(g);
+          }
+        },
+        Math.atan2(-dx, dy)
+      );
     }
-    o.update?.(g, dt, now);
-  }
+  )
 });
 // 3つから選ぶ。gen(i) → {q, a, x:[はずれ,はずれ]}
 export const quiz = o => ({
@@ -617,7 +633,7 @@ export const mash = o => ({
     if (g.rest > 0) return;
     g.n++;
     g.pow = Math.min(1, g.pow + 0.16);
-    g.heat += 0.068;
+    g.heat += o.hot || 0.068;
     if (g.heat >= 1) {
       g.rest = 1.5;
       g.pop(o.tired || '息ぎれ！', 'ng');
@@ -637,13 +653,14 @@ export const mash = o => ({
 // 流れてくる しるしに あわせて押す。notes: [秒, 種類]（種類 1=押す 0=押さない）
 export const beat = o => ({
   ...o,
-  btn: o.go || 'トン！',
+  btn: o.pad ? '' : o.go || 'トン！',
   hud: g => `${Math.round(g.score)}点`,
   setup(g) {
-    g.notes = (typeof o.notes === 'function' ? o.notes(g) : o.notes).map(([t, k = 1, x]) => ({
+    g.notes = (typeof o.notes === 'function' ? o.notes(g) : o.notes).map(([t, k = 1, x, r]) => ({
       t: t + 1.6,
       k,
       x,
+      r,
       el: null
     }));
     g.combo = 0;
@@ -656,17 +673,18 @@ export const beat = o => ({
     show('gmLane', true);
     for (const n of g.notes) {
       const b = (n.el = document.createElement('b'));
-      b.className = n.k ? '' : 'no';
-      b.textContent = n.k ? o.mark || '●' : '✕';
+      b.className = n.k === 2 ? 'sl' : n.r === undefined ? '' : 'r' + n.r;
+      b.textContent = n.k === 2 ? '➔' : o.mark || '●';
       L.append(b);
     }
   },
-  act(g) {
+  // kind: 2=横に はらう　r: どの ボタン　t: さわった 時間
+  act(g, kind = 1, r, t = g.t) {
     let b = null,
       e = 0.17;
     for (const n of g.notes)
-      if (!n.done && Math.abs(n.t - g.t) < e) {
-        e = Math.abs(n.t - g.t);
+      if (!n.done && Math.abs(n.t - t) < e) {
+        e = Math.abs(n.t - t);
         b = n;
       }
     if (!b) {
@@ -678,9 +696,9 @@ export const beat = o => ({
     }
     b.done = true;
     b.el.remove();
-    if (!b.k) {
+    if (b.k !== kind || (r !== undefined && r !== b.r)) {
       g.combo = 0;
-      g.add((-5 * 100) / g.full, 'それは ちがう！', 'ng');
+      g.add(-100 / g.full, 'それは ちがう！', 'ng');
       sfx('ng');
       o.hit(g, -1, b);
       return;
@@ -719,11 +737,11 @@ export const beat = o => ({
     }
   }
 });
-// ゆれる箱を つみあげる
+// ゆれる箱を つみあげる。drag なら、箱を つかんで 上へ はこぶ
 export const stack = o => ({
   unit: 'こ',
   ...o,
-  btn: 'おとす',
+  btn: o.drag ? '' : 'おとす',
   setup(g) {
     const [x, z, a] = o.at();
     g.ax = Math.cos(a);
@@ -740,6 +758,8 @@ export const stack = o => ({
     g.base = this.make(g, 0, 0);
     g.top = o.h;
     this.next(g);
+    g.ud = 1; // 画面の 右が、つむ 向きの プラス
+    g.eyeD = 7;
     g.look(x + Math.sin(a) * 7, g.gy + 2.2, z + Math.cos(a) * 7, x, g.gy + 1.4, z);
   },
   make(g, u, y) {
@@ -749,8 +769,34 @@ export const stack = o => ({
     return m;
   },
   next(g) {
-    g.m = this.make(g, 0, g.top + 2.2);
+    g.m = this.make(g, o.drag ? -2.3 : 0, o.drag ? 0 : g.top + 2.2);
     g.ph = rr(0, 6);
+    g.u = o.drag ? -2.3 : 0;
+    g.hy = 0;
+    g.uv = g.hv = 0;
+    g.grab = null;
+  },
+  // 指に ついてくる。重いので、おくれて ゆれる
+  lug(g, dt) {
+    const q = g.grab,
+      tu = q ? clamp(q.u, -2.8, 2.4) : -2.3,
+      ty = q ? Math.max(0, q.y) : 0;
+    g.uv += ((tu - g.u) * 46 - g.uv * 5.2) * dt;
+    g.hv += ((ty - g.hy) * 50 - g.hv * 9) * dt;
+    g.u += g.uv * dt;
+    g.hy = Math.max(0, g.hy + g.hv * dt);
+    // つんである 山に あたったら 止まる
+    if (g.hy < g.top && Math.abs(g.u - g.cx) < o.w * 0.98) {
+      g.u = g.cx + Math.sign(g.u - g.cx || -1) * o.w * 0.98;
+      g.uv = 0;
+    }
+  },
+  let_(g) {
+    if (!g.m || g.fall || !g.grab) return;
+    g.grab = null;
+    if (g.hy < g.top || Math.abs(g.u - g.cx) > o.w * 0.75) return; // まだ 山の 上に いない：下に もどる
+    g.fall = { u: g.u, v: 0, y: g.hy };
+    sfx('swish');
   },
   act(g) {
     if (!g.m || g.fall) return;
@@ -762,8 +808,14 @@ export const stack = o => ({
       n = g.score;
     g.ph += dt * (1.8 + n * 0.16);
     if (!g.fall) {
-      g.u = Math.sin(g.ph) * (1.5 + Math.min(1, n * 0.06));
-      g.m.position.set(x + g.ax * g.u, g.gy + g.top + 2.2 + o.h / 2, z + g.az * g.u);
+      if (o.drag) {
+        for (let i = 0; i < 3; i++) this.lug(g, Math.min(dt, 0.1) / 3);
+        g.m.rotation.z = clamp(g.uv * 0.06, -0.3, 0.3);
+      } else {
+        g.u = Math.sin(g.ph) * (1.5 + Math.min(1, n * 0.06));
+        g.hy = g.top + 2.2;
+      }
+      g.m.position.set(x + g.ax * g.u, g.gy + g.hy + o.h / 2, z + g.az * g.u);
     } else {
       const f = g.fall;
       f.v += 16 * dt;
@@ -783,6 +835,7 @@ export const stack = o => ({
           g.top += o.h;
           g.add(1, fine ? 'ぴったり！' : 'のった！', fine ? 'ok' : '');
           sfx(fine ? 'ok' : 'land');
+          g.m.rotation.z = 0;
           g.m.position.set(x + g.ax * (fine ? g.cx : f.u), g.gy + f.y + o.h / 2, z + g.az * (fine ? g.cx : f.u));
           g.fall = null;
           if (g.score >= 20) {
@@ -791,6 +844,7 @@ export const stack = o => ({
             return;
           }
           this.next(g);
+          g.eyeD = 7 + g.top * 0.25;
           g.look(
             x + Math.sin(a) * (7 + g.top * 0.25),
             g.gy + 2 + g.top * 0.8,
@@ -866,7 +920,7 @@ export const freeze = o => ({
         g.ps = 'look';
         g.pt2 = 0;
         g.T = rr(0.9, 1.9);
-        g.pop(o.caught, 'ng');
+        g.pop(o.caught, 'ng keep');
         sfx('bite');
       }
     } else {

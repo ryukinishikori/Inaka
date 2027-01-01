@@ -1445,6 +1445,88 @@ svg {
   background: #7a8790;
   color: #fff;
 }
+#gmLane b.sl {
+  background: #58b4e8;
+  color: #fff;
+}
+#gmLane b.r0 {
+  background: #e8705a;
+  color: #fff;
+}
+#gmLane b.r2 {
+  background: #58b4e8;
+  color: #fff;
+}
+/* 指で あそぶ 面 */
+#gmPad {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+#gmPad svg:not(.ges svg) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+#gmLine {
+  fill: none;
+  stroke: #fff6c8;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.8;
+}
+#gmHow {
+  position: absolute;
+  right: calc(var(--sr) + 7%);
+  bottom: calc(var(--sb) + 16%);
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+#gmHow.off {
+  opacity: 0;
+}
+#gmHow .ges {
+  zoom: 1.7;
+  background: #16262f90;
+}
+.left #gmHow {
+  right: auto;
+  left: calc(var(--sl) + 7%);
+}
+#gmKeys {
+  position: absolute;
+  inset: auto 0 calc(var(--sb) + 5%);
+  display: flex;
+  pointer-events: none;
+}
+#gmKeys u {
+  flex: 1;
+  height: clamp(64px, 24vmin, 110px);
+  background: radial-gradient(circle at 50% 50%, #ffffff38 0 36%, #ffffffb0 37% 40%, #fff0 41%) center / auto 100%
+    no-repeat;
+  background-size: clamp(64px, 24vmin, 110px) 100%;
+}
+#gmKeys u.on {
+  background-image: radial-gradient(circle at 50% 50%, #f4c95cd0 0 36%, #fff 37% 40%, #fff0 41%);
+  transform: scale(0.93);
+}
+#gmKeys:has(u:nth-child(3)) u:nth-child(1) {
+  background-image: radial-gradient(circle at 50% 50%, #e8705a90 0 36%, #ffffffb0 37% 40%, #fff0 41%);
+}
+#gmKeys:has(u:nth-child(3)) u:nth-child(2) {
+  background-image: radial-gradient(circle at 50% 50%, #f4c95c90 0 36%, #ffffffb0 37% 40%, #fff0 41%);
+}
+#gmKeys:has(u:nth-child(3)) u:nth-child(3) {
+  background-image: radial-gradient(circle at 50% 50%, #58b4e890 0 36%, #ffffffb0 37% 40%, #fff0 41%);
+}
+#gmPad:has(#gmKeys u) #gmHow {
+  right: 50%;
+  transform: translateX(50%);
+  left: auto;
+}
 #card {
   position: absolute;
   inset: 0;
@@ -3650,6 +3732,7 @@ rt {
 .g-down .ar {
   transform: rotate(180deg);
 }
+.g-tug .ar,
 .g-side .ar {
   transform: rotate(90deg);
 }
@@ -3689,6 +3772,76 @@ rt {
 .ges .pk:nth-of-type(3) {
   left: 80%;
 }
+.g-crawl .ar {
+  transform: rotate(180deg);
+}
+.ges .ar.b {
+  opacity: 0.55;
+}
+.ges .m {
+  left: 50%;
+  animation-delay: -0.4s;
+}
+.g-keys .bt {
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+}
+.ges .bx {
+  width: 24px;
+  height: 18px;
+  margin: -14px 0 0 -12px;
+  border-radius: 3px;
+  background: #f2b53a;
+  animation: gDrag 1.8s ease-in-out infinite;
+}
+.g-drag i {
+  animation: gDrag 1.8s ease-in-out infinite;
+}
+.g-pump i {
+  animation: gPump 0.45s infinite alternate ease-in-out;
+}
+.g-keys i {
+  animation: gAlt 1s steps(1) infinite;
+}
+.g-crawl i {
+  animation: gCrawl 1.3s infinite;
+}
+@keyframes gDrag {
+  0%,
+  15% {
+    transform: translate(-22px, 12px);
+  }
+  40% {
+    transform: translate(-16px, -10px);
+  }
+  70%,
+  100% {
+    transform: translate(12px, -8px);
+  }
+}
+@keyframes gPump {
+  from {
+    transform: translateY(-16px);
+  }
+  to {
+    transform: translateY(18px);
+  }
+}
+@keyframes gCrawl {
+  0% {
+    transform: translate(-20px, -12px);
+  }
+  45% {
+    transform: translate(-20px, 16px);
+  }
+  50% {
+    transform: translate(20px, -12px);
+  }
+  95% {
+    transform: translate(20px, 16px);
+  }
+}
 .g-tap i,
 .g-time i,
 .g-pick i {
@@ -3712,6 +3865,7 @@ rt {
 .g-down i {
   animation: gUp 1s infinite reverse;
 }
+.g-tug i,
 .g-side i {
   animation: gSide 1s infinite;
 }

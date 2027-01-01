@@ -8,6 +8,7 @@ import { time, weather } from './daynight.js';
 import { room } from './rooms.js';
 import { sfx, jingle } from './audio.js';
 import { GAMES } from './games.js';
+import { stroke } from './touch.js';
 import { rr, pick, clamp, shuffle } from './game.js';
 import { npcs, who, say } from './villagers.js';
 import { spark, puff } from './fx.js';
@@ -143,143 +144,137 @@ const bowl = () => {
 };
 const KAKI = [23, -17.3],
   NEED = 142;
-add(
-  'kaki',
-  '駄菓子屋の まえ',
-  'かき氷 はやぐい',
-  '大もりの かき氷を、なるべく 早く 食べきろう。ゲージが いっぱいに なると 頭が キーン！　……そこで、ねむっていた 能力が 目ざめる。',
-  [13, 18, 26],
-  {
-    low: true,
-    unit: '秒',
-    dig: 1,
-    btn: g => (g.fz > 0 ? 'キーン…' : 'たべる！'),
-    hud: g => `のこり ${Math.max(0, Math.ceil((1 - g.n / NEED) * 100))}%`,
-    setup(g) {
-      const [x, z] = KAKI;
-      g.put(x, z, 0);
-      const y = player.pos.y;
-      Object.assign(g, { n: 0, heat: 0, fz: 0, pw: 0, kin: 0, hit: 0 });
-      player.pose = 'eat';
-      player.hold = '';
-      g.box(2.5, 0.06, 0.7, 0x9a6a40, x + 0.55, y + 0.66, z + 0.72);
-      for (const a of [-0.55, 1.65]) g.box(0.08, 0.64, 0.5, 0x7a5030, x + a, y + 0.32, z + 0.72);
-      g.ice = [];
-      for (const [i, a] of [0, 1.15].entries()) {
-        const b = bowl(),
-          m = ice();
-        b.scale.setScalar(0.68);
-        m.scale.setScalar(0.7);
-        g.obj(b, x + a, y + 0.69, z + 0.72);
-        g.obj(m, x + a, y + 0.81, z + 0.72);
-        g.ice[i] = m;
+add('kaki', '駄菓子屋の まえ', 'かき氷 はやぐい', '左右に しゃくしゃく。キーンと なってからが 勝負。', [13, 18, 26], {
+  low: true,
+  unit: '秒',
+  dig: 1,
+  // 左右に しゃくしゃく
+  pad: stroke(g => GAMES.kaki.act(g), { min: 0.1, g: 'rub' }),
+  hud: g => `のこり ${Math.max(0, Math.ceil((1 - g.n / NEED) * 100))}%`,
+  setup(g) {
+    const [x, z] = KAKI;
+    g.put(x, z, 0);
+    const y = player.pos.y;
+    Object.assign(g, { n: 0, heat: 0, fz: 0, pw: 0, kin: 0, hit: 0 });
+    player.pose = 'eat';
+    player.hold = '';
+    g.box(2.5, 0.06, 0.7, 0x9a6a40, x + 0.55, y + 0.66, z + 0.72);
+    for (const a of [-0.55, 1.65]) g.box(0.08, 0.64, 0.5, 0x7a5030, x + a, y + 0.32, z + 0.72);
+    g.ice = [];
+    for (const [i, a] of [0, 1.15].entries()) {
+      const b = bowl(),
+        m = ice();
+      b.scale.setScalar(0.68);
+      m.scale.setScalar(0.7);
+      g.obj(b, x + a, y + 0.69, z + 0.72);
+      g.obj(m, x + a, y + 0.81, z + 0.72);
+      g.ice[i] = m;
+    }
+    g.y = g.actor('yuta', x + 1.15, z, 0, 'eat');
+    const ob = g.actor('obasan', x - 1.3, z - 0.5, 0.5, 'idle');
+    say(ob, 'はいよ、特盛り。……むりしないでね。', 3);
+    this.cam0(g);
+    player.camDist = 3;
+  },
+  cam0(g) {
+    const [x, z] = KAKI,
+      y = player.pos.y;
+    g.look(x - 1.55, y + 1.5, z + 2.5, x + 0.25, y + 0.97, z + 0.25, 42);
+  },
+  act(g) {
+    if (g.fz > 0) return;
+    const q = g.pw > 0 ? 5 : 1;
+    g.n += q;
+    g.hit++;
+    g.bite = 0.12;
+    if (g.pw <= 0) g.heat += 0.092;
+    if (g.hit % 2 === 0) sfx('eat');
+    const [x, z] = KAKI,
+      y = player.pos.y;
+    for (let i = 0; i < (q > 1 ? 7 : 3); i++)
+      spark(
+        x + rr(-0.2, 0.2),
+        y + 1.05,
+        z + 0.65,
+        rr(-1.4, 1.4),
+        rr(0.8, 2.6),
+        rr(-0.3, 1.4),
+        i % 2 ? 0xffffff : 0xff5060,
+        0.5,
+        0.05
+      );
+    if (g.heat >= 1) this.kiin(g);
+  },
+  kiin(g) {
+    g.fz = 1.7;
+    g.kin++;
+    g.heat = 1;
+    player.pose = 'ears';
+    sfx('kiin', 2.4);
+    g.pop('頭が キーン！！', 'ng');
+    player.shake = 0.25;
+    try {
+      navigator.vibrate?.([80, 40, 160]);
+    } catch {
+      /* 対応していない */
+    }
+    $('wake').hidden = false;
+    $('wake').classList.add('in');
+    g.cut();
+    g.look(KAKI[0] - 1.15, player.pos.y + 1.22, KAKI[1] + 1, KAKI[0] + 0.1, player.pos.y + 1.13, KAKI[1], 42);
+  },
+  update(g, dt) {
+    const k = clamp(1 - g.n / NEED),
+      m = g.ice[0];
+    m.scale.set(0.26 + 0.44 * Math.sqrt(k), Math.max(0.03, k * 0.74), 0.26 + 0.44 * Math.sqrt(k));
+    g.ice[1].scale.setScalar(Math.max(0.25, 0.68 - g.t * 0.014));
+    player.pose = g.fz > 0 ? 'ears' : 'eat';
+    if (g.fz > 0) {
+      g.fz -= dt;
+      if (g.fz <= 0) {
+        g.pw = 4.2;
+        g.heat = 0;
+        g.pop('……見える。スプーンの 軌道が！', 'yo');
+        sfx('star', 9);
+        g.cut();
+        this.cam0(g);
       }
-      g.y = g.actor('yuta', x + 1.15, z, 0, 'eat');
-      const ob = g.actor('obasan', x - 1.3, z - 0.5, 0.5, 'idle');
-      say(ob, 'はいよ、特盛り。……むりしないでね。', 3);
-      this.cam0(g);
-      player.camDist = 3;
-    },
-    cam0(g) {
-      const [x, z] = KAKI,
-        y = player.pos.y;
-      g.look(x - 1.55, y + 1.5, z + 2.5, x + 0.25, y + 0.97, z + 0.25, 42);
-    },
-    act(g) {
-      if (g.fz > 0) return;
-      const q = g.pw > 0 ? 5 : 1;
-      g.n += q;
-      g.hit++;
-      g.bite = 0.12;
-      if (g.pw <= 0) g.heat += 0.092;
-      if (g.hit % 2 === 0) sfx('eat');
-      const [x, z] = KAKI,
-        y = player.pos.y;
-      for (let i = 0; i < (q > 1 ? 7 : 3); i++)
-        spark(
-          x + rr(-0.2, 0.2),
-          y + 1.05,
-          z + 0.65,
-          rr(-1.4, 1.4),
-          rr(0.8, 2.6),
-          rr(-0.3, 1.4),
-          i % 2 ? 0xffffff : 0xff5060,
-          0.5,
-          0.05
-        );
-      if (g.heat >= 1) this.kiin(g);
-    },
-    kiin(g) {
-      g.fz = 1.7;
-      g.kin++;
-      g.heat = 1;
-      player.pose = 'ears';
-      sfx('kiin', 2.4);
-      g.pop('頭が キーン！！', 'ng');
-      player.shake = 0.25;
-      try {
-        navigator.vibrate?.([80, 40, 160]);
-      } catch {
-        /* 対応していない */
+      g.gauge(1, 1);
+    } else if (g.pw > 0) {
+      g.pw -= dt;
+      g.gauge(g.pw / 4.2, null);
+      if (g.pw <= 0) {
+        g.pop('ふつうに もどった', '');
+        $('wake').hidden = true;
       }
-      $('wake').hidden = false;
-      $('wake').classList.add('in');
-      g.cut();
-      g.look(KAKI[0] - 1.15, player.pos.y + 1.22, KAKI[1] + 1, KAKI[0] + 0.1, player.pos.y + 1.13, KAKI[1], 42);
-    },
-    update(g, dt) {
-      const k = clamp(1 - g.n / NEED),
-        m = g.ice[0];
-      m.scale.set(0.26 + 0.44 * Math.sqrt(k), Math.max(0.03, k * 0.74), 0.26 + 0.44 * Math.sqrt(k));
-      g.ice[1].scale.setScalar(Math.max(0.25, 0.68 - g.t * 0.014));
-      player.pose = g.fz > 0 ? 'ears' : 'eat';
-      if (g.fz > 0) {
-        g.fz -= dt;
-        if (g.fz <= 0) {
-          g.pw = 4.2;
-          g.heat = 0;
-          g.pop('……見える。スプーンの 軌道が！', 'yo');
-          sfx('star', 9);
-          g.cut();
-          this.cam0(g);
-        }
-        g.gauge(1, 1);
-      } else if (g.pw > 0) {
-        g.pw -= dt;
-        g.gauge(g.pw / 4.2, null);
-        if (g.pw <= 0) {
-          g.pop('ふつうに もどった', '');
-          $('wake').hidden = true;
-        }
-      } else {
-        g.heat = Math.max(0, g.heat - dt * 0.2);
-        g.gauge(Math.min(1, g.heat), 1);
-      }
-      if (g.n >= NEED) {
-        g.pop('かんしょく！！', 'ok');
-        say(who.obasan, '氷が…… 消えた！？', 3);
-        g.finish(g.t);
-      } else if (g.t > 60) {
-        g.pop('とけちゃった…', 'ng');
-        g.finish(null);
-      }
-    },
-    after(g) {
-      eat(8);
-      heal(6);
-      if (g.kin) nextUp.wake = 1;
-    },
-    clean() {
-      $('wake').hidden = wake.t <= 0;
-    },
-    say: [
-      'とけるまえに 食べきろう。キーンと なってからが 勝負だ。',
-      'いい 食べっぷり。',
-      'すごい！　あと ちょっとで 金だ。',
-      '氷が 食べられたことに 気づいて いない。'
-    ]
-  }
-);
+    } else {
+      g.heat = Math.max(0, g.heat - dt * 0.2);
+      g.gauge(Math.min(1, g.heat), 1);
+    }
+    if (g.n >= NEED) {
+      g.pop('かんしょく！！', 'ok');
+      say(who.obasan, '氷が…… 消えた！？', 3);
+      g.finish(g.t);
+    } else if (g.t > 60) {
+      g.pop('とけちゃった…', 'ng');
+      g.finish(null);
+    }
+  },
+  after(g) {
+    eat(8);
+    heal(6);
+    if (g.kin) nextUp.wake = 1;
+  },
+  clean() {
+    $('wake').hidden = wake.t <= 0;
+  },
+  say: [
+    'とけるまえに 食べきろう。キーンと なってからが 勝負だ。',
+    'いい 食べっぷり。',
+    'すごい！　あと ちょっとで 金だ。',
+    '氷が 食べられたことに 気づいて いない。'
+  ]
+});
 
 /* ---------- 歩ける 虹 ---------- */
 // 夕立の あと、虹の 足が ほんとうに おりてくる。のぼって、すべって、宝箱
@@ -660,245 +655,232 @@ function slide() {
 const SUI = [-118, -88],
   dirs = r => (Math.abs(r) < 0.5 ? 'まえ' : Math.abs(r) > 2.3 ? 'うしろ' : r > 0 ? 'ひだり' : 'みぎ'),
   LIE = { まえ: 'うしろ', うしろ: 'まえ', みぎ: 'ひだり', ひだり: 'みぎ' };
-add(
-  'suikawari',
-  '学校の 校庭',
-  'スイカ割り',
-  '目かくしで スイカを さがして「ふりおろす」。みさきちゃんは 正直、ゆうたくんは うそつき。3回まで ふれる。',
-  [88, 68, 40],
-  {
-    free: true,
-    unit: '点',
-    bgm: 'asobi',
-    wait: 0.6,
-    btn: g => (g.gs === 'go' ? 'ふりおろす！' : ''),
-    hud: g => (g.gs === 'go' ? `あと ${3 - g.tr}回` : ''),
-    setup(g) {
-      const [x, z] = SUI,
-        a = rr(0, 6.28),
-        d = rr(6.5, 8.5);
-      g.put(x, z, a + Math.PI);
-      cam.yaw = a;
-      cam.pitch = 0.3;
-      Object.assign(g, {
-        gs: 'pre',
-        u: 0,
-        tr: 0,
-        vt: 2.2,
-        mx: x + Math.sin(a + 2.2) * d,
-        mz: z + Math.cos(a + 2.2) * d
-      });
-      g.my = heightAt(g.mx, g.mz);
-      g.m = g.model('suika', g.mx, g.my, g.mz, 0, 1.15);
-      player.hold = 'bat';
-      g.mat = g.box(1.1, 0.03, 1.1, 0x3a6ab0, g.mx, g.my + 0.015, g.mz);
-      [
-        ['girl', 0.5],
-        ['yuta', 1.3],
-        ['baa', 2.2],
-        ['saku', -1]
-      ].forEach(([n, q]) => {
-        const X = x + Math.sin(a + q * 1.6) * 12,
-          Z = z + Math.cos(a + q * 1.6) * 12;
-        g.actor(n, X, Z, Math.atan2(x - X, z - Z), n === 'baa' ? 'idle' : 'waveBig');
-      });
-      player.camDist = 3.4;
-    },
-    start(g) {
-      g.gs = 'spin';
-      g.u = 0;
-      player.lock = true;
-      $('blind').hidden = false;
-      sfx('roll');
-      g.pop('ぐるぐる〜', 'yo');
-    },
-    act(g) {
-      if (g.gs !== 'go' || g.sw > 0) return;
-      g.tr++;
-      g.sw = 0.8;
-      swingBat('c');
-      sfx('swish');
-      const f = player.face,
-        x = player.pos.x + Math.sin(f) * 0.95,
-        z = player.pos.z + Math.cos(f) * 0.95,
-        d = Math.hypot(x - g.mx, z - g.mz);
-      g.after(0.3, () => {
-        if (d < 0.8) {
-          g.score = Math.round(clamp(104 - (g.tr - 1) * 14 - d * 26 - Math.max(0, g.t - 14) * 0.9, 20, 100));
-          this.ika(g);
-        } else {
-          sfx('land');
-          spark(x, player.pos.y + 0.1, z, 0, 2, 0, 0xc8b080, 0.5, 0.1);
-          g.pop(d < 1.7 ? 'おしい！　すな。' : '空気を 割った！', 'ng');
-          if (g.tr >= 3) {
-            g.score = 0;
-            g.after(0.7, () => this.ika(g, 1));
-          }
+add('suikawari', '学校の 校庭', 'スイカ割り', 'みさきは 正直、ゆうたは うそつき。3回 ふれる。', [88, 68, 40], {
+  g: 'walk',
+  free: true,
+  unit: '点',
+  bgm: 'asobi',
+  wait: 0.6,
+  btn: g => (g.gs === 'go' ? 'ふりおろす！' : ''),
+  hud: g => (g.gs === 'go' ? `あと ${3 - g.tr}回` : ''),
+  setup(g) {
+    const [x, z] = SUI,
+      a = rr(0, 6.28),
+      d = rr(6.5, 8.5);
+    g.put(x, z, a + Math.PI);
+    cam.yaw = a;
+    cam.pitch = 0.3;
+    Object.assign(g, { gs: 'pre', u: 0, tr: 0, vt: 2.2, mx: x + Math.sin(a + 2.2) * d, mz: z + Math.cos(a + 2.2) * d });
+    g.my = heightAt(g.mx, g.mz);
+    g.m = g.model('suika', g.mx, g.my, g.mz, 0, 1.15);
+    player.hold = 'bat';
+    g.mat = g.box(1.1, 0.03, 1.1, 0x3a6ab0, g.mx, g.my + 0.015, g.mz);
+    [
+      ['girl', 0.5],
+      ['yuta', 1.3],
+      ['baa', 2.2],
+      ['saku', -1]
+    ].forEach(([n, q]) => {
+      const X = x + Math.sin(a + q * 1.6) * 12,
+        Z = z + Math.cos(a + q * 1.6) * 12;
+      g.actor(n, X, Z, Math.atan2(x - X, z - Z), n === 'baa' ? 'idle' : 'waveBig');
+    });
+    player.camDist = 3.4;
+  },
+  start(g) {
+    g.gs = 'spin';
+    g.u = 0;
+    player.lock = true;
+    $('blind').hidden = false;
+    sfx('roll');
+    g.pop('ぐるぐる〜', 'yo');
+  },
+  act(g) {
+    if (g.gs !== 'go' || g.sw > 0) return;
+    g.tr++;
+    g.sw = 0.8;
+    swingBat('c');
+    sfx('swish');
+    const f = player.face,
+      x = player.pos.x + Math.sin(f) * 0.95,
+      z = player.pos.z + Math.cos(f) * 0.95,
+      d = Math.hypot(x - g.mx, z - g.mz);
+    g.after(0.3, () => {
+      if (d < 0.8) {
+        g.score = Math.round(clamp(104 - (g.tr - 1) * 14 - d * 26 - Math.max(0, g.t - 14) * 0.9, 20, 100));
+        this.ika(g);
+      } else {
+        sfx('land');
+        spark(x, player.pos.y + 0.1, z, 0, 2, 0, 0xc8b080, 0.5, 0.1);
+        g.pop(d < 1.7 ? 'おしい！　すな。' : '空気を 割った！', 'ng');
+        if (g.tr >= 3) {
+          g.score = 0;
+          g.after(0.7, () => this.ika(g, 1));
         }
-      });
-    },
-    ika(g, miss) {
-      g.gs = 'ika';
-      g.u = 0;
-      g.miss = miss;
-      g.st_ = 0;
-      $('blind').hidden = true;
-      player.lock = true;
-      player.pose = null;
-      g.pop('');
-      const a = Math.atan2(player.pos.x - g.mx, player.pos.z - g.mz);
-      if (Math.hypot(player.pos.x - g.mx, player.pos.z - g.mz) > 3)
-        g.put(g.mx + Math.sin(a) * 1.5, g.mz + Math.cos(a) * 1.5, a + Math.PI);
-      g.va = a + 0.9;
-      g.cut();
-      g.look(g.mx + Math.sin(g.va) * 2.9, g.my + 0.95, g.mz + Math.cos(g.va) * 2.9, g.mx, g.my + 0.62, g.mz, 46);
-      if (!miss) {
-        sfx('bighit');
-        sfx('melon', 0.8);
-        player.shake = 0.4;
-        for (let i = 0; i < 24; i++) spark(g.mx, g.my + 0.5, g.mz, rr(-3, 3), rr(1, 4), rr(-3, 3), 0xfff0a0, 0.4, 0.12);
       }
-    },
-    update(g, dt, now) {
-      g.u += dt;
-      if (g.sw > 0) g.sw -= dt;
-      const p = player.pos;
-      if (g.gs === 'spin') {
-        cam.yaw += dt * (11 - g.u * 5);
-        player.face = cam.yaw + Math.PI;
-        if (g.u > 1.7) {
-          g.gs = 'go';
-          g.u = 0;
-          player.lock = false;
-          g.pop('スイカを さがせ！', '');
-        }
-        return;
+    });
+  },
+  ika(g, miss) {
+    g.gs = 'ika';
+    g.u = 0;
+    g.miss = miss;
+    g.st_ = 0;
+    $('blind').hidden = true;
+    player.lock = true;
+    player.pose = null;
+    g.pop('');
+    const a = Math.atan2(player.pos.x - g.mx, player.pos.z - g.mz);
+    if (Math.hypot(player.pos.x - g.mx, player.pos.z - g.mz) > 3)
+      g.put(g.mx + Math.sin(a) * 1.5, g.mz + Math.cos(a) * 1.5, a + Math.PI);
+    g.va = a + 0.9;
+    g.cut();
+    g.look(g.mx + Math.sin(g.va) * 2.9, g.my + 0.95, g.mz + Math.cos(g.va) * 2.9, g.mx, g.my + 0.62, g.mz, 46);
+    if (!miss) {
+      sfx('bighit');
+      sfx('melon', 0.8);
+      player.shake = 0.4;
+      for (let i = 0; i < 24; i++) spark(g.mx, g.my + 0.5, g.mz, rr(-3, 3), rr(1, 4), rr(-3, 3), 0xfff0a0, 0.4, 0.12);
+    }
+  },
+  update(g, dt, now) {
+    g.u += dt;
+    if (g.sw > 0) g.sw -= dt;
+    const p = player.pos;
+    if (g.gs === 'spin') {
+      cam.yaw += dt * (11 - g.u * 5);
+      player.face = cam.yaw + Math.PI;
+      if (g.u > 1.7) {
+        g.gs = 'go';
+        g.u = 0;
+        player.lock = false;
+        g.pop('スイカを さがせ！', '');
       }
-      if (g.gs === 'go') {
-        const d = Math.hypot(g.mx - p.x, g.mz - p.z),
-          r = wrap(Math.atan2(g.mx - p.x, g.mz - p.z) - cam.yaw - Math.PI);
-        if ((g.vt -= dt) < 0) {
-          g.vt = rr(1, 1.5);
-          const q = Math.random(),
-            t =
-              d < 1.25
-                ? 'そこだーっ！！'
-                : Math.hypot(p.x - SUI[0], p.z - SUI[1]) > 13
-                  ? 'どこ 行くの！？　もどって！'
-                  : dirs(r),
-            liar = q < 0.36 && d > 1.25;
-          this.call(
-            liar ? 'yuta' : 'girl',
-            liar ? LIE[t] || 'そこだーっ！！' : t + (d < 3.2 && d > 1.25 ? '、もう ちょっと！' : d > 1.25 ? '！' : '')
-          );
-        }
-        if (g.t > 60) this.ika(g, 1);
-        return;
-      }
-      if (g.gs !== 'ika') return;
-      const u = g.u,
-        L = [
-          [0, () => g.pop(g.miss ? '……クックックッ' : 'ゴンッ！！', 'big')],
-          [1.1, () => g.pop(g.miss ? 'スイカが、わらっている' : '……われない。', '')],
-          [
-            2.1,
-            () => {
-              g.drop(g.m);
-              g.m = g.model('suikaface', g.mx, g.my, g.mz, g.va, 1.15);
-              sfx('ika', 1);
-              g.pop('');
-              say(this.mel(g), g.miss ? 'へたくそが……。見て いられん！' : 'いたいじゃ ないか！！', 2.4, true);
-            }
-          ],
-          [
-            4,
-            () => {
-              g.pop('スイカが イカった！！', 'big');
-              sfx('growl', 1.6, 1.6, 0.4);
-              say(this.mel(g), 'なかまを 呼んで やる！！', 2, true);
-              player.pose = 'ears';
-            }
-          ],
-          [
-            5.7,
-            () => {
-              sfx('launch');
-              sfx('roar', 'suika');
-              player.shake = 0.6;
-              g.cut();
-              g.look(g.mx + Math.sin(g.va) * 7, g.my + 1.1, g.mz + Math.cos(g.va) * 7, g.mx, g.my + 4, g.mz, 62);
-            }
-          ],
-          [
-            7.6,
-            () => {
-              g.pop('空から、なにか 来る……', 'yo');
-              nextUp.war = 1;
-            }
-          ],
-          [8.6, () => g.finish(g.score)]
-        ];
-      while (g.st_ < L.length && u >= L[g.st_][0]) L[g.st_++][1]();
-      if (!g.m) return;
-      const big = u < 4 ? 1.15 : 1.15 + Math.min(1, (u - 4) / 1.3) * 5,
-        up = u > 5.7 ? (u - 5.7) ** 2 * 15 : 0,
-        jit = u > 2.1 && !up ? (u > 4 ? 0.05 : 0.018) : 0;
-      g.m.scale.setScalar(big);
-      g.m.position.set(
-        g.mx + Math.sin(now * 61) * jit,
-        g.my + up + Math.abs(Math.sin(now * 9)) * jit * 2,
-        g.mz + Math.cos(now * 53) * jit
-      );
-      if (u > 2.1 && Math.random() < dt * 22)
-        puff(
-          g.mx + rr(-0.3, 0.3) * big * 0.4,
-          g.m.position.y + 0.35 * big,
-          g.mz + rr(-0.3, 0.3) * big * 0.4,
-          0.3 + big * 0.16,
-          0.9,
-          up ? 0xffa050 : 0xf0f0f0
+      return;
+    }
+    if (g.gs === 'go') {
+      const d = Math.hypot(g.mx - p.x, g.mz - p.z),
+        r = wrap(Math.atan2(g.mx - p.x, g.mz - p.z) - cam.yaw - Math.PI);
+      if ((g.vt -= dt) < 0) {
+        g.vt = rr(1, 1.5);
+        const q = Math.random(),
+          t =
+            d < 1.25
+              ? 'そこだーっ！！'
+              : Math.hypot(p.x - SUI[0], p.z - SUI[1]) > 13
+                ? 'どこ 行くの！？　もどって！'
+                : dirs(r),
+          liar = q < 0.36 && d > 1.25;
+        this.call(
+          liar ? 'yuta' : 'girl',
+          liar ? LIE[t] || 'そこだーっ！！' : t + (d < 3.2 && d > 1.25 ? '、もう ちょっと！' : d > 1.25 ? '！' : '')
         );
-      if (up) {
-        for (let i = 0; i < 4; i++)
-          spark(
-            g.m.position.x + rr(-0.5, 0.5),
-            g.m.position.y,
-            g.m.position.z + rr(-0.5, 0.5),
-            rr(-1, 1),
-            rr(-9, -3),
-            rr(-1, 1),
-            0xffa040,
-            0.7,
-            0.3,
-            0
-          );
-        g.cl.y = g.cam[4] = Math.min(g.my + 46, g.m.position.y);
       }
-    },
-    mel: g => ({ pos: { x: g.mx, y: g.my, z: g.mz }, tall: 1.1, label: 'スイカ', pitch: 0.5 }),
-    call(n, t) {
-      const e = $('blindT');
-      e.innerHTML = '<i></i><b></b>';
-      e.firstChild.textContent = who[n].label;
-      e.lastChild.textContent = t;
-      e.className = n === 'yuta' ? 'l' : 'r';
-      e.classList.remove('in');
-      void e.offsetWidth;
-      e.classList.add('in');
-      sfx('blip', n === 'yuta' ? 1.1 : 1.5, 3);
-    },
-    clean() {
-      $('blind').hidden = true;
-      player.hold = 'net';
-    },
-    say: [
-      'スイカを イカらせて しまった。空を 見ろ！',
-      '当たったのに 割れなかった。空を 見ろ！',
-      'いい 音だった。スイカは かんかんだ。空を 見ろ！',
-      '完ぺきな 一撃。だから よけいに イカった。空を 見ろ！'
-    ]
-  }
-);
+      if (g.t > 60) this.ika(g, 1);
+      return;
+    }
+    if (g.gs !== 'ika') return;
+    const u = g.u,
+      L = [
+        [0, () => g.pop(g.miss ? '……クックックッ' : 'ゴンッ！！', 'big')],
+        [1.1, () => g.pop(g.miss ? 'スイカが、わらっている' : '……われない。', '')],
+        [
+          2.1,
+          () => {
+            g.drop(g.m);
+            g.m = g.model('suikaface', g.mx, g.my, g.mz, g.va, 1.15);
+            sfx('ika', 1);
+            g.pop('');
+            say(this.mel(g), g.miss ? 'へたくそが……。見て いられん！' : 'いたいじゃ ないか！！', 2.4, true);
+          }
+        ],
+        [
+          4,
+          () => {
+            g.pop('スイカが イカった！！', 'big');
+            sfx('growl', 1.6, 1.6, 0.4);
+            say(this.mel(g), 'なかまを 呼んで やる！！', 2, true);
+            player.pose = 'ears';
+          }
+        ],
+        [
+          5.7,
+          () => {
+            sfx('launch');
+            sfx('roar', 'suika');
+            player.shake = 0.6;
+            g.cut();
+            g.look(g.mx + Math.sin(g.va) * 7, g.my + 1.1, g.mz + Math.cos(g.va) * 7, g.mx, g.my + 4, g.mz, 62);
+          }
+        ],
+        [
+          7.6,
+          () => {
+            g.pop('空から、なにか 来る……', 'yo');
+            nextUp.war = 1;
+          }
+        ],
+        [8.6, () => g.finish(g.score)]
+      ];
+    while (g.st_ < L.length && u >= L[g.st_][0]) L[g.st_++][1]();
+    if (!g.m) return;
+    const big = u < 4 ? 1.15 : 1.15 + Math.min(1, (u - 4) / 1.3) * 5,
+      up = u > 5.7 ? (u - 5.7) ** 2 * 15 : 0,
+      jit = u > 2.1 && !up ? (u > 4 ? 0.05 : 0.018) : 0;
+    g.m.scale.setScalar(big);
+    g.m.position.set(
+      g.mx + Math.sin(now * 61) * jit,
+      g.my + up + Math.abs(Math.sin(now * 9)) * jit * 2,
+      g.mz + Math.cos(now * 53) * jit
+    );
+    if (u > 2.1 && Math.random() < dt * 22)
+      puff(
+        g.mx + rr(-0.3, 0.3) * big * 0.4,
+        g.m.position.y + 0.35 * big,
+        g.mz + rr(-0.3, 0.3) * big * 0.4,
+        0.3 + big * 0.16,
+        0.9,
+        up ? 0xffa050 : 0xf0f0f0
+      );
+    if (up) {
+      for (let i = 0; i < 4; i++)
+        spark(
+          g.m.position.x + rr(-0.5, 0.5),
+          g.m.position.y,
+          g.m.position.z + rr(-0.5, 0.5),
+          rr(-1, 1),
+          rr(-9, -3),
+          rr(-1, 1),
+          0xffa040,
+          0.7,
+          0.3,
+          0
+        );
+      g.cl.y = g.cam[4] = Math.min(g.my + 46, g.m.position.y);
+    }
+  },
+  mel: g => ({ pos: { x: g.mx, y: g.my, z: g.mz }, tall: 1.1, label: 'スイカ', pitch: 0.5 }),
+  call(n, t) {
+    const e = $('blindT');
+    e.innerHTML = '<i></i><b></b>';
+    e.firstChild.textContent = who[n].label;
+    e.lastChild.textContent = t;
+    e.className = n === 'yuta' ? 'l' : 'r';
+    e.classList.remove('in');
+    void e.offsetWidth;
+    e.classList.add('in');
+    sfx('blip', n === 'yuta' ? 1.1 : 1.5, 3);
+  },
+  clean() {
+    $('blind').hidden = true;
+    player.hold = 'net';
+  },
+  say: [
+    'スイカを イカらせて しまった。空を 見ろ！',
+    '当たったのに 割れなかった。空を 見ろ！',
+    'いい 音だった。スイカは かんかんだ。空を 見ろ！',
+    '完ぺきな 一撃。だから よけいに イカった。空を 見ろ！'
+  ]
+});
 
 /* ---------- あてに ならない 天気予報：でも、襲来の ヒントが まじっている ---------- */
 const WX = {

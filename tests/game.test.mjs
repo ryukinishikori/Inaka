@@ -473,7 +473,7 @@ const games = [0, 1, 2].map(part => ({
               tapCard();
               let t = 0;
               // 歩いたり えらんだり しないと すすまない ゲームは、しばらく 動かして から 点を 入れて おわらせる
-              const end = ['kimo', 'order', 'daruma', 'news', 'stone'].includes(id) ? 25 : 1e9;
+              const end = ['kimo', 'order', 'daruma', 'news'].includes(id) ? 25 : 1e9;
               while (t < 240 && P.inGame() && P.inGame().st !== 'result') {
                 P.act();
                 P.actUp();
@@ -498,6 +498,113 @@ const games = [0, 1, 2].map(part => ({
     ]
   ]
 }));
+
+// 指の うごき：ほんとうに 画面を なぞって 遊ぶ（よこ向き・たて向き）
+const touch = {
+  name: '指の うごき',
+  save: { ...KNOW, 'natsu-q': 0 },
+  tests: [
+    [
+      'はらう・左右こうご・まわす・ひっぱる が、画面を なぞると きく',
+      async w => {
+        const start = id =>
+            w.ev(id => {
+              const P = __game.play;
+              P.cancelMode();
+              run(0.3);
+              P.startGame(id);
+              run(0.2);
+              tapCard();
+              run(3.2);
+            }, id),
+          m = w.page.mouse,
+          step = () => w.ev(() => run(0.05));
+        for (const tall of [false, true]) {
+          await w.page.setViewportSize(tall ? { width: 390, height: 844 } : { width: 844, height: 390 });
+          const at = (x, y) => (tall ? [390 - y, x] : [x, y]); // ゲーム画面の 場所 → 本当の 画面の 場所
+          await start('pk');
+          await m.move(...at(600, 300));
+          await m.down();
+          for (let i = 1; i < 6; i++) await m.move(...at(600 + i * 8, 300 - i * 24));
+          await m.up();
+          const pk = await w.ev(() => {
+            const g = __game.play.inGame();
+            return [g.st2, g.tz - g.b.position.z > 0.2, g.ty > g.y + 0.3];
+          });
+          assert.deepEqual(pk, ['fly', true, true], `${tall ? 'たて' : 'よこ'}：上へ はらうと、その 向きに シュート`);
+
+          await start('run50');
+          for (let i = 0; i < 12; i++) {
+            await m.move(...at(i % 2 ? 700 : 140, 330));
+            await m.down();
+            await m.up();
+            await step();
+          }
+          assert.ok((await w.ev(() => __game.play.inGame().v)) > 3, '左右 こうごに おすと 走る');
+          for (let i = 0; i < 6; i++) {
+            await m.down();
+            await m.up();
+          }
+          assert.ok((await w.ev(() => __game.play.inGame().v)) < 3, 'おなじ 足ばかりだと もつれる');
+
+          await start('race');
+          await m.move(...at(560, 220));
+          await m.down();
+          for (let i = 0; i < 40; i++) await m.move(...at(500 + Math.cos(i / 3) * 60, 220 + Math.sin(i / 3) * 60));
+          const spin = await w.ev(() => __game.play.inGame().v);
+          await m.up();
+          assert.ok(spin > 4, `くるくる まわすと こげる（${spin}）`);
+
+          await start('soko');
+          await m.move(...at(400, 320));
+          await m.down();
+          for (let i = 1; i <= 8; i++) {
+            await m.move(...at(400, 320 - i * 14));
+            await step();
+          }
+          for (let i = 1; i <= 8; i++) {
+            await m.move(...at(400 + i * 19, 208));
+            await step();
+          }
+          await w.ev(() => run(0.5));
+          await m.up();
+          await w.ev(() => run(0.8));
+          assert.equal(await w.ev(() => __game.play.inGame().score), 1, 'たわらを つかんで 上に のせる');
+        }
+        await w.ev(() => __game.play.cancelMode());
+      }
+    ],
+    [
+      'せんしゃ：どろを こすると おちる',
+      async w => {
+        await w.page.setViewportSize({ width: 844, height: 390 });
+        const r = await w.ev(async () => {
+          const T = await import('/js/touch.js'),
+            P = __game.play;
+          P.cancelMode();
+          run(0.3);
+          P.startGame('wash');
+          run(0.2);
+          tapCard();
+          run(3.2);
+          const g = P.inGame(),
+            n = g.mud.length;
+          let t = 0;
+          for (let i = 0; i < 900 && g.on; i++) {
+            const m = g.mud.find(m => m.k > 0);
+            if (!m) break;
+            const [x, y] = g.seen(m.m.position);
+            if (!i) T.press(x, y, t);
+            T.slide(x + Math.sin(i * 0.8) * 0.08, y, (t += 0.05));
+            run(0.05);
+          }
+          return [n > 9, g.mud.every(m => m.k <= 0), g.st !== 'run'];
+        });
+        assert.deepEqual(r, [true, true, true]);
+      }
+    ]
+  ]
+};
 
 // 開発者メニューの ボタンを ぜんぶ おして、40秒ずつ てきとうに 遊ぶ（へんな できごと・映像・ワープ・天気・町づくり）
 const events = [0, 1].map(part => ({
@@ -595,4 +702,4 @@ const half = Number(process.env.RAIDS) || (process.env.CI ? 2 : 8), // GitHub �
     tests: kinds.slice(i * 2, i * 2 + 2).flatMap(raid)
   }));
 
-export const GROUPS = [...events, ...games, ...raids, first, money, pause, endings, setting, broken, older]; // おそい ものから
+export const GROUPS = [...events, touch, ...games, ...raids, first, money, pause, endings, setting, broken, older]; // おそい ものから

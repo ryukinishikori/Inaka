@@ -42,6 +42,7 @@ async function open(save = {}) {
     if (!r.url().startsWith(url) && !/^(data|blob):/.test(r.url())) outside.push(r.url());
   });
   await page.addInitScript(s => {
+    Element.prototype.requestFullscreen = () => Promise.resolve(); // 全画面だと 画面の 大きさを かえられない
     if (sessionStorage.getItem('ready')) return; // 読みなおしても 記録を 上書きしない
     sessionStorage.setItem('ready', '1');
     for (const k in s) localStorage.setItem(k, typeof s[k] === 'string' ? s[k] : JSON.stringify(s[k]));

@@ -207,10 +207,14 @@ const env = {
     return scene;
   },
   quit: () => setMode(null),
-  rec: id => log.game[id] || { b: 0, m: 0, n: 0 },
+  // あそび方が かわった ゲーム（rv）は、メダルは のこして、記録だけ とりなおす
+  rec: id => {
+    const o = log.game[id];
+    return !o ? { b: 0, m: 0, n: 0 } : (o.v || 1) === (GAMES[id].rv || 1) ? o : { b: 0, m: o.m, n: 0 };
+  },
   save: (id, v, m) => {
     const d = GAMES[id],
-      o = log.game[id] || { b: v ?? 0, m: 0, n: 0 };
+      o = { b: v ?? 0, ...env.rec(id), v: d.rv || 1 };
     o.n++;
     if (v !== null && (o.n === 1 || (d.low ? v < o.b || !o.ok : v > o.b))) {
       o.b = Math.round(v * 100) / 100;
