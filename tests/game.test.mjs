@@ -281,6 +281,37 @@ const setting = {
       }
     ],
     [
+      '音の 大きさと、ゆれの ひかえめ',
+      async w => {
+        const [loud, off, shake, calm] = await w.ev(async () => {
+          const { levels } = await import('./js/audio.js'),
+            { setOpt } = await import('./js/options.js'),
+            g = __game;
+          const level = async v => {
+            setOpt('bgm', v);
+            setOpt('se', v);
+            await new Promise(f => setTimeout(f, 500));
+            return levels();
+          };
+          const swing = c => {
+            setOpt('calm', c);
+            run(2);
+            const from = g.camera.position.clone();
+            let most = 0;
+            for (let i = 0; i < 20; i++) {
+              g.player.shake = 1;
+              run(0.05);
+              most = Math.max(most, g.camera.position.distanceTo(from));
+            }
+            return most;
+          };
+          return [await level(1), await level(0), swing(0), swing(1)];
+        });
+        assert.ok(loud[0] > 0.5 && loud[1] > 1 && off[0] < 0.01 && off[1] < 0.01, `${loud} → ${off}`);
+        assert.ok(shake > 0.05 && calm < shake * 0.3, `ゆれ ${shake} → ${calm}`);
+      }
+    ],
+    [
       '小さすぎる 文字（11px みまん）と ボタン（44px みまん）が ない',
       async w => {
         const bad = await w.ev(() => {

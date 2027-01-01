@@ -1121,3 +1121,4 @@ export function updateAudio(dt, p) {
   } else chimeDone = false;
 }
 export const sfxNames = () => Object.keys(SFX); // 点検用
+export const levels = () => [mus, master].map(g => g.gain.value); // 点検用：音楽と 効果音の 大きさ
