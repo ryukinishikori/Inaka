@@ -117,7 +117,7 @@ function animate(dt) {
     if (player.gunT > 0) g.set({ ru: -1.5, rf: -.08, ri: .1, ro: -.02, lu: -1.25, lf: -.55, li: .55, ty: clamp(wrap((player.aimA ?? player.face) - player.face), -1.2, 1.2) + .2 }, 30, dt);
   }
   const gun = A?.s === 'gun' || player.gunT > 0; if (player.gunT > 0) player.gunT -= dt; B.net.visible = net && !player.bike && !player.pose && !F && !player.car; B.rod.visible = player.hold === 'rod'; B.rod.rotation.x = 1.35; B.bat.visible = (F && !gun) || player.hold === 'bat'; B.gun.visible = F && gun; B.gun.rotation.x = 1.57 - (g.c.ru + g.c.rf) - g.c.tx; B.bat.rotation.x = player.fly ? .3 : A ? .25 : -.5;
-  if (player.swing > 0) { player.swing -= dt * 2.6; const q = 1 - player.swing; g.c.ru = -2.9 + 2.3 * Math.min(1, q * 1.7); g.c.rf = -.2; B.net.rotation.x = 1.5; } else B.net.rotation.x = damp(B.net.rotation.x, .75, 10, dt);
+  if (player.swing > 0) { player.swing = Math.max(0, player.swing - dt * 2.6); const q = 1 - player.swing; g.c.ru = -2.9 + 2.3 * Math.min(1, q * 1.7); g.c.rf = -.2; B.net.rotation.x = 1.5; } else B.net.rotation.x = damp(B.net.rotation.x, .75, 10, dt);
   g.apply(seat); const yaw = player.face + (A?.s === 'spin' ? player.spinA : 0); RQ.setFromEuler(RE.set((player.tilt || 0) + roll, yaw, 0, 'YXZ')); PIV.set(0, -piv, 0).applyQuaternion(RQ); body.position.set(p.x + PIV.x, p.y + player.lift + piv + PIV.y, p.z + PIV.z); body.quaternion.copy(RQ); g.root.position.z = 0;
   if (player.car) { const c = player.car; body.position.set(p.x - Math.sin(c.a) * .5, p.y, p.z - Math.cos(c.a) * .5); }
   if (player.bike) pedal(dt, v, g); else ride.face = player.face;

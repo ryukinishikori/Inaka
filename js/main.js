@@ -101,22 +101,25 @@ function tick(dt, real, now) {
   const film = events.cine(camera, dt); updateTime(go && !events.busy() && !play.inGame() ? Math.min(real, .25) : 0, now / 1000, player.pos, camera, renderer.domElement.height);
   updateWorld(now / 1000, camera, film ? camera.position : player.pos);
   if (go) updateMemories(now / 1000);
-  play.updatePlay(dt, now / 1000, camera, renderer.domElement.height, go);
+  play.updatePlay(dt, now / 1000, camera, renderer.domElement.height, go); camera.updateMatrixWorld(); events.updateHud(dt, now / 1000, camera);
   if (playing) { audio.updateAudio(dt, player.pos); watchSpeed(real); }
 }
 function paintFrame(now = 0) { look.inside = player.pos.x > 900; draw(scene, camera, now / 1000); }
 // 絵日記の 絵は、ぼくが ちゃんと 写る ところから
 const lens = new THREE.PerspectiveCamera(46, 16 / 9, .3, 1000), BACK = { f_deck: 1, f_sunset: 1, f_stars: 1, f_fall: 1, f_view: 1, f_hanabi: 1 };
 function portrait(s) {
-  const p = player.pos, inn = p.x > 900, zoo = s.kind === 'zoo', back = BACK[s.id], D = inn ? 2.5 : back ? 3.4 : 2.45, f0 = back ? cam.yaw : player.face, L = back ? [.45, -.45, .8, -.8, 0] : [.65, -.65, 1, -1, 1.5, -1.5, .2, 2.4, -2.4, 3.1]; let a = f0 + L[0]; for (const q of L) { const A = f0 + q, x = Math.sin(A), z = Math.cos(A); let ok = true; for (let t = .8; t <= D + .4 && ok; t += .4) if (blocked(p.x + x * t, p.y + 1.25, p.z + z * t) || heightAt(p.x + x * t, p.z + z * t) > p.y + 1 && !inn) ok = false; if (ok) { a = A; break; } }
+  const p = player.pos, inn = p.x > 900, zoo = s.kind === 'zoo', back = BACK[s.id], D = inn ? 2.5 : back ? 3.4 : 2.45, f0 = back ? cam.yaw : player.face, L = back ? [.45, -.45, .8, -.8, 0] : [.45, -.45, .8, -.8, 1.1, -1.1, 1.5, -1.5, .2, 2.4, -2.4, 3.1]; let a = f0 + L[0]; for (const q of L) { const A = f0 + q, x = Math.sin(A), z = Math.cos(A); let ok = true; for (let t = .8; t <= D + .4 && ok; t += .4) if (blocked(p.x + x * t, p.y + 1.25, p.z + z * t) || heightAt(p.x + x * t, p.z + z * t) > p.y + 1 && !inn) ok = false; if (ok) { a = A; break; } }
   const sx = Math.sin(a), sz = Math.cos(a), e = zoo ? 0 : .42; lens.fov = back ? 56 : 46; lens.aspect = camera.aspect; lens.position.set(p.x + sx * D, p.y + (back ? 1.9 : 1.35), p.z + sz * D); lens.lookAt(p.x + sz * e - sx * (back ? 6 : 0), p.y + (back ? .9 : .92), p.z - sx * e - sz * (back ? 6 : 0)); lens.updateProjectionMatrix(); lens.updateMatrixWorld();
+  // 顔は ちゃんと かく（目・口・ほっぺ）。うしろ向きの ときは かかない
+  const h = eyes.set(p.x + Math.sin(player.face) * .1, p.y + 1.17, p.z + Math.cos(player.face) * .1), away = Math.atan2(Math.sin(a - player.face), Math.cos(a - player.face)); if (!zoo && !back && Math.abs(away) < 1.15 && !player.bike && !player.car && !player.pose && !player.hide) { const d = h.distanceTo(lens.position); h.project(lens); const w = Math.min(1, 16 / 9 / lens.aspect); s.face = { x: 240 + h.x * 240 / w, y: 135 - h.y * 135 * Math.min(1, lens.aspect / (16 / 9)) ** -1, r: .105 / d / Math.tan(lens.fov * .00873) * 135, turn: away }; }
 }
+const eyes = new THREE.Vector3();
 function frame(now) {
   requestAnimationFrame(frame);
   const real = (now - last) / 1000, dt = Math.min(.05, Math.max(0, real)); last = now;
   const h0 = time.hour; tick(dt * pace.step(real), real, now); if (h0 >= 28 && time.hour < 6) { diary.newDay(); life.day++; saveLife(); }
   const c = clockText(); if (c !== clock) $('clock').textContent = clock = c;
-  const shot = diary.due(); if (shot) { try { if (shot.kind === 'asis') paintFrame(now); else { const boy = player.root, v = boy?.visible; portrait(shot); if (shot.kind === 'zoo' && boy) boy.visible = false; look.inside = player.pos.x > 900; draw(scene, lens, now / 1000); if (boy) boy.visible = v; } diary.take(shot, renderer.domElement); } catch (e) { console.warn(e); } } pumpSketch(shot ? 1 : 5);
+  const shot = diary.due(); if (shot) { try { if (shot.kind === 'asis') paintFrame(now); else { const boy = player.bones.body, v = boy.visible; portrait(shot); if (shot.kind === 'zoo') boy.visible = false; look.inside = player.pos.x > 900; draw(scene, lens, now / 1000); boy.visible = v; } diary.take(shot, renderer.domElement); } catch (e) { console.warn(e); } } pumpSketch(shot ? 1 : Math.min(25, Math.max(4, real * 180)));
   paintFrame(now);
 }
 requestAnimationFrame(frame);

@@ -42,15 +42,15 @@ export function initDiary(play) {
 const all = () => CH.flatMap(c => c.L), page = () => ({ d: P.day, w: weather.rain > .4 ? 'ゆうだち' : time.hour > 19 || time.hour < 5 ? 'ほしぞら' : 'はれ' });
 function count() { const L = all(), n = L.filter(e => P.pg[e.id]).length; $('count').textContent = P.new || ''; $('count').hidden = !P.new; $('total').textContent = `${n} / ${L.length}`; $('totalIn').style.width = n / L.length * 100 + '%'; return [n, L.length]; }
 export function check() {                                 // 新しくできたことが あれば 日記に書く
-  if (!CH.length) return; const N = all().filter(e => e.ok() && !P.pg[e.id]); if (!N.length) return; for (const e of N) { P.pg[e.id] = page(); P.new++; if (!hasPic(e.id)) shots.push({ id: e.id, t: performance.now() + (e.c === 'game' ? 500 : 350) }); } store(); const [n, m] = count(); stamp(N[0].t); if (n === m) setTimeout(() => { jingle(); stamp('夏休み、ぜんぶ 書けた！'); }, 5000);
+  if (!CH.length) return; const N = all().filter(e => e.ok() && !P.pg[e.id]); if (!N.length) return; for (const e of N) { P.pg[e.id] = page(); P.new++; if (!hasPic(e.id)) shots.push({ id: e.id, t: performance.now() + (e.c === 'game' ? 500 : /^f_(deck|fall|sunset|stars|scope)$/.test(e.id) ? 2200 : 350) }); } store(); const [n, m] = count(); stamp(N[0].t); if (n === m) setTimeout(() => { jingle(); stamp('夏休み、ぜんぶ 書けた！'); }, 5000);
 }
 let st = 0; function stamp(t) { const s = $('stamp'); s.lastElementChild.textContent = t; s.classList.remove('on'); void s.offsetWidth; s.classList.add('on'); sfx('stamp'); clearTimeout(st); st = setTimeout(() => s.classList.remove('on'), 3200); }
 export function photo(k, sec) { const id = 'f_' + k; if (!hasPic(id)) shots.push({ id, t: performance.now() + sec * 1000, film: 1 }); }
 // 絵に する しゅんかん。{id, kind} を 返すと、main.js が いい向きから 写して take() に わたす
-export function due() { const i = shots.findIndex(s => performance.now() >= s.t); if (i < 0) return null; const s = shots.splice(i, 1)[0]; return { ...s, kind: s.film || s.id[0] === 'g' ? 'asis' : s.id[0] === 'b' || s.id[0] === 'w' ? 'zoo' : 'boy' }; }
+export function due() { const i = shots.findIndex(s => performance.now() >= s.t); if (i < 0) return null; const s = shots.splice(i, 1)[0]; return { ...s, kind: s.film || s.id[0] === 'g' || /^f_(deck|fall|sunset|stars|scope)$/.test(s.id) ? 'asis' : s.id[0] === 'b' || s.id[0] === 'w' ? 'zoo' : 'boy' }; }
 export function take(s, canvas) {
   const c = document.createElement('canvas'); c.width = 480; c.height = 270; const g = c.getContext('2d'), w = canvas.width, h = canvas.height, z = s.kind === 'zoo' ? .62 : 1, k = Math.min(w / 16, h / 9) * z; try { g.drawImage(canvas, (w - k * 16) / 2, (h - k * 9) / 2, k * 16, k * 9, 0, 0, 480, 270); } catch { return; }
-  const go = () => sketch(c, d => putPic(s.id, d)); if (s.kind !== 'zoo') { go(); return; }
+  const go = () => sketch(c, d => putPic(s.id, d), s.face); if (s.kind !== 'zoo') { go(); return; }
   const m = new Image(); m.onload = () => { g.fillStyle = '#fffbe870'; g.fillRect(0, 0, 480, 270); g.save(); g.translate(240, 138); g.rotate(s.id[0] === 'b' ? -.06 : .03); g.shadowColor = '#3a402c88'; g.shadowBlur = 9; g.shadowOffsetY = 7; const q = s.id[0] === 'b' ? 372 : 400; g.drawImage(m, -q / 2, -q / 3, q, q / 1.5); g.restore(); go(); }; m.onerror = go; m.src = IMG(s.id.slice(2));       // 虫と魚は、つかまえた ものを 大きく かく
 }
 export function newDay() { P.day++; store(); }

@@ -133,11 +133,16 @@ const fresh = []; function gotCard() {
   const [kind, k, cm] = fresh.shift(), d = (kind === 'bug' ? BUGS : FISH)[k]; if (isReg(kind, k)) return; const c = $('cardIn'); c.innerHTML = '<div class="got"><i></i><div><small></small><h3></h3><p class="rr"></p><p></p></div></div><div class="cbtn"></div>'; c.querySelector('i').style.backgroundImage = `url(${IMG(k)})`; c.querySelector('small').textContent = 'はじめての 生きもの！'; c.querySelector('h3').textContent = d.name; c.querySelector('.rr').textContent = `${cm}cm　めずらしさ ${rare(d.r)}`; c.querySelectorAll('p')[1].textContent = d.note;
   const b = document.createElement('button'); b.className = 'go'; b.textContent = '図鑑に 登録する'; b.addEventListener('click', () => { const t = register(kind, k); closeMenu(); sfx('stamp'); fun('reg'); toast('図鑑に 登録した！', t || `${d.name}の ページが できた。`, t ? 6 : 3); }); c.querySelector('.cbtn').append(b); $('card').hidden = false; menuOn = true; player.lock = true; jingle();
 }
+// 戦いの 成績
+function result(R) {
+  if (menuOn || fading()) { setTimeout(() => result(R), 800); return; } if (mode) cancelMode(); const c = $('cardIn'); c.innerHTML = '<small>たたかいの けっか</small><div class="fin"><div class="rk"><b></b><i>ひょうか</i></div><div><h3></h3><p></p><dl></dl></div></div><em></em><div class="cbtn"></div>'; c.querySelector('.rk b').textContent = R.r; c.querySelector('.rk').dataset.r = R.r; c.querySelector('h3').textContent = R.t; c.querySelector('p').textContent = R.x; const d = c.querySelector('dl'); for (const [a, b] of R.L) { const x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; d.append(x, y); } c.querySelector('em').textContent = `村からの おれい ＋${R.yen}円`;
+  const b = document.createElement('button'); b.className = 'go'; b.textContent = 'おつかれさま'; b.addEventListener('click', () => { closeMenu(); sfx('ok'); }); c.querySelector('.cbtn').append(b); $('card').hidden = false; menuOn = true; player.lock = true;
+}
 // つかまえた：かず・記録・かごへ
 function gotOne(kind, k, cm) { const d = (kind === 'bug' ? BUGS : FISH)[k], r = caught(kind, k, cm, life.day), ok = keep(kind, k, cm); if (r.first) { if (!fresh.some(f => f[1] === k)) fresh.push([kind, k, cm]); } return { ...r, d, ok }; }
 export function initPlay(s, camera) {
   scene = s; eye = camera; buildRooms(s); initTraffic(s, camera); initVillagers(s, camera); setCarSource(() => { const a = nearestCar(), b = tractorNear(); return b[0] < a[0] ? b : a; }); initFx(s); initBugs(s); initAsobi(s); spots();
-  events.initEvents(s, { hint, gauge, fun, fade, hurt, morning, cancel: () => { cancelMode(); busy = 0; }, done: k => log.fun[k], unbike: () => { if (player.bike) dismount(); }, photo: diary.photo, free });
+  events.initEvents(s, { hint, gauge, fun, fade, hurt, morning, cancel: () => { cancelMode(); busy = 0; }, done: k => log.fun[k], unbike: () => { if (player.bike) dismount(); }, photo: diary.photo, free, result });
   hook.caught = (k, cm) => { const o = log.fish[k] || [0, 0]; log.fish[k] = [o[0] + 1, Math.max(o[1], cm)]; save(); gotOne('fish', k, cm); }; migrate(log, life.day); if (life.flower) { give('hana', life.flower); delete life.flower; } initBag({ use, power: k => events.charge(k), zukan: openZukan }); initLookout(camera, { fun, end: () => setMode(null) });
   train.onHit = (side, v) => { if (hurt(20, 0, side * Math.min(13, v))) { player.pos.z += side * 1.1; toast('あぶない！', '線路に 入っちゃ だめ！', 3); } };
   cars.onHit = (c, side) => { if (c.v > 6) hurt(8, Math.cos(c.a) * side * 5, -Math.sin(c.a) * side * 5); sfx('horn'); };
@@ -168,9 +173,9 @@ function dismount() { player.bike = false; props.bike.rotation.x = props.bike.ro
 
 let seenFw = 0, wet = 0, doorT = 0, lt = 0;
 export function updatePlay(dt, now, camera, h, active) {
-  const p = player.pos, on = events.busy(); if (busy > 0) busy -= dt; updateFx(dt, now, camera.position, h); updateTraffic(dt, now, npcs, on); updateVillagers(dt, now, camera, active); guide(now, active && !on && !mode); updateHints(dt, active && !on && !(mode && $('app').classList.contains('film'))); $('tipCard').classList.toggle('dim', !!mode); if (!active) return; if (fresh.length && !menuOn && !mode && !on && busy <= 0 && !fading() && faintT <= 0 && !player.swing) gotCard();
+  const p = player.pos, on = events.busy(); if (busy > 0) busy -= dt; updateFx(dt, now, camera.position, h); updateTraffic(dt, now, npcs, on); updateVillagers(dt, now, camera, active); guide(now, active && !on && !mode); updateHints(dt, active && !on && !(mode && $('app').classList.contains('film'))); $('tipCard').classList.toggle('dim', !!mode && !mode.calm); if (!active) return; if (fresh.length && !menuOn && !mode && !on && busy <= 0 && !fading() && faintT <= 0 && !(player.swing > 0)) gotCard();
   if (!mode && !on && !room.key && !player.bike && !player.car && busy <= 0 && !menuOn) { if (!log.fun.deck && onDeck(p)) { fun('deck'); setMode(arrive()); } else if (!log.fun.fall && Math.hypot(p.x - props.fall.x, p.z - props.fall.z) < 17) { fun('fall'); setMode(arriveFall()); } }
-  events.updateEvents(dt, now, !mode && busy <= 0 && !menuOn && !fading() && faintT <= 0);
+  events.updateEvents(dt, now, !mode && busy <= 0 && !menuOn && !fading() && faintT <= 0, mode?.calm || onDeck(player.pos, 5));
   updateBugs(dt, p, player.speed, () => {}); mode?.update?.(dt, now); const g = inGame(); if (g) { const f = g.view(camera, dt) || 56; if (camera.fov !== f) { camera.fov = f; camera.updateProjectionMatrix(); } } $('stick').style.visibility = g && !g.free ? 'hidden' : ''; player.fixed = (g && !g.free) || events.canRush() || (mode && $('app').classList.contains('film')); if (faintT > 0) faintT -= dt * .1;
   life.food = Math.max(0, life.food - dt * .09); if (!on && !mode && life.hp < MAXHP && life.hp > 0 && life.food > 15) life.hp = Math.min(MAXHP, life.hp + dt * (room.key === 'home' ? 2.2 : .5)); if ((lt += dt) > 2) { lt = 0; saveLife(); }
   if (player.bike && (player.kind === 'water' || player.kind === 'paddy')) dismount();
