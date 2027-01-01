@@ -14,59 +14,103 @@ def sm(m, V, F, info, ang=38):
     for i, f in enumerate(F):
         if N[i].length < 1e-9: continue
         nn = [sum((N[j] for j in adj[tuple(round(q, 4) for q in V[v])] if U[j].dot(U[i]) > c), Vector()).normalized() for v in f]; m.poly(info[i][0], [V[v] for v in f], None, info[i][1], nn)
+def half(p):
+    """車体の 断面（右半分）。0=下 … 4=窓の 下 … 8=屋根の まん中"""
+    y, wb, w, zb, zw, zr, wr = p; return [(wb, zb), (w * .985, zb + (zw - zb) * .18), (w, zb + (zw - zb) * .55), (w * .985, zw - .03), (w * .965, zw), (wr + (w * .965 - wr) * .08, zr - (zr - zw) * .10), (wr - .05, zr - .012), (wr * .5, zr + .012), (0, zr + .018)]
+def whole(p): h = half(p); return [(x, p[0], z) for x, z in h] + [(-x, p[0], z) for x, z in h[-2::-1]]
+def cut(st, y):                                                # y の ところの 断面
+    y = min(max(y, st[0][0]), st[-1][0])
+    for a, b in zip(st, st[1:]):
+        if a[0] <= y <= b[0]: k = (y - a[0]) / (b[0] - a[0]); return [y] + [u + (v - u) * k for u, v in zip(a[1:], b[1:])]
 def loft(m, st, mat, glass=lambda i, j: False, tint=WHITE, extra=None):
     """st: (y, 下幅, 最大幅, 下端z, 腰z, 屋根z, 屋根幅)。左右対称の車体。glass(i,j): i番目の区間・j番目の帯が窓か"""
-    R_ = []
-    for y, wb, w, zb, zw, zr, wr in st:
-        h = [(wb, zb), (w * .985, zb + (zw - zb) * .18), (w, zb + (zw - zb) * .55), (w * .985, zw - .03), (w * .965, zw), (wr + (w * .965 - wr) * .08, zr - (zr - zw) * .10), (wr - .05, zr - .012), (wr * .5, zr + .012), (0, zr + .018)]; R_.append([(x, y, z) for x, z in h] + [(-x, y, z) for x, z in h[-2::-1]])
+    R_ = [whole(s) for s in st]
     n = len(R_[0]); V = [p for r in R_ for p in r]; F, I = [], []
     for i in range(len(R_) - 1):
-        for j in range(n - 1): F.append([i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1]); g = glass(i, min(j, n - 2 - j)); I.append(g if isinstance(g, tuple) else ('glass2', (.16, .19, .21)) if g else (mat, tint))
+        for j in range(n - 1): F.append([i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1]); g = glass(i, min(j, n - 2 - j)); I.append(g if isinstance(g, tuple) else ('carglass', (.30, .35, .37)) if g else (mat, tint))
     F.append(list(range(n))); I.append((mat, tint)); F.append([(len(R_) - 1) * n + j for j in range(n)][::-1]); I.append((mat, tint)); sm(m, V, F, I); return R_
 def wheel(m, x, y, r=.29, w=.17, hub=(.72, .73, .74)):
-    s = 1 if x > 0 else -1; q = dict(rz=0, ry=s * PI / 2); m.lathe('vc', [(0, -w * .5), (r * .95, -w * .5), (r, -w * .35), (r, w * .3), (r * .93, w * .5), (r * .68, w * .5), (r * .66, w * .42)], 20, x, y, r, tint=(.10, .10, .11), **q).lathe('chrome', [(r * .66, w * .42), (r * .6, w * .40), (r * .25, w * .28), (r * .2, w * .4), (0, w * .42)], 20, x, y, r, tint=hub, **q)
-    [m.box('vc', .012, r * .16, r * .22, x + s * w * .39, y + math.cos(a) * r * .42, r + math.sin(a) * r * .42, rx=a + PI / 2, tint=BK) for a in np.arange(5) * 2 * PI / 5]
+    s = 1 if x > 0 else -1; q = dict(rz=0, ry=s * PI / 2); m.lathe('vc', [(0, -w * .5), (r * .95, -w * .5), (r, -w * .35), (r, w * .3), (r * .93, w * .5), (r * .70, w * .5), (r * .68, w * .42)], 18, x, y, r, tint=(.075, .075, .08), **q).lathe('chrome', [(r * .70, w * .44), (r * .66, w * .46), (r * .61, w * .40), (r * .60, w * .16)], 18, x, y, r, tint=hub, **q).lathe('vc', [(r * .61, w * .15), (0, w * .12)], 12, x, y, r, tint=(.05, .05, .055), **q)
+    [m.box('chrome', w * .13, r * .15, r * .48, x + s * w * .36, y + math.cos(a) * r * .37, r + math.sin(a) * r * .37, rx=PI / 2 - a if False else a - PI / 2, tint=hub, seg=9, faces='xXyY', k=0) for a in np.arange(5) * 2 * PI / 5 + .3]; m.lathe('chrome', [(r * .17, w * .36), (r * .15, w * .46), (0, w * .47)], 10, x, y, r, tint=hub, **q)
 def arch(m, x, y, r):
     s = 1 if x > 0 else -1; P = [(x, y + math.cos(a) * r, .29 + math.sin(a) * r) for a in np.linspace(0, PI, 13)] + [(x, y - r, .2), (x, y + r, .2)]; m.poly('vc', P if s > 0 else P[::-1], None, (.05, .05, .055)); m.tube('vc', P[:13], .018, 5, (.2, .2, .21))
 def lamp2(m, x, y, z, w=.24, h=.13, back=False, ry=0):
-    m.ball('chrome' if not back else 'gloss', .5, x, y, z, 12, (1, 1, .97) if not back else (.75, .06, .05), sx=w, sy=.12, sz=h)
-def car(name, L, w, H, st, axles, r, glass, front, back):
-    m = Model(name); loft(m, st, 'carbody', glass)
+    m.ball('chrome' if not back else 'gloss', .5, x, y, z, 9, (1, 1, .97) if not back else (.75, .06, .05), sx=w, sy=.12, sz=h)
+def seat(m, x, y, z, w=.46, tint=(.34, .33, .32), head=True):
+    """z=すわる 面の 高さ。前（-y）むき"""
+    m.box('vc', w, .46, .14, x, y, z - .07, tint=tint, seg=9, faces='xXyZ', k=.02).box('vc', w, .11, .56, x, y + .27, z + .24, rx=-.18, tint=tint, seg=9, faces='xXyYZ', k=.02)
+    if head: m.box('vc', w * .5, .07, .16, x, y + .335, z + .60, rx=-.18, tint=tint, seg=9, faces='xXyYZ', k=.02)
+def cabin(m, st, g, rows, tint=(.34, .33, .32), dash=True):
+    """窓から 見える 中：内ばり・ゆか・ハンドル・座席。rows=[(y, せきの x の ならび, はば)]"""
+    I = [i for i in range(len(st) - 1) if any(g(i, j) is True for j in range(8))]; i0, i1 = I[0], I[-1]; q = lambda p: [(x * .965, y, z - (.02 if z > p[4] else 0)) for x, y, z in whole(p)]; R_ = [q(p) for p in st]; n = len(R_[0])
+    for i in range(i0, i1 + 1):
+        for j in range(n - 1):
+            e = min(j, n - 2 - j)
+            if g(i, e) is not True: m.poly('vc', [R_[i][j], R_[i][j + 1], R_[i + 1][j + 1], R_[i + 1][j]], None, (.15, .15, .16) if e < 3 else (.20, .20, .21) if e < 5 else (.60, .59, .56))
+    a, b = st[i0], st[i1 + 1]; w = min(a[2], b[2]) * .95; zf = a[3] + .1; m.quad('vc', (-w, a[0], zf), (w, a[0], zf), (w, b[0], zf), (-w, b[0], zf), (.10, .10, .105), seg=9); za = max(a[4], a[5]) - .03
+    if dash: y = a[0]; yd = y + .34; m.box('vc', w * 1.94, .34, za - zf, 0, y + .2, (za + zf) / 2, tint=(.10, .10, .11), seg=9, faces='yYZ', k=0).box('vc', .34, .1, .09, -w * .46, y + .22, za + .03, tint=(.07, .07, .08), seg=9, faces='xXyYZ', k=0).box('glow', .24, .012, .1, 0, y + .375, za - .1, tint=(.10, .22, .30), seg=9, faces='Y', k=0); [m.box('vc', .16, .012, .06, x, y + .375, za - .06, tint=(.03, .03, .035), seg=9, faces='Y', k=0) for x in (-w * .8, w * .2, w * .8)]; m.push(-w * .46, yd + .16, za - .05, rx=-.95); m.tube('vc', [(.165 * math.cos(t), .165 * math.sin(t), 0) for t in np.linspace(0, 2 * PI, 11)], .015, 4, (.05, .05, .055)).box('vc', .30, .05, .02, 0, 0, -.01, tint=(.07, .07, .075), seg=9, k=0).tube('vc', [(0, 0, 0), (0, 0, -.2)], .02, 5, (.06, .06, .06)); m.pop()
+    for y, X, wd in rows: z = cut(st, y)[4] - .40; [seat(m, x, y, z, wd, tint, len(X) > 1) for x in X]
+    m.box('chrome', .2, .025, .055, 0, a[0] + (st[i0 + 1][0] - a[0]) * .93 + .06, st[i0 + 1][5] - .11, tint=(.5, .5, .5), seg=9, faces='xXyY', k=0)     # ルームミラー
+def seam(m, st, ys, lo=1):
+    """ドアの 合わせ目：ys の たて線と、下の よこ線"""
+    for s in (-1, 1):
+        for y in ys: h = half(cut(st, y)); m.tube('vc', [(s * (x + .0015), y, z) for x, z in h[lo:5]], .0055, 3, (.05, .05, .055))
+        P = [(s * (half(cut(st, y))[lo][0] + .0015), y, half(cut(st, y))[lo][1]) for y in np.linspace(ys[0], ys[-1], 3)]; m.tube('vc', P, .0055, 3, (.05, .05, .055))
+        m.tube('vc', [(s * (half(cut(st, y))[4][0] + .004), y, half(cut(st, y))[4][1] + .004) for y in np.linspace(ys[0] - .05, ys[-1] + .12, 4)], .011, 3, (.05, .05, .055))      # 窓の 下の 黒い ゴム
+def mirror(m, x, y, z):
+    for s in (-1, 1): m.ball('carbody', .1, s * x, y, z, 7, (.96, .96, .96), sx=.9, sy=.6, sz=.66).box('chrome', .13, .012, .085, s * x, y + .05, z, tint=(.75, .8, .85), seg=9, faces='Y', k=0).tube('vc', [(s * (x - .08), y, z - .05), (s * (x - .2), y + .02, z - .09)], .02, 5, (.06, .06, .06))
+def bumper(m, w, y, z, r=.085, tint=WHITE):
+    k = 1 if y > 0 else -1; m.tube('carbody', [(-w * .93, y - k * .40, z), (-w * .95, y - k * .2, z), (-w * .82, y - k * .05, z), (-w * .5, y, z), (w * .5, y, z), (w * .82, y - k * .05, z), (w * .95, y - k * .2, z), (w * .93, y - k * .40, z)], [r * .2, r * .8, r, r, r, r, r * .8, r * .2], 8, tint); m.box('vc', w * 1.5, .05, .09, 0, y - k * .01, z - r - .02, tint=(.07, .07, .075), seg=9, k=0)
+def grille(m, y, z, w, h, n=3):
+    m.box('vc', w, .05, h, 0, y, z, tint=(.045, .045, .05), seg=9, faces='xXyzZ', k=0); [m.box('chrome', w * .96, .014, .014, 0, y - .03, z - h / 2 + h * (i + .5) / n, tint=(.72, .73, .75), seg=9, faces='yzZ', k=0) for i in range(n)]; m.ball('chrome', .045, 0, y - .035, z, 6, (.9, .9, .9), sy=.35)
+def tail(m, x, y, z, w, h, up=True):
+    """うしろの ランプ：赤・オレンジ・白。up=たてに ならべる"""
+    for s in (-1, 1):
+        m.box('vc', w + .025, .05, h + .025, s * x, y - .012, z, tint=(.06, .06, .065), seg=9, k=0)
+        for a, b, c in ((-.5, -.22, (.92, .92, .90)), (-.2, .04, (.95, .45, .08)), (.06, .5, (.78, .05, .04))):
+            q, d = (a + b) / 2, b - a; m.box('gloss', w if up else w * d, .05, h * d if up else h, s * (x if up else x + w * q), y, z + (h * q if up else 0), tint=c, seg=9, faces='xXYzZ', k=0)
+def wipers(m, st, i):
+    a, b = st[i], st[i + 1]; P = lambda x, k: (x, a[0] + (b[0] - a[0]) * k - .022, a[5] + (b[5] - a[5]) * k + .03 * (1 - abs(x))); [m.tube('vc', [P(x, .03), P(x + .05, .12), P(x + .46, .2)], [.012, .01, .007], 4, (.05, .05, .055)) for x in (-.50, -.02)]
+def car(name, L, w, H, st, axles, r, glass, front, back, rows=(), doors=(), seats=(.34, .33, .32)):
+    m = Model(name); S = [i for i in range(len(st) - 1) if glass(i, 4) is True]; I = [i for i in range(len(st) - 1) if glass(i, 5) is True]
+    loft(m, st, 'carbody', lambda i, j: glass(i, j) or (('vc', (.055, .055, .06)) if j == 4 and S[0] < i < S[-1] else False)); cabin(m, st, glass, rows, seats)
+    if doors: seam(m, st, doors)
+    if name != 'bus': wipers(m, st, I[0])
     for y in axles: [(arch(m, s * (w + .004), y, r + .06), wheel(m, s * (w - .06), y, r)) for s in (-1, 1)]
-    m.box('vc', w * 1.8, L * .9, .12, 0, 0, .28, tint=(.05, .05, .05)); front(m); back(m)
-    for y, sgn in ((-L / 2 - .012, 1), (L / 2 + .012, -1)): u = U2['plate']; q = [(-.17 * sgn, y, .40), (.17 * sgn, y, .40), (.17 * sgn, y, .57), (-.17 * sgn, y, .57)]; m.poly('sign2', q, [(u[0], u[1]), (u[2], u[1]), (u[2], u[3]), (u[0], u[3])])
+    m.box('vc', w * 1.8, L * .9, .12, 0, 0, .28, tint=(.05, .05, .05)); front(m); back(m); e = .07 if doors else .012
+    for y, sgn in ((-L / 2 - e, 1), (L / 2 + e, -1)): u = U2['plate']; q = [(-.17 * sgn, y, .40), (.17 * sgn, y, .40), (.17 * sgn, y, .57), (-.17 * sgn, y, .57)]; m.poly('sign2', q, [(u[0], u[1]), (u[2], u[1]), (u[2], u[3]), (u[0], u[3])])
     return m
 def cars():
     out = []
     # 軽ワゴン
     st = [(-1.70, .62, .66, .30, .78, .80, .5), (-1.66, .68, .715, .26, .86, .92, .6), (-1.52, .70, .735, .24, .95, 1.02, .62), (-1.02, .71, .74, .24, 1.02, 1.12, .64), (-.92, .71, .74, .24, 1.03, 1.20, .64), (-.30, .71, .74, .24, 1.04, 1.70, .60), (-.12, .71, .74, .24, 1.04, 1.74, .61), (.0, .71, .74, .24, 1.04, 1.76, .61), (.78, .71, .74, .24, 1.05, 1.77, .61), (.90, .71, .74, .24, 1.05, 1.77, .61), (1.42, .71, .735, .24, 1.05, 1.74, .60), (1.62, .70, .73, .26, 1.05, 1.66, .58), (1.68, .68, .71, .32, 1.0, 1.10, .56)]
     def g(i, j): return (i in (3, 4) and j >= 5 and i == 4) or (j == 4 and i in (5, 7, 9)) or (i == 11 and j >= 5)
-    def fr(m): [lamp2(m, s * .5, -1.665, .80) for s in (-1, 1)]; m.box('vc', .8, .03, .13, 0, -1.70, .62, tint=(.14, .14, .15)).box('vc', 1.3, .04, .1, 0, -1.68, .34, tint=(.16, .16, .17)); [m.ball('carbody', .11, s * .82, -.72, 1.12, 8, sx=.8, sy=.6) for s in (-1, 1)]; [m.box('chrome', .02, .16, .03, s * .745, y, .92, tint=(.8, .8, .8)) for s in (-1, 1) for y in (.0, .95)]
-    def bk(m): [m.box('gloss', .1, .05, .42, s * .63, 1.66, 1.12, tint=(.75, .07, .05)) for s in (-1, 1)]; m.box('vc', 1.3, .05, .12, 0, 1.69, .36, tint=(.2, .2, .21))
-    out.append(car('keicar', 3.4, .74, 1.77, st, (-1.13, 1.15), .27, g, fr, bk))
+    def fr(m): [lamp2(m, s * .5, -1.665, .80) for s in (-1, 1)]; grille(m, -1.70, .63, .62, .13); bumper(m, .70, -1.70, .44); mirror(m, .85, -.70, 1.14); [m.box('chrome', .02, .16, .03, s * .745, y, .92, tint=(.8, .8, .8)) for s in (-1, 1) for y in (.0, .95)]
+    def bk(m): tail(m, .655, 1.665, .86, .10, .40); bumper(m, .70, 1.70, .44); m.box('chrome', .36, .03, .035, 0, 1.70, .86, tint=(.75, .75, .76), seg=9).tube('chrome', [(.45, 1.55, .27), (.45, 1.74, .27)], .025, 6, (.6, .6, .6))
+    out.append(car('keicar', 3.4, .74, 1.77, st, (-1.13, 1.15), .27, g, fr, bk, ((-.02, (-.33, .33), .48), (.92, (0,), 1.2)), (-.62, .28, 1.22), (.48, .45, .40)))
     # セダン
     st = [(-2.12, .66, .72, .30, .62, .64, .55), (-2.06, .74, .80, .24, .70, .76, .66), (-1.8, .79, .845, .22, .80, .86, .70), (-1.0, .80, .85, .22, .90, .96, .70), (-.86, .80, .85, .22, .92, 1.02, .68), (-.10, .80, .85, .22, .94, 1.40, .56), (.10, .80, .85, .22, .94, 1.42, .56), (.62, .80, .85, .22, .95, 1.42, .56), (.76, .80, .85, .22, .95, 1.41, .56), (1.18, .80, .85, .22, .96, 1.32, .56), (1.62, .79, .845, .22, .96, 1.02, .66), (2.0, .77, .82, .24, .92, .95, .66), (2.1, .72, .76, .32, .82, .84, .6)]
     def g(i, j): return (i == 4 and j >= 5) or (j == 4 and i in (4, 5, 6, 8)) or (i == 9 and j >= 5)
-    def fr(m): [lamp2(m, s * .54, -2.075, .665, .34, .13) for s in (-1, 1)]; m.box('chrome', .7, .03, .11, 0, -2.10, .60, tint=(.4, .4, .42)).box('vc', 1.5, .04, .08, 0, -2.09, .32, tint=(.16, .16, .17)); [m.ball('carbody', .1, s * .92, -.62, 1.0, 8, sx=.9, sy=.6) for s in (-1, 1)]; [m.box('chrome', .02, .16, .025, s * .853, y, .82, tint=(.85, .85, .85)) for s in (-1, 1) for y in (.05, .95)]
-    def bk(m): [m.box('gloss', .34, .05, .13, s * .54, 2.09, .78, tint=(.72, .06, .05)) for s in (-1, 1)]; m.box('vc', 1.5, .05, .1, 0, 2.1, .34, tint=(.2, .2, .21))
-    out.append(car('sedan', 4.2, .85, 1.42, st, (-1.32, 1.32), .30, g, fr, bk))
+    def fr(m): [lamp2(m, s * .54, -2.075, .665, .34, .13) for s in (-1, 1)]; grille(m, -2.10, .60, .72, .13, 4); bumper(m, .78, -2.10, .40, .08); mirror(m, .96, -.60, 1.02); [m.box('chrome', .02, .16, .025, s * .853, y, .82, tint=(.85, .85, .85)) for s in (-1, 1) for y in (.05, .95)]
+    def bk(m): tail(m, .55, 2.085, .72, .36, .14, False); bumper(m, .78, 2.10, .40, .08); m.box('chrome', .6, .03, .03, 0, 2.09, .80, tint=(.75, .75, .76), seg=9).tube('chrome', [(.5, 1.95, .24), (.5, 2.15, .24)], .028, 6, (.6, .6, .6)); [m.tube('vc', [(s * .64, .9, 1.415), (s * .64, 1.0, 1.44)], .012, 4, BK) for s in (1,)]
+    out.append(car('sedan', 4.2, .85, 1.42, st, (-1.32, 1.32), .30, g, fr, bk, ((.12, (-.37, .37), .5), (.98, (0,), 1.3)), (-.72, .32, 1.06), (.30, .31, .34)))
     # 軽トラ（荷台つき）
     st = [(-1.68, .62, .68, .34, .92, .95, .6), (-1.66, .69, .72, .28, 1.0, 1.05, .64), (-1.60, .70, .735, .26, 1.04, 1.14, .66), (-1.22, .71, .74, .26, 1.06, 1.68, .62), (-1.08, .71, .74, .26, 1.06, 1.75, .62), (-.56, .71, .74, .26, 1.06, 1.77, .62), (-.44, .70, .735, .26, 1.06, 1.74, .60)]
     def g(i, j): return (i == 2 and j >= 5) or (j == 4 and i in (3, 4))
-    def fr(m): [lamp2(m, s * .52, -1.655, .74, .24, .18) for s in (-1, 1)]; m.box('vc', .7, .03, .1, 0, -1.68, .72, tint=(.14, .14, .15)).box('vc', 1.38, .05, .12, 0, -1.68, .38, tint=(.25, .25, .26)); [m.box('vc', .08, .05, .2, s * .86, -1.28, 1.25, tint=BK).tube('vc', [(s * .74, -1.3, 1.2), (s * .86, -1.3, 1.25)], .012, 4, BK) for s in (-1, 1)]; m.quad('glass2', (.56, -.435, 1.15), (-.56, -.435, 1.15), (-.54, -.435, 1.6), (.54, -.435, 1.6), (.16, .19, .21))
+    def fr(m): [lamp2(m, s * .52, -1.655, .74, .24, .18) for s in (-1, 1)]; grille(m, -1.675, .74, .62, .09, 2); bumper(m, .70, -1.68, .45, .08, (.55, .55, .56)); [m.box('vc', .08, .05, .2, s * .86, -1.28, 1.25, tint=BK).tube('vc', [(s * .74, -1.3, 1.2), (s * .86, -1.3, 1.25)], .012, 4, BK) for s in (-1, 1)]; m.quad('glass2', (.56, -.425, 1.15), (-.56, -.435, 1.15), (-.54, -.435, 1.6), (.54, -.435, 1.6), (.16, .19, .21))
     def bk(m):
         m.box('carbody', 1.42, 2.02, .05, 0, .66, .66); 
         for s in (-1, 1): m.box('carbody', .035, 2.02, .29, s * .71, .66, .82); [m.box('carbody', .05, .04, .27, s * .735, y, .81, tint=(.9, .9, .9)) for y in (-.2, .4, 1.0, 1.55)]
         m.box('carbody', 1.42, .035, .29, 0, 1.67, .82); m.tube('vc', [(-.68, -.34, .68), (-.68, -.34, 1.72), (.68, -.34, 1.72), (.68, -.34, .68)], .02, 6, WH).tube('vc', [(-.68, -.34, 1.3), (.68, -.34, 1.3)], .016, 5, WH); [m.box('gloss', .2, .03, .09, s * .56, 1.70, .55, tint=(.75, .1, .05)) for s in (-1, 1)]
-    out.append(car('keitora', 3.36, .74, 1.77, st, (-1.16, .98), .27, g, fr, bk))
+    out.append(car('keitora', 3.36, .74, 1.77, st, (-1.16, .98), .27, g, fr, bk, ((-.84, (-.33, .33), .5),), (-1.28, -.50), (.28, .28, .29)))
     # 路線バス
     st = [(-4.45, 1.0, 1.06, .42, 1.25, 1.3, .98), (-4.40, 1.08, 1.13, .38, 1.28, 1.34, 1.02), (-4.22, 1.1, 1.15, .36, 1.3, 2.82, .98), (-4.0, 1.1, 1.15, .36, 1.3, 2.95, .98)] + [(y, 1.1, 1.15, .36, 1.3, 2.98, .98) for x in (-2.9, -1.7, -.5, .7, 1.9, 3.1) for y in (x - .07, x + .07)] + [(4.1, 1.1, 1.15, .36, 1.3, 2.97, .98), (4.32, 1.09, 1.14, .38, 1.3, 2.9, .97), (4.42, 1.05, 1.1, .45, 1.28, 1.6, .95)]
     def g(i, j):
         if (i == 1 and j >= 5) or (j == 4 and i >= 3 and i % 2 == 1 and i < 16) or (i == 17 and j >= 5): return True
         return ('carbody', (.96, .94, .86)) if j not in (1, 2) else ('carbody', (.80, .20, .16)) if j == 2 else ('carbody', (.16, .30, .55))
-    def fr(m): [lamp2(m, s * .82, -4.43, .82, .26, .26) for s in (-1, 1)]; m.quad('sign2', (-.7, -4.30, 2.50), (.7, -4.30, 2.50), (.7, -4.22, 2.86), (-.7, -4.22, 2.86), uv=U2['busdest']).box('vc', 2.2, .08, .22, 0, -4.44, .5, tint=(.75, .75, .74)); [m.tube('vc', [(s * 1.1, -4.3, 2.6), (s * 1.3, -4.55, 2.5), (s * 1.3, -4.55, 2.2)], .018, 5, BK).box('vc', .16, .06, .34, s * 1.3, -4.55, 2.1, tint=BK) for s in (-1, 1)]; [m.quad('sign2', *(((s * 1.156, s * 1.0, .72), (s * 1.156, s * -1.0, .72), (s * 1.156, s * -1.0, 1.12), (s * 1.156, s * 1.0, 1.12)) if s < 0 else ((1.156, -1.0, .72), (1.156, 1.0, .72), (1.156, 1.0, 1.12), (1.156, -1.0, 1.12))), uv=U2['busname']) for s in (-1, 1)]; m.box('vc', .03, .95, 1.95, -1.15, -3.4, 1.45, tint=(.3, .33, .35)).box('glass2', .04, .8, 1.6, -1.15, -3.4, 1.5, tint=(.16, .19, .21))
+    def fr(m): [lamp2(m, s * .82, -4.43, .82, .26, .26) for s in (-1, 1)]; m.quad('sign2', (-.7, -4.30, 2.50), (.7, -4.30, 2.50), (.7, -4.22, 2.86), (-.7, -4.22, 2.86), uv=U2['busdest']).box('vc', 2.2, .08, .22, 0, -4.44, .5, tint=(.75, .75, .74)); [m.tube('vc', [(s * 1.1, -4.3, 2.6), (s * 1.3, -4.55, 2.5), (s * 1.3, -4.55, 2.2)], .018, 5, BK).box('vc', .16, .06, .34, s * 1.3, -4.55, 2.1, tint=BK) for s in (-1, 1)]; [m.quad('sign2', *(((s * 1.156, s * 1.0, .72), (s * 1.156, s * -1.0, .72), (s * 1.156, s * -1.0, 1.12), (s * 1.156, s * 1.0, 1.12)) if s < 0 else ((1.156, -1.0, .72), (1.156, 1.0, .72), (1.156, 1.0, 1.12), (1.156, -1.0, 1.12))), uv=U2['busname']) for s in (-1, 1)]; m.box('vc', .03, .95, 1.95, -1.15, -3.4, 1.45, tint=(.3, .33, .35)).box('glass2', .04, .8, 1.6, -1.15, -3.4, 1.5, tint=(.16, .19, .21)); [m.tube('vc', [(x, -3.9, 2.62), (x, 4.0, 2.62)], .018, 5, (.8, .8, .8)) for x in (-.35, .35)]; [m.tube('vc', [(x, y, 2.6), (x, y, .6)], .018, 5, (.95, .75, .2)) for x in (-.35, .35) for y in (-2.3, .1, 2.5)]
     def bk(m): [m.ball('gloss', .5, s * .9, 4.40, .95, 10, (.75, .07, .05), sx=.2, sy=.1, sz=.2) for s in (-1, 1)]; m.box('vc', 2.2, .08, .2, 0, 4.42, .5, tint=(.75, .75, .74))
-    out.append(car('bus', 8.9, 1.15, 3.0, st, (-2.75, 2.35), .46, g, fr, bk)); return out
+    out.append(car('bus', 8.9, 1.15, 3.0, st, (-2.75, 2.35), .46, g, fr, bk, [(-3.3, (-.62,), .55)] + [(-1.9 + i * .82, (-.72, .72), .72) for i in range(7)] + [(4.0, (0,), 2.0)], (), (.16, .28, .50))); return out
 def tractor():
     m = Model('tractor'); red = (.80, .14, .10); loft(m, [(-1.35, .2, .24, .62, .95, .98, .18), (-1.30, .24, .28, .58, 1.02, 1.06, .22), (-.9, .26, .30, .56, 1.08, 1.14, .24), (-.1, .28, .32, .56, 1.12, 1.18, .26), (-.05, .26, .30, .58, 1.10, 1.14, .24)], 'gloss', tint=red); m.box('vc', .42, 1.6, .3, 0, -.2, .55, tint=DG); [lamp2(m, s * .15, -1.33, .92, .12, .12) for s in (-1, 1)]; m.box('vc', .4, .02, .3, 0, -1.36, .74, tint=BK)
     for s in (-1, 1):
@@ -166,7 +210,7 @@ def ufos():
         for i in range(n): a = 2 * PI * i / n; s = rr.uniform(.4, 1.4); m.box('hull', rr.uniform(1.2, 3), rr.uniform(1, 2.4), s, math.cos(a) * r0, math.sin(a) * r0, z0 + (-.2 if z0 < 0 else .2), rz=a, tint=tuple(np.array((.5, .53, .56)) * rr.uniform(.7, 1.15)))
     [m.ball('glow', .75, math.cos(a) * 38.4, math.sin(a) * 38.4, -.55, 8, (1, .85, .5) if i % 2 else (.5, .9, 1), sz=.6) for i, a in enumerate(np.arange(36) * PI / 18)]; m.lathe('glow', [(0, -5.05), (6, -5.05), (6.2, -4.9)], 32, tint=(.6, 1, .85)); [m.tube('glow', [(math.cos(a) * 10.5, math.sin(a) * 10.5, -4.1), (math.cos(a) * 23.5, math.sin(a) * 23.5, -2.75)], .22, 5, (.5, .85, 1)) for a in np.arange(12) * PI / 6]; out.append(m)
     m = Model('raygun'); m.lathe('gloss', [(.03, 0), (.05, .1), (.03, .25), (.02, .4), (.045, .42), (0, .44)], 10, tint=(.75, .3, .75)).box('gloss', .03, .06, .12, 0, .05, .04, tint=DG); out.append(m); return out
-G = dict(cars=cars, tractor=tractor, gas=gasstand, shokudo=shokudo, nobori=nobori, tower=firetower, firehouse=firehouse, choku=chokubai, misc=misc, dev=devices, ufo=ufos)
+G = dict(tractor=tractor, gas=gasstand, shokudo=shokudo, nobori=nobori, tower=firetower, firehouse=firehouse, choku=chokubai, misc=misc, dev=devices, ufo=ufos)
 if __name__ == '__main__':
     reset(); only = [a for a in sys.argv[1:]]; ms = []
     for k, f in G.items():

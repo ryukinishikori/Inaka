@@ -1,7 +1,7 @@
 """町の建物・鉄道・車・武器 → assets/models4.glb   （道具は models.py / models2.py のものを使う）"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from models import *
-from models2 import sm, loft, car, lamp2, wheel, BK, DG, GY, WH
+from models2 import sm, loft, car, cabin, seam, wipers, mirror, grille, bumper, tail, lamp2, wheel, BK, DG, GY, WH
 import signs3; U3 = signs3.UV
 SCALE['clean'] = 3; SCALE['roof'] = 1.8; SCALE['gravel2'] = 1.5; IV, CR, AL = (1.0, .97, .9), (.93, .9, .82), (.82, .85, .88)
 def face(m, x, y, a): m.push(x, y, 0, 0, 0, a)                     # 壁の正面(-y)を a だけ回す
@@ -207,15 +207,15 @@ def cars2():
     out = []
     st = [(-2.2, .70, .78, .22, .52, .56, .5), (-2.1, .80, .88, .18, .58, .64, .7), (-1.7, .84, .92, .16, .70, .76, .76), (-.72, .86, .93, .16, .80, .88, .74), (-.58, .86, .93, .16, .82, .92, .70), (.22, .86, .93, .16, .84, 1.14, .54), (.42, .86, .93, .16, .84, 1.16, .54), (.72, .86, .93, .16, .85, 1.15, .54), (1.5, .86, .94, .16, .86, .96, .62), (2.0, .84, .92, .18, .84, .90, .66), (2.14, .78, .86, .26, .74, .80, .6)]
     def g(i, j): return (i == 4 and j >= 5) or (j == 4 and i in (4, 5, 6)) or (i == 7 and j >= 5)
-    def fr(m): [lamp2(m, s * .6, -2.1, .58, .36, .1) for s in (-1, 1)]; m.box('vc', 1.3, .04, .14, 0, -2.18, .36, tint=(.08, .08, .09), seg=9); [m.ball('carbody', .1, s * 1.0, -.4, .96, 8, sx=.9, sy=.7) for s in (-1, 1)]; m.box('vc', .3, 3.4, .012, 0, -.2, 1.0, tint=(.95, .95, .95), seg=9) if False else None
-    def bk(m): [m.box('glow', .42, .05, .07, s * .5, 2.13, .72, tint=(.9, .06, .05), seg=9) for s in (-1, 1)]; m.box('carbody', 1.7, .32, .04, 0, 2.0, 1.14, tint=WHITE, seg=9); [m.box('vc', .05, .2, .22, s * .6, 2.0, 1.02, tint=BK, seg=9).cyl('chrome', .06, .16, s * .5, 2.18, .3, 8, tint=(.8, .8, .8), rx=PI / 2) for s in (-1, 1)]
-    out.append(car('sports', 4.3, .93, 1.16, st, (-1.36, 1.34), .32, g, fr, bk))
+    def fr(m): [lamp2(m, s * .6, -2.1, .58, .36, .1) for s in (-1, 1)]; bumper(m, .84, -2.16, .34, .07); m.box('vc', 1.1, .05, .12, 0, -2.22, .36, tint=(.05, .05, .055), seg=9, k=0); [m.box('vc', .34, .05, .1, s * .62, -2.19, .34, tint=(.04, .04, .045), seg=9, k=0) for s in (-1, 1)]; mirror(m, 1.02, -.36, .97)
+    def bk(m): m.box('vc', 1.5, .04, .15, 0, 2.11, .70, tint=(.045, .045, .05), seg=9, k=0); [m.lathe('glow', [(.062, 0), (.03, .012), (0, .012)], 12, s * x, 2.135, .70, rx=-PI / 2, tint=(.85, .05, .04)) for s in (-1, 1) for x in (.44, .62)]; bumper(m, .84, 2.13, .40, .08); m.box('carbody', 1.7, .32, .04, 0, 2.0, 1.14, tint=WHITE, seg=9); [m.box('vc', .05, .2, .22, s * .6, 2.0, 1.02, tint=BK, seg=9).cyl('chrome', .06, .16, s * .5, 2.18, .3, 8, tint=(.8, .8, .8), rx=PI / 2) for s in (-1, 1)]
+    out.append(car('sports', 4.3, .93, 1.16, st, (-1.36, 1.34), .32, g, fr, bk, ((.46, (-.38, .38), .5),), (-.52, .74), (.42, .10, .09)))
     st = [(-2.2, .68, .76, .30, .86, .90, .6), (-2.12, .78, .84, .26, .96, 1.04, .7), (-1.7, .82, .88, .24, 1.04, 1.14, .74), (-1.55, .83, .88, .24, 1.06, 1.22, .74), (-.75, .83, .88, .24, 1.08, 1.78, .70), (-.55, .83, .88, .24, 1.08, 1.84, .71), (.3, .83, .88, .24, 1.08, 1.87, .71), (.42, .83, .88, .24, 1.08, 1.87, .71), (1.5, .83, .88, .24, 1.08, 1.85, .71), (1.62, .83, .88, .24, 1.08, 1.84, .71), (2.06, .82, .87, .26, 1.08, 1.76, .68), (2.2, .78, .84, .34, 1.0, 1.1, .64)]
     def g(i, j): return (i == 3 and j >= 5) or (j == 4 and i in (4, 5, 7, 9)) or (i == 10 and j >= 5)
-    def fr(m): [lamp2(m, s * .6, -2.15, .84, .34, .16) for s in (-1, 1)]; m.box('chrome', .95, .03, .16, 0, -2.2, .72, tint=(.5, .5, .52), seg=9).box('vc', 1.5, .04, .1, 0, -2.18, .4, tint=(.15, .15, .16), seg=9); [m.ball('carbody', .13, s * .98, -1.15, 1.2, 8, sx=.8, sy=.6) for s in (-1, 1)]
-    def bk(m): [m.box('gloss', .12, .05, .5, s * .74, 2.15, 1.2, tint=(.75, .07, .05), seg=9) for s in (-1, 1)]; m.box('vc', 1.5, .05, .12, 0, 2.2, .42, tint=(.2, .2, .2), seg=9)
-    out.append(car('van', 4.4, .88, 1.87, st, (-1.38, 1.4), .32, g, fr, bk))
-    m = Model('delivery'); st = [(-2.9, .9, .96, .45, 1.2, 1.24, .8), (-2.84, .95, 1.0, .4, 1.3, 1.42, .84), (-2.5, .97, 1.02, .38, 1.34, 2.2, .86), (-2.3, .97, 1.02, .38, 1.34, 2.3, .86), (-1.5, .97, 1.02, .38, 1.34, 2.3, .86), (-1.4, .96, 1.0, .38, 1.34, 2.26, .84)]; loft(m, st, 'carbody', lambda i, j: (i == 1 and j >= 5) or (j == 4 and i in (2, 3))); m.box('clean', 2.1, 4.2, 2.1, 0, .9, 1.85, tint=(.97, .97, .96), seg=3).box('vc', 1.6, 4.6, .2, 0, .6, .62, tint=(.15, .15, .16), seg=9)
+    def fr(m): [lamp2(m, s * .6, -2.15, .84, .34, .16) for s in (-1, 1)]; grille(m, -2.2, .72, .9, .2, 4); bumper(m, .82, -2.19, .44, .09); mirror(m, .99, -1.12, 1.24)
+    def bk(m): tail(m, .765, 2.17, .86, .11, .38); bumper(m, .82, 2.19, .44, .09); m.box('chrome', .5, .03, .04, 0, 2.2, .86, tint=(.75, .75, .76), seg=9)
+    out.append(car('van', 4.4, .88, 1.87, st, (-1.38, 1.4), .32, g, fr, bk, ((-.42, (-.40, .40), .52), (.50, (-.40, .40), .52), (1.34, (0,), 1.4)), (-.95, .08, 1.18), (.26, .25, .27)))
+    m = Model('delivery'); st = [(-2.9, .9, .96, .45, 1.2, 1.24, .8), (-2.84, .95, 1.0, .4, 1.3, 1.42, .84), (-2.5, .97, 1.02, .38, 1.34, 2.2, .86), (-2.3, .97, 1.02, .38, 1.34, 2.3, .86), (-1.5, .97, 1.02, .38, 1.34, 2.3, .86), (-1.4, .96, 1.0, .38, 1.34, 2.26, .84)]; gl = lambda i, j: (i == 1 and j >= 5) or (j == 4 and i in (2, 3)); loft(m, st, 'carbody', gl); cabin(m, st, gl, ((-2.0, (-.55, .55), .55),), (.28, .29, .31)); seam(m, st, (-2.45, -1.52)); wipers(m, st, 1); mirror(m, 1.16, -2.5, 1.62); grille(m, -2.93, .80, .9, .2, 3); bumper(m, .96, -2.92, .50, .09, (.6, .6, .61)); m.box('clean', 2.1, 4.2, 2.1, 0, .9, 1.85, tint=(.97, .97, .96), seg=3).box('vc', 1.6, 4.6, .2, 0, .6, .62, tint=(.15, .15, .16), seg=9)
     for s in (-1, 1): face(m, s * 1.062, .9, s * PI / 2); sign(m, 'truck', 0, 0, 1.5, 3.4, .8); m.pop(); [wheel(m, s * .86, y, .38, .24) for y in (-2.1, 1.9)]; lamp2(m, s * .7, -2.86, .9, .3, .2); m.box('gloss', .25, .04, .14, s * .8, 3.02, .75, tint=(.75, .07, .05), seg=9)
     out.append(m); return out
 # ================= 武器 =================
@@ -237,7 +237,7 @@ def arms():
     m = M('w_bat'); m.lathe('gloss', [(0, -.16), (.03, -.15), (.022, -.12), (.022, .2), (.045, .5), (.05, .72), (.03, .8), (0, .81)], 12, tint=(.88, .66, .36)); [m.lathe('glow', [(.0515, z), (.0515, z + .03)], 12, tint=(.4, .95, 1)) for z in (.5, .58, .66)]; m.cyl('vc', .026, .2, 0, 0, 0, 8, tint=(.1, .3, .7))
     m = M('w_gun'); m.cyl('hull', .05, .36, 0, 0, .3, 12, tint=(.95, .5, .15)).lathe('glow', [(.03, .47), (.065, .5), (.03, .53)], 12, tint=(.4, .95, 1)).ball('glassufo', .075, 0, -.02, .1, 10, (.4, .9, .9)).box('hull', .05, .08, .18, 0, .07, .02, .4, tint=(.2, .45, .75), seg=9).box('hull', .07, .1, .2, 0, 0, .1, tint=(.95, .9, .85), seg=9)
     m = M('suit'); [(m.box('hull', .17, .2, .34, s * .15, 0, -.35, tint=(.8, .62, .12), seg=9), m.box('glow', .06, .01, .12, s * .15, -.105, -.3, tint=(1, .55, .1), seg=9)) for s in (-1, 1)]; return out
-G = dict(houses=houses, school=school, gym=gym, pool2=pool2, superm=superm, hall=hall, conb=conb, station=station, carshop=carshop, ware=ware, truss=truss, tower=tower, railway=railway, train=train, street=street, cars2=cars2, arms=arms)
+G = dict(houses=houses, school=school, gym=gym, pool2=pool2, superm=superm, hall=hall, conb=conb, station=station, carshop=carshop, ware=ware, truss=truss, tower=tower, railway=railway, train=train, street=street, arms=arms)
 GLOWY = ('w_', 'suit', 'train', 'gatelamp', 'goal', 'bignet', 'fence')
 def preview(ms, path, n=6, px=320, el=.35, az=.55):
     s = bpy.context.scene; sun(3.4, (.8, .25, .5), .05); s.world.node_tree.nodes['Background'].inputs[0].default_value = (.6, .7, .85, 1); ims = []

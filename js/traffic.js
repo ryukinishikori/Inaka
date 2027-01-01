@@ -5,7 +5,7 @@ import { heightAt, railY, railZ, RAIL, PLACE } from './terrain.js';
 import { ROADS } from './map.js';
 import { walking } from './crowd.js';
 import { addBox, surfaceAt } from './physics.js';
-import { player, DRIVE, warpTo, cam } from './player.js';
+import { player, DRIVE, SEAT, warpTo, cam } from './player.js';
 import { props, CAR } from './world.js';
 import { time } from './daynight.js';
 import { arena } from './foes.js';
@@ -167,6 +167,16 @@ export function makeCar(kind, color) {
   g.userData.beam = b;
   return g;
 }
+// 道を ゆく 車には、運転する 人を のせる
+function town(kind, color) {
+  const g = makeCar(kind, color),
+    d = model('driver', g),
+    [x, y, z] = SEAT[kind];
+  d.position.set(x, y, z);
+  d.scale.setScalar(kind === 'sedan' ? 0.84 : 0.95);
+  d.traverse(o => (o.castShadow = false));
+  return g;
+}
 // 道をつないだ路線。左がわを走る
 const id = n => ROADS.findIndex(r => r.name === n),
   L = n => ROADS[typeof n === 'number' ? n : id(n)].line,
@@ -212,7 +222,7 @@ function buildCars() {
     ['van', 'green', 1, 200, 11, 4.4],
     ['delivery', 'white', 6, 160, 10, 6]
   ]) {
-    const c = { kind, g: makeCar(kind, color), r, d, v, max: v, len, stop: 0, wait: 0, done: false, x: 0, z: 0, a: 0 };
+    const c = { kind, g: town(kind, color), r, d, v, max: v, len, stop: 0, wait: 0, done: false, x: 0, z: 0, a: 0 };
     c.a = undefined;
     cars.push(c);
   }
@@ -230,7 +240,7 @@ export function moreCars(n) {
       r = [0, 2, 3, 5, 1, 4][(cars.length + i) % 6],
       c = {
         kind,
-        g: makeCar(kind, pick(COL)),
+        g: town(kind, pick(COL)),
         r,
         d: 40 + ((cars.length * 73) % 260),
         v,

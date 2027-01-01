@@ -2,10 +2,10 @@
 import * as THREE from './three.js';
 import { farMat, cloudMats, lights } from './world.js';
 import { cityNight } from './citytex.js';
-import { MAT, CAST, wind } from './assets.js';
+import { MAT, CAST, wind, nightWin } from './assets.js';
 import { sky } from './ground.js';
 import { look } from './post.js';
-import { riverX, pondR, POND, waterAt, heightAt, clamp, smooth, rnd } from './terrain.js';
+import { PLACE, riverX, pondR, POND, waterAt, heightAt, clamp, smooth, rnd } from './terrain.js';
 
 export const DAY = 600; // 1日の長さ（秒）
 // 経過秒 → ゲーム内の時刻。朝8時から始まり、昼が長く、夜は短め
@@ -239,6 +239,59 @@ export function buildSky(s, sunLight, hemiLight) {
   scene.add(pools);
 }
 
+/* ---------- 夜の 窓あかり：店は 閉店で 消え、学校は 先生が 帰ると まっ暗、家は 1けんずつ 寝て いく ---------- */
+// [x, z, 半分の はば, 半分の おくゆき, あかりを 消す 時刻, のこって いる 人の 窓の わりあい, その人が 帰る 時刻]
+const P_ = PLACE,
+  ZONES = [
+    [P_.school.x, P_.school.z, 39, 9, 18, 0.1, 20.2],
+    [P_.gym.x, P_.gym.z, 15, 17, 20.5, 0, 0],
+    [P_.super.x, P_.super.z, 28, 13, 21, 0.12, 22],
+    [P_.hall.x, P_.hall.z, 20, 10, 18, 0.16, 20.5],
+    [P_.cars.x, P_.cars.z, 17, 9, 19.5, 0, 0],
+    [P_.clubhouse.x, P_.clubhouse.z, 9, 10, 19, 0, 0],
+    [P_.gas.x, P_.gas.z + 2, 12, 9, 21, 0, 0],
+    [20, -23.5, 5.4, 5, 19.5, 0.35, 22.5], // 駄菓子屋（おくで くらして いる）
+    [40, -23.5, 6.6, 5, 21, 0.3, 23],
+    [P_.station.x, P_.station.z, 9, 6, 23.5, 0, 0]
+  ],
+  HOMES = [
+    [18, 0.55],
+    [19, 0.85],
+    [21, 0.8],
+    [22, 0.55],
+    [23, 0.3],
+    [24, 0.14],
+    [25, 0.05],
+    [28, 0.05],
+    [29, 0.3]
+  ];
+export const homeLit = h => {
+  const i = HOMES.findIndex(q => q[0] >= h);
+  if (i <= 0) return i ? 0.3 : HOMES[0][1];
+  const [a, u] = HOMES[i - 1],
+    [b, v] = HOMES[i];
+  return u + ((v - u) * (h - a)) / (b - a);
+};
+export const zoneLit = (i, h) => (h < ZONES[i][4] ? 1 : h < ZONES[i][6] ? ZONES[i][5] : 0);
+let zoneK = '';
+function windows(h, raid) {
+  const on = ZONES.map((z, i) => zoneLit(i, h)),
+    k = on.join();
+  nightWin.hm.value = raid ? 1 : homeLit(h);
+  if (k === zoneK) return;
+  if (!zoneK) ZONES.forEach((z, i) => nightWin.zr.value[i].set(z[0], z[1], z[2], z[3]));
+  zoneK = k;
+  nightWin.zo.value = on;
+  // 店さきの あかりと、地面を 照らす 丸も いっしょに 消す
+  const S = glow.geometry.attributes.size;
+  lights.forEach((l, i) => {
+    const j = ZONES.findIndex(z => Math.abs(l.x - z[0]) < z[2] && Math.abs(l.z - z[1]) < z[3] + 3),
+      b = j < 0 || on[j] >= 1 ? 1 : 0;
+    S.setX(i, l.size * b);
+    pools.setColorAt(i, cA.set(b ? l.color : 0));
+  });
+  S.needsUpdate = pools.instanceColor.needsUpdate = true;
+}
 let more = null,
   lit = () => {};
 export const cityLights = L => lit(L); // 町づくりで ふえた 明かり
@@ -408,6 +461,12 @@ export function updateTime(dt, now, player, camera, height) {
   MAT.glass.emissiveIntensity = lamp * 0.75;
   MAT.glowbox.emissiveIntensity = lamp * 2.2;
   MAT.vending.emissiveIntensity = 0.2 + lamp * 1.1;
+  if (inn) {
+    // 窓の 外の 明るさ：昼は 空の 色、夕方は オレンジ、夜は こん色
+    const n = smooth(17.8, 19.4, h) * (1 - smooth(28.2, 29, h)),
+      e = smooth(16.4, 18, h) * (1 - smooth(18.4, 19.4, h));
+    MAT.winsky.color.setRGB(1 - n * 0.93 + e * 0.12, 1 - n * 0.9 - e * 0.28, 1 - n * 0.8 - e * 0.5);
+  }
   for (const n of CAST) MAT['p_' + n].emissiveIntensity = Math.max(0.25, sky.amb.value);
   for (const n of ['carbody', 'glass2', 'hull', 'glassufo', 'glass'])
     MAT[n].reflectivity = MAT[n].userData.r * sky.amb.value;
@@ -416,7 +475,8 @@ export function updateTime(dt, now, player, camera, height) {
     more.material.uniforms.h.value = height;
     more.visible = lamp > 0.01 && !inn;
   }
-  cityNight(lamp, sky.amb.value);
+  windows(h, K > 0.3);
+  cityNight(lamp * (K > 0.3 ? 1 : 0.25 + 0.75 * Math.min(1, homeLit(h) * 1.2)), sky.amb.value);
   glow.material.uniforms.amt.value = lamp;
   glow.visible = pools.visible = lamp > 0.01 && !inn;
   pools.material.color.setScalar(lamp * 0.11);

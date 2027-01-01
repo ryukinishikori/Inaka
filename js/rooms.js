@@ -51,7 +51,7 @@ export function buildRooms(scene) {
     r.g.traverse(m => {
       if (m.isMesh) {
         m.castShadow = false;
-        oneSide(m, r.x, W / 2, D / 2);
+        oneSide(m, r.x, W / 2, D / 2, d.h);
       }
     });
     for (const s of [-1, 1]) {
@@ -63,7 +63,7 @@ export function buildRooms(scene) {
   });
 }
 // 壁ぎわの 面は、内がわだけを残す（外から のぞくカメラの じゃまを しない）
-function oneSide(m, X, hw, hd) {
+function oneSide(m, X, hw, hd, top) {
   const g = m.geometry,
     I = g.index,
     P = g.attributes.position;
@@ -82,7 +82,13 @@ function oneSide(m, X, hw, hd) {
       if (a(q => q.z * s > hd - T) && n.z * s > -0.5) bad = true;
       if (a(q => (q.x - X) * s > hw - T) && n.x * s > -0.5) bad = true;
     }
-    if (!bad || a(q => q.y < 0.02)) out.push(I.getX(i), I.getX(i + 1), I.getX(i + 2));
+    // 壁の 内がわの 面・ゆか・天じょうは、部屋の 外へ のばした ところも のこす
+    for (const s of [-1, 1]) {
+      if (n.z * s < -0.9 && a(q => Math.abs(q.z * s - hd) < 0.08)) bad = false;
+      if (n.x * s < -0.9 && a(q => Math.abs((q.x - X) * s - hw) < 0.08)) bad = false;
+    }
+    if (!bad || a(q => q.y < 0.02) || (n.y < -0.9 && a(q => q.y > top - 0.06)))
+      out.push(I.getX(i), I.getX(i + 1), I.getX(i + 2));
   }
   g.setIndex(out);
 }
@@ -106,6 +112,7 @@ export function fade(f, dark = true) {
 export function setRoom(k) {
   if (room.key) ROOMS[room.key].g.visible = false;
   room.key = k;
+  player.roof = (k && ROOMS[k].d.h) || 99; // カメラは 天じょうより 下に
   if (k) ROOMS[k].g.visible = true;
 }
 export function goIn(k, spot) {

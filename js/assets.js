@@ -77,6 +77,30 @@ export const unique = m => {
   m.customProgramCacheKey = () => k;
   return m;
 };
+// 夜の 窓あかり。at=建物の 四角 [x, z, 半分の はば, 半分の おくゆき]、on=あかりの ついて いる 窓の わりあい、home=ふつうの 家
+export const nightWin = {
+  zr: { value: Array.from({ length: 10 }, () => new THREE.Vector4(9e5, 9e5, 0, 0)) },
+  zo: { value: new Array(10).fill(1) },
+  hm: { value: 1 }
+};
+// 窓ごとに つく・消えるを きめる（rest=どの 建物でも ない ところの わりあい）
+function litWin(s, rest) {
+  Object.assign(s.uniforms, nightWin);
+  s.vertexShader =
+    'uniform vec4 zr[10]; uniform float zo[10],hm; varying float lf; varying vec3 lw;\n' +
+    s.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      lw=(modelMatrix*vec4(position,1.)).xyz; lf=${rest}; for(int i=0;i<10;i++) if(abs(lw.x-zr[i].x)<zr[i].z&&abs(lw.z-zr[i].y)<zr[i].w) lf=zo[i];`
+    );
+  s.fragmentShader =
+    'varying float lf; varying vec3 lw;\n' +
+    s.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      { vec3 q=floor(lw/vec3(3.1,2.75,3.1)+vec3(.37,.12,.61)); float k=fract(sin(dot(q,vec3(12.9898,39.346,78.233)))*43758.5453); totalEmissiveRadiance*=step(k,lf*1.001-.0005); }`
+    );
+}
 // 葉っぱ用：裏も表と同じ明るさ、風のゆれ、遠くで消えすぎない透明処理
 export function foliage(m, { sway = 0, height = 'position.y', size = 512, fill = 0.22 } = {}) {
   unique(m);
@@ -142,7 +166,7 @@ export function captureEnv(renderer, scene, x, y, z) {
   scene.add(c);
   c.update(renderer, scene);
   scene.remove(c);
-  for (const n of ['carbody', 'glass2', 'hull', 'glassufo', 'glass', 'cityG']) MAT[n].envMap = rt.texture;
+  for (const n of ['carbody', 'glass2', 'carglass', 'hull', 'glassufo', 'glass', 'cityG']) MAT[n].envMap = rt.texture;
 }
 const L = o => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
 const P = o => new THREE.MeshPhongMaterial({ vertexColors: true, ...o });
@@ -215,7 +239,8 @@ export function loadAssets(progress) {
   MAT.asphalt = L({ map: TEX.asphalt, normalMap: TEX.asphalt_n, ...N(0.8) });
   MAT.sign = L({ map: tex('sign') });
   MAT.vending = L({ map: tex('vending'), emissive: 0xffffff, emissiveMap: TEX.vending, emissiveIntensity: 0.25 });
-  MAT.shoji = L({ emissive: 0xffa448, emissiveIntensity: 0 });
+  MAT.shoji = unique(L({ emissive: 0xffa448, emissiveIntensity: 0 }));
+  MAT.shoji.onBeforeCompile = s => litWin(s, 'hm');
   const env = skyCube();
   MAT.glass = unique(
     P({
@@ -229,6 +254,7 @@ export function loadAssets(progress) {
     })
   );
   MAT.glass.onBeforeCompile = s => {
+    litWin(s, 'hm');
     // 窓のおく：カーテン・障子・うす暗い部屋
     s.vertexShader =
       'varying vec3 gw,gn;\n' +
@@ -246,7 +272,8 @@ export function loadAssets(progress) {
         vec3 dark=vec3(.055,.06,.06)*(.7+.6*hh(floor(c*2.3)+floor(gw.y*1.7)*13.)); diffuseColor.rgb=mix(dark,cc*fold*.72,cur*.92)*(.5+diffuseColor.g); }`
       );
   };
-  MAT.glowbox = L({ emissive: 0xffc070, emissiveIntensity: 0 });
+  MAT.glowbox = unique(L({ emissive: 0xffc070, emissiveIntensity: 0 }));
+  MAT.glowbox.onBeforeCompile = s => litWin(s, '1.');
   MAT.vc = L();
   MAT.skin = L();
   MAT.cloth = L({ side: THREE.DoubleSide });
@@ -270,6 +297,24 @@ export function loadAssets(progress) {
   MAT.flag.alphaTest = 0;
   MAT.carbody = P({ specular: 0x888888, shininess: 110, envMap: env, combine: THREE.MixOperation, reflectivity: 0.2 });
   MAT.glass2 = P({ specular: 0xffffff, shininess: 140, envMap: env, combine: THREE.MixOperation, reflectivity: 0.5 });
+  // 車の 窓：中の 座席が すけて 見える。ななめから 見るほど、空が うつる
+  MAT.carglass = P({
+    transparent: true,
+    opacity: 0.5,
+    depthWrite: false,
+    specular: 0xffffff,
+    shininess: 160,
+    envMap: env,
+    combine: THREE.MixOperation,
+    reflectivity: 0.42
+  });
+  unique(MAT.carglass).onBeforeCompile = s => {
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <envmap_fragment>',
+      `diffuseColor.a=mix(diffuseColor.a,.94,pow(1.-min(1.,abs(dot(normalize(normal),normalize(vViewPosition)))),3.));
+      #include <envmap_fragment>`
+    );
+  };
   MAT.hull = P({ specular: 0x99aabb, shininess: 60, envMap: env, combine: THREE.MixOperation, reflectivity: 0.18 });
   MAT.glassufo = P({
     transparent: true,
@@ -282,7 +327,9 @@ export function loadAssets(progress) {
     reflectivity: 0.3
   });
   MAT.glow = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
-  for (const n of ['carbody', 'glass2', 'hull', 'glassufo', 'glass']) MAT[n].userData.r = MAT[n].reflectivity;
+  MAT.winsky = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }); // 部屋の 窓の 外（時刻で 色が かわる）
+  for (const n of ['carbody', 'glass2', 'carglass', 'hull', 'glassufo', 'glass'])
+    MAT[n].userData.r = MAT[n].reflectivity;
   const card = n => tex(n, { repeat: false });
   MAT.leaf = foliage(L({ map: card('leaf') }), { sway: 0.008, size: 1024, fill: 0.13 });
   MAT.leaf.color.setRGB(1.12, 1.16, 0.92);
@@ -308,7 +355,7 @@ export function loadAssets(progress) {
   });
   MAT.spine = L({ emissive: 0xffa020, emissiveIntensity: 0, side: THREE.DoubleSide }); // ヤマオロシの 背中の たけのこ
   MAT.teatop = L({ map: TEX.canopy, normalMap: TEX.canopy_n, ...N(1.2) });
-  for (const f of ['models', 'models2', 'models3', 'models4', 'models5', 'models6', 'models7', 'models8'])
+  for (const f of ['models', 'models2', 'models3', 'models4', 'models5', 'models6', 'models7', 'models8', 'models9'])
     track(
       new GLTFLoader().loadAsync(`assets/${f}.glb`).then(g => {
         g.scene.updateMatrixWorld(true);

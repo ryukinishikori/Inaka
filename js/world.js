@@ -972,14 +972,28 @@ function lowCar(name) {
   for (const b of box)
     if (b.z !== undefined)
       for (const s of [-1, 1])
-        for (const [r, w, c] of [
-          [b.r, 0.2, 0.06],
-          [b.r * 0.62, 0.22, 0.55]
+        // タイヤ（黒い 筒）・ホイール（わ と 5本の スポーク）
+        for (const [mat, q, c] of [
+          ['vc', new THREE.CylinderGeometry(b.r, b.r, 0.19, 12).rotateZ(N / 2), 0.06],
+          [
+            'chrome',
+            new THREE.RingGeometry(b.r * 0.58, b.r * 0.7, 14).rotateY((s * N) / 2).translate(s * 0.098, 0, 0),
+            0.6
+          ],
+          ...[0, 1, 2, 3, 4].map(i => [
+            'chrome',
+            new THREE.PlaneGeometry(b.r * 0.15, b.r * 0.62)
+              .translate(0, b.r * 0.3, 0)
+              .rotateZ((i * N * 2) / 5)
+              .rotateY((s * N) / 2)
+              .translate(s * 0.099, 0, 0),
+            0.6
+          ])
         ]) {
-          const q = new THREE.CylinderGeometry(r, r, w, 12).rotateZ(N / 2).translate(s * 0.73, b.r, b.z),
-            n = q.attributes.position.count;
+          q.translate(s * 0.73, b.r, b.z);
+          const n = q.attributes.position.count;
           q.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(c), 3));
-          GEO[k].push({ mat: 'vc', geo: q });
+          GEO[k].push({ mat, geo: q });
         }
   return k;
 }
@@ -1119,13 +1133,87 @@ function houses() {
   }
 }
 /* ---------- 大きな建物・店 ---------- */
+// 校庭の 遊具・花だん・朝礼台（まん中は サッカーと たたかいの ために あける）
+function yard(x, z, w, d) {
+  const E = x + w / 2,
+    W = x - w / 2,
+    S = z + d / 2,
+    B = z - d / 2;
+  for (const q of [-28, -23.4, -18.8, 9, 13.6, 18.2]) {
+    place('y_kadan', SC.x + q, SC.z + 7.9);
+    addBox(SC.x + q, SC.z + 7.9, 4.1, 1.2, 0.3);
+  }
+  for (const q of [-10.6, 24.5]) {
+    place('y_asagao', SC.x + q, SC.z + 7.6);
+    addBox(SC.x + q, SC.z + 7.6, 3.2, 0.5, 0.5);
+  }
+  place('y_stage', x + 1, B - 1.2, N);
+  addBox(x + 1, B - 1.2, 2.4, 1.8, 0.98);
+  place('y_hyaku', W + 3.5, B - 2);
+  addBox(W + 3.5, B - 2, 0.7, 0.7, 1.8);
+  place('y_flags', x + 13, B - 1.6);
+  addBox(x + 13, B - 1.6, 5.4, 0.9, 0.5);
+  for (const [q, r] of [
+    [-26, 0],
+    [-19.5, 0]
+  ]) {
+    place('y_tent', x + q, B + 2.4, N + r);
+    for (const a of [-2.7, 0, 2.7]) for (const c of [-1.8, 1.8]) addCircle(x + q + a, B + 2.4 + c, 0.12, 3);
+    addBox(x + q, B + 1.9, 4.6, 0.7, 0.75);
+  }
+  // 東がわ：遊具
+  place('y_jungle', E - 2.2, B + 4.5, 0, undefined, 1.6);
+  for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) addCircle(E - 2.2 + a * 1.35, B + 4.5 + b * 1.35, 0.3, 2.2);
+  place('y_slide', E - 1.8, B + 14, 0, undefined, 1.35);
+  addBox(E - 1.8, B + 12.8, 0.9, 2, 2.3);
+  place('y_untei', E - 1.6, B + 22, N / 2, undefined, 1.2);
+  for (const s of [-1, 1]) addBox(E - 1.6, B + 22 + s * 2.5, 0.9, 0.35, 2);
+  place('y_bars', E - 1.4, B + 30, N / 2, undefined, 1.15);
+  for (const q of [-3.1, -1, 1, 3.1]) addCircle(E - 1.4, B + 30 + q, 0.12, 1.7);
+  place('y_uni', x + 27, S + 1.5);
+  addBox(x + 27, S + 1.5, 4, 0.5, 0.8);
+  // 西がわ：タイヤとび・バスケット
+  place('y_tires', W + 3.4, z + 8, N / 2, undefined, 1.3);
+  for (let i = 0; i < 6; i++) addBox(W + 3.4, z + 8 + (i - 2.5) * 1.3, 0.95, 0.3, 0.58);
+  for (const q of [-9, 0]) {
+    place('y_hoop', W + 2.6, z + q, N / 2);
+    addCircle(W + 2, z + q, 0.15);
+  }
+  place('y_balls', W + 3, z - 13, 0.3);
+  addBox(W + 3, z - 13, 1.1, 0.8, 0.9);
+  for (const [q, r] of [
+    [-19, -11],
+    [-12, -8.4],
+    [6, 9.6],
+    [21, -6.5],
+    [30.5, 7]
+  ])
+    place('y_ball', x + q, z + r, q);
+  for (let i = 0; i < 4; i++) {
+    place('y_hurdle', x - 8 + i * 4, S - 1.4, N / 2);
+    addBox(x - 8 + i * 4, S - 1.4, 0.2, 1.2, 0.8);
+  }
+  for (const q of [-16, 2, 20]) {
+    place('l_bench', x + q, S + 1.6, N);
+    addBox(x + q, S + 1.6, 1.8, 0.7, 0.5);
+  }
+}
+// 駐車場の 小物（[名前, x, z, 向き, 当たりの はば, おくゆき, 高さ]）
+function litter(L) {
+  for (const [n, x, z, r = 0, w, d, h] of L) {
+    place(n, x, z, r);
+    if (w) addBox(x, z, w, d, h, -99, 99, r);
+  }
+}
 function slots(x0, x1, z, d, full = 0.5, dir = 1) {
+  for (let x = x0; x < x1 - 1; x += 2.6) place('l_stop', x + 1.3, z + dir * 1.95, 0);
   for (let x = x0; x <= x1 + 0.1; x += 2.6) {
     patch('line', x, z, 0.1, d, 0.075, 0, 1);
     if (x < x1 - 1 && rnd() < full) parkCar(x + 1.3, z + rnd(-0.3, 0.3), dir > 0 ? 0 : N);
   }
 }
 function slotsV(x, z0, z1, d, full = 0.5) {
+  for (let z = z0; z < z1 - 1; z += 2.6) place('l_stop', x + 1.95, z + 1.3, N / 2);
   for (let z = z0; z <= z1 + 0.1; z += 2.6) {
     patch('line', x, z, d, 0.1, 0.075, 0, 1);
     if (z < z1 - 1 && rnd() < full) parkCar(x + rnd(-0.3, 0.3), z + 1.3, (N / 2) * (rnd() < 0.5 ? 1 : -1));
@@ -1210,6 +1298,7 @@ function town() {
       addBox(gx, z + d / 2 + 3.2, 0.7, 0.7, 2);
     }
     place('bikes', -58, -72, 0);
+    yard(x, z, w, d);
   }
   slots(GY.x - 14, GY.x + 12, GY.z + 22.5, 4.6, 0.45);
   lamp(
@@ -1230,6 +1319,40 @@ function town() {
     { x: SU.x - 12, y: 3, z: SU.z + 13, size: 15, color: 0xfff0d0, pool: 14 },
     { x: SU.x + 10, y: 3, z: SU.z + 13, size: 15, color: 0xfff0d0, pool: 14 },
     { x: SU.x - 6, y: 5.6, z: SU.z + 11.5, size: 9, color: 0xff6040, pool: 0 }
+  );
+  litter([
+    ['l_carts', SU.x + 16.9, SU.z + 11.8, N / 2, 3.2, 1.3, 1],
+    ['l_cart', SU.x + 4.5, SU.z + 15.6, 0.7, 0.6, 1, 1],
+    ['l_cart', SU.x - 13, SU.z + 23.6, 2.3, 0.6, 1, 1],
+    ['l_gacha', SU.x + 13, SU.z + 11, 0, 1.9, 0.5, 1.3],
+    ['l_ice', SU.x + 5.4, SU.z + 11.1, 0, 1.5, 0.7, 0.9],
+    ['l_bench', SU.x + 0.6, SU.z + 11.1, 0, 1.8, 0.7, 0.5],
+    ['l_bench', SU.x - 10.6, SU.z + 11.1, 0, 1.8, 0.7, 0.5],
+    ['l_boxes', SU.x + 7.6, SU.z - 12, 0.1, 1.3, 1.2, 0.9],
+    ['l_boxes', SU.x + 5.9, SU.z - 12.3, -0.2, 1.3, 1.2, 0.9],
+    ['l_cone', SU.x + 10.2, SU.z - 13.6],
+    ['l_cone', SU.x + 18, SU.z - 13.6],
+    ['l_cone', SU.x + 21.4, SU.z + 15.2],
+    ['l_cone', SU.x + 22.9, SU.z + 15.2],
+    ['l_lamp', SU.x + 5.8, SU.z + 23.6, 0, 0.5, 0.5, 3],
+    ['l_lamp', SU.x + 26.6, SU.z + 23.6, 0, 0.5, 0.5, 3],
+    ['l_lamp', GY.x - 1, GY.z + 25.2, 0, 0.5, 0.5, 3],
+    ['l_lamp', HA.x + 34.5, HA.z + 2, N / 2, 0.5, 0.5, 3],
+    ['l_psign', HA.x + 25, HA.z + 19.5, 0, 0.2, 0.2, 3],
+    ['l_bench', HA.x - 9, HA.z + 8.6, 0, 1.8, 0.7, 0.5],
+    ['l_bench', HA.x + 9, HA.z + 8.6, 0, 1.8, 0.7, 0.5],
+    ['y_kadan', HA.x - 14, HA.z + 8.9, 0, 4.1, 1.2, 0.3],
+    ['y_kadan', HA.x + 14, HA.z + 8.9, 0, 4.1, 1.2, 0.3],
+    ['l_cone', HA.x + 19.5, HA.z + 15.5],
+    ['l_ice', CO.x - 7.4, CO.z + 5.9, 0, 1.5, 0.7, 0.9],
+    ['l_gacha', CO.x + 7.6, CO.z + 5.9, 0, 1.9, 0.5, 1.3],
+    ['l_cone', CO.x - 10.6, CO.z + 5.9],
+    ['l_bench', ST.x + 29.5, ST.z - 8.4, N, 1.8, 0.7, 0.5]
+  ]);
+  lamp(
+    { x: SU.x + 5.8, y: 5.5, z: SU.z + 23.6, size: 10, color: 0xf0f4ff, pool: 11 },
+    { x: SU.x + 26.6, y: 5.5, z: SU.z + 23.6, size: 10, color: 0xf0f4ff, pool: 11 },
+    { x: HA.x + 34.5, y: 5.5, z: HA.z + 2, size: 10, color: 0xf0f4ff, pool: 11 }
   );
   // 役場と公園
   place('hall', HA.x, HA.z, 0);

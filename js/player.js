@@ -145,6 +145,16 @@ export const DRIVE = {
   sports: { name: 'スポーツカー', top: 38, acc: 15, turn: 2.15, len: 4.3, w: 0.93 },
   bus: { name: '路線バス', top: 21, acc: 5.5, turn: 1.5, len: 8, w: 1.2 }
 };
+// 運転席：[右へ, 座面の 高さ, 前へ]
+export const SEAT = {
+  keitora: [-0.33, 0.66, 0.78],
+  keicar: [-0.33, 0.64, -0.04],
+  van: [-0.4, 0.68, 0.36],
+  sedan: [-0.37, 0.54, -0.18],
+  sports: [-0.38, 0.44, -0.5],
+  bus: [-0.62, 0.9, 3.24],
+  delivery: [-0.55, 0.94, 1.94]
+};
 const fv = { x: 0, y: 0, z: 0 };
 function drive(dt, mx, my) {
   const c = player.car,
@@ -373,6 +383,7 @@ export function updatePlayer(dt, camera, active) {
     oz = rz * side,
     up = (C ? 0 : 0.3) * (dist / 4.6) + Math.tan(tilt) * dist;
   camera.position.set(target.x + dx * dist + ox, target.y + dy * dist + 0.15, target.z + dz * dist + oz);
+  if (inn) camera.position.y = Math.min(camera.position.y, (player.roof || 99) - 0.22);
   if (player.shake > 0.004) {
     const t = performance.now() / 1000,
       k = Math.min(0.5, player.shake) * (opt('calm') ? 0.12 : 1);
@@ -530,7 +541,7 @@ function animate(dt) {
     if (A.s === 'spin') player.spinA = (A.t / A.T) * 12.57;
   } else if (player.car) {
     g.set(POSE.drive(t), 20, dt);
-    seat = 0.98;
+    seat = SEAT[player.car.kind]?.[1] + 0.06 || 0.98;
   } else if (player.pose === 'sit') {
     g.set(POSE.sit(t), 14, dt);
     seat = 0.43;
@@ -659,7 +670,10 @@ function animate(dt) {
   g.root.position.z = 0;
   if (player.car) {
     const c = player.car;
-    body.position.set(p.x - Math.sin(c.a) * 0.5, p.y, p.z - Math.cos(c.a) * 0.5);
+    const [r, , f] = SEAT[c.kind] || [0, 0, -0.5],
+      s = Math.sin(c.a),
+      q = Math.cos(c.a);
+    body.position.set(p.x + s * f + q * r, p.y, p.z + q * f - s * r);
   }
   if (player.bike) pedal(dt, v, g);
   else ride.face = player.face;

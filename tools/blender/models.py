@@ -7,6 +7,8 @@ R = np.random.default_rng(11); PI = math.pi
 SCALE = dict(wood=1.0, boards=1.5, plaster=3, thatch=2.0, kawara=1.8, stone=1.5, masonry=2.2, concrete=2.5, tin=1.6, paint=1.2, bark=1.0, dirt=3)
 WHITE = (1, 1, 1)
 
+# 絵を はらない 材質。UV を 0 に そろえると、同じ 頂点が まとまって ファイルが 小さく なる
+PLAIN = {'vc', 'gloss', 'carbody', 'carglass', 'glass2', 'chrome', 'glow', 'winsky', 'glowbox', 'hull', 'glassufo', 'vinyl', 'cloth', 'net'}
 class Model:
     def __init__(s, name): s.name, s.p, s.stack = name, [], [Matrix()]
     def push(s, x=0, y=0, z=0, rx=0, ry=0, rz=0): s.stack.append(s.stack[-1] @ Matrix.Translation((x, y, z)) @ Euler((rx, ry, rz)).to_matrix().to_4x4()); return s
@@ -67,7 +69,7 @@ class Model:
         V, F, UV, C, N, MI, mats, custom = [], [], [], [], [], [], [], False
         for mat, w, uv, t, nn in s.p:
             if mat not in mats: mats.append(mat)
-            F.append(range(len(V), len(V) + len(w))); V += [v[:] for v in w]; UV += uv; C += t; MI.append(mats.index(mat)); fn = (w[1] - w[0]).cross(w[-1] - w[0]).normalized()[:]; N += [n[:] for n in nn] if nn else [fn] * len(w)
+            F.append(range(len(V), len(V) + len(w))); V += [v[:] for v in w]; UV += [(0, 0)] * len(w) if mat in PLAIN else uv; C += t; MI.append(mats.index(mat)); fn = (w[1] - w[0]).cross(w[-1] - w[0]).normalized()[:]; N += [n[:] for n in nn] if nn else [fn] * len(w)
         V = np.array(V); N = np.array(N); ob = mesh(s.name, V, F, np.ones((len(V), 3))); me = ob.data; me.materials.clear()
         for m in mats: me.materials.append(bpy.data.materials.get(m) or bpy.data.materials.new(m))
         me.polygons.foreach_set('material_index', MI); me.polygons.foreach_set('use_smooth', [True] * len(F))
@@ -75,7 +77,7 @@ class Model:
         shade = np.ones(len(V))
         if ao:                              # 半球に光線を飛ばして、すきま・軒下を暗くする
             from mathutils.bvhtree import BVHTree
-            vv = V.tolist(); ff = [list(f) for f, (m, *_) in zip(F, s.p) if m not in ('leaf', 'cedar', 'bamboo', 'sunflower', 'ajisai', 'glass')]
+            vv = V.tolist(); ff = [list(f) for f, (m, *_) in zip(F, s.p) if m not in ('leaf', 'cedar', 'bamboo', 'sunflower', 'ajisai', 'glass', 'carglass')]
             if ground: i = len(vv); vv += [(-60, -60, V[:, 2].min() - .001), (60, -60, V[:, 2].min() - .001), (60, 60, V[:, 2].min() - .001), (-60, 60, V[:, 2].min() - .001)]; ff.append([i, i + 1, i + 2, i + 3])
             t = BVHTree.FromPolygons(vv, ff); n = 28; i = np.arange(n) + .5; ph = np.arccos(np.sqrt(1 - i / n)); th = PI * (1 + 5 ** .5) * i; dirs = np.c_[np.cos(th) * np.sin(ph), np.sin(th) * np.sin(ph), np.cos(ph)]; cache = {}
             fc = np.zeros_like(V)
