@@ -407,6 +407,53 @@ const broken = {
   ]
 };
 
+// 2027年1月より 前の 版の 記録（案内・日にち・せっていが まだ なかった ころ）
+const older = {
+  name: '前の 版の 記録',
+  save: {
+    'natsu-life': {
+      hp: 80,
+      food: 60,
+      yen: 43210,
+      day: 45,
+      wins: 7,
+      graves: [],
+      cars: [],
+      city: { done: ['ginza', 'bank', 'ekimae', 'apart'], broken: [], paid: 45, rob: {} }
+    },
+    'natsu-play': { fun: { sleep: 1 }, game: { kaki: { b: 21, m: 2, n: 3 } }, bugs: { abura: 4 } },
+    'natsu-tut2': '1',
+    'natsu-bgm': '0'
+  },
+  tests: [
+    [
+      'お金・町・メダルが のこり、2回めの 夏の 8月14日に なる',
+      async w => {
+        const r = await w.ev(async () => {
+          const { opt } = await import('./js/options.js'),
+            { dayOf, summer } = await import('./js/store.js'),
+            g = __game;
+          run(3);
+          const text = card();
+          if (text) tapCard();
+          run(1);
+          return [
+            g.life.yen,
+            g.life.city.done.length,
+            g.play.log.game.kaki.m,
+            [dayOf(g.life.day), summer(g.life.day)],
+            opt('bgm'),
+            text
+          ];
+        });
+        assert.deepEqual(r.slice(0, 4), [43210, 4, 2, [14, 2]]);
+        assert.equal(r[4], 0);
+        assert.equal(r[5], '', 'はじめての 案内は 出ない');
+      }
+    ]
+  ]
+};
+
 // ミニゲーム：はじめて、てきとうに さわって、さいごまで 行く
 const games = [0, 1, 2].map(part => ({
   name: `ミニゲーム${part + 1}`,
@@ -548,4 +595,4 @@ const half = Number(process.env.RAIDS) || (process.env.CI ? 2 : 8), // GitHub �
     tests: kinds.slice(i * 2, i * 2 + 2).flatMap(raid)
   }));
 
-export const GROUPS = [...events, ...games, ...raids, first, money, pause, endings, setting, broken]; // おそい ものから
+export const GROUPS = [...events, ...games, ...raids, first, money, pause, endings, setting, broken, older]; // おそい ものから
