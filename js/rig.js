@@ -67,6 +67,9 @@ export class Rig {
 export const POSE = {
   idle: t => ({ lt: 0, rt: 0, ls: .03, rs: .03, lu: Math.sin(t * 1.4) * .03, ru: -Math.sin(t * 1.3) * .03, lf: -.18, rf: -.18, lo: .03, ro: .03, li: 0, ri: 0, tx: Math.sin(t * 1.4) * .012, ty: Math.sin(t * .4) * .05, tz: 0, hx: 0, px: 0, py: 0, pz: 0, y: 0, lo2: -.07, ro2: -.07 }),
   talk: t => ({ ...POSE.idle(t), ru: -.55 + Math.sin(t * 3.1) * .18, rf: -1.15 + Math.sin(t * 4.3) * .25, ro: .12, hx: Math.sin(t * 3.3) * .06, hz: Math.sin(t * 1.7) * .05 }),
+  agura: t => { const b = Math.sin(t * 4.2); return { ...POSE.idle(t), lt: -1.75, rt: -1.75, ls: 2.3, rs: 2.3, lo2: .55, ro2: .55, lu: -.92, ru: -.92, lf: -1.72 - b * .05, rf: -1.72 - b * .05, li: .55, ri: .55, lo: .05, ro: .05, tx: .1, hx: .12 + Math.max(0, b) * .13 }; },
+  chop: t => { const s = Math.sin(t * 2.4); return { ...POSE.idle(t), lu: -2.5 + s * .1, ru: -2.5 + s * .1, lf: -.4, rf: -.4, li: .45, ri: .45, tx: -.08 }; },
+  kiri: t => ({ ...POSE.idle(t), lu: -.95, ru: -.95, lf: -.25, rf: -.25, li: .45, ri: .45, tx: .42, hx: .1 }),
   seiza: t => ({ ...POSE.idle(t), lt: -1.5, rt: -1.5, ls: 2.98, rs: 2.98, lu: -.5, ru: -.5, lf: -.55, rf: -.55, li: .3, ri: .3, tx: .22, hx: .5 }),
   sit: t => ({ ...POSE.idle(t), lt: -1.5, rt: -1.5, ls: 1.45, rs: 1.45, lu: -.45, ru: -.45, lf: -.75, rf: -.75, li: .35, ri: .35, tx: .05 }),
   drive: t => ({ ...POSE.sit(t), lu: -.95, ru: -.95, lf: -.5, rf: -.5, li: .2, ri: .2, tx: .1 }),

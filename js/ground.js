@@ -27,6 +27,8 @@ export function buildMaps(paint) {
 
 // 建物が たつ 場所から、草と 稲を なくして 砂利に する
 export function pave(L) { const m = maps.mask.image.data, h = maps.height.image.data, K = PX / SIZE; for (const [x, z, w, d] of L) for (let j = Math.max(0, Math.floor((z - d / 2 + SIZE / 2 - CZ) * K)); j <= Math.min(PX - 1, (z + d / 2 + SIZE / 2 - CZ) * K); j++) for (let i = Math.max(0, Math.floor((x - w / 2 + SIZE / 2) * K)); i <= Math.min(PX - 1, (x + w / 2 + SIZE / 2) * K); i++) { const k = j * PX + i; m[k * 4] = 0; m[k * 4 + 1] = 255; m[k * 4 + 2] = m[k * 4 + 3] = 0; h[k * 2 + 1] = 0; } if (L.length) maps.mask.needsUpdate = maps.height.needsUpdate = true; }
+// しばらくの あいだ 草を どかす（もどす 関数を かえす）
+export function mow(L) { const m = maps.mask.image.data, h = maps.height.image.data, a = m.slice(), b = h.slice(); pave(L); return () => { m.set(a); h.set(b); maps.mask.needsUpdate = maps.height.needsUpdate = true; }; }
 // 木を 切る。f(木) が true の ものを かかない
 export function fell(f) { let n = 0; all.forEach((t, i) => { if (t.s > 0 && f(t)) { t.s = 0; farG.attributes.tp.setW(i, 0); n++; } }); if (n) { farG.attributes.tp.needsUpdate = true; last.set(1e9, 0, 0); } return n; }
 // 木の下や建物のきわの、やわらかい暗がり
