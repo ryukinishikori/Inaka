@@ -6,6 +6,7 @@ import { bugsLive, summon } from './bugs.js';
 import { boardAt } from './city.js';
 import { toast } from './memories.js';
 import { sfx, jingle } from './audio.js';
+import { side } from './options.js';
 
 const KEY = 'natsu-start',
   GIFT = 500,
@@ -13,6 +14,10 @@ const KEY = 'natsu-start',
 let A,
   step = LS.get(KEY, -1), // -1 = まだ はじめていない　5 = おわった
   asked = false;
+const sum = (o, f) => Object.values(o).reduce((a, x) => a + f(x), 0),
+  bugs = () => sum(A.log().bugs, n => n),
+  plays = () => sum(A.log().game, g => g.n || 0),
+  base = { bugs: 0, plays: 0 }; // 案内を もう一度 見る ときは、いまの 数から かぞえる
 const near = L => {
   const p = player.pos;
   let q = null,
@@ -38,13 +43,13 @@ const STEP = [
     x: '矢印の 先の 虫に そっと 近づく。丸が 緑に なったら、右下の 大きな ボタン。',
     at: () => near(bugsLive),
     begin: () => summon('abura'),
-    ok: () => Object.keys(A.log().bugs).length > 0
+    ok: () => bugs() > base.bugs
   },
   {
     t: 'ミニゲームで あそぶ',
     x: '矢印の 先に ミニゲームが ある。光る 輪に 入ったら、大きな ボタン。お金も もらえる。',
     at: () => near(A.games()),
-    ok: () => A.played()
+    ok: () => plays() > base.plays
   },
   {
     t: '役場の 看板を 見る',
@@ -65,7 +70,7 @@ function open(n) {
     return;
   }
   s.begin?.();
-  lead({ t: s.t, x: s.x, at: s.at, n: n + 1, of: STEP.length });
+  lead({ t: side(s.t), x: side(s.x), at: s.at, n: n + 1, of: STEP.length });
 }
 function finish() {
   open(STEP.length);
@@ -99,6 +104,7 @@ export function beginStart() {
 }
 export const restart = () => {
   Object.assign(seen, { walk: 0, turn: 0, town: 0 });
+  Object.assign(base, { bugs: bugs(), plays: plays() });
   open(0);
 };
 export const sawTown = () => {

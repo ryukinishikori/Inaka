@@ -1,3 +1,4 @@
+import { onOpt } from './options.js';
 // いつも横画面で遊べるようにする。たて持ちのときは画面全体を90度まわして描く
 export const view = { w: 1, h: 1, rot: false };
 const app = document.getElementById('app'),
@@ -32,3 +33,9 @@ export function goLandscape() {
 }
 for (const t of ['resize', 'orientationchange']) addEventListener(t, layout);
 layout();
+// 左きき・ボタンの 大きさ・ゆれを おさえる
+onOpt((k, v) => {
+  if (k === 'left') app.classList.toggle('left', !!v);
+  if (k === 'calm') app.classList.toggle('calm', !!v);
+  if (k === 'size') app.style.setProperty('--b', [0.9, 1.04, 1.18, 1.34][v] || 1.04);
+});

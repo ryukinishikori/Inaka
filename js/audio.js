@@ -2,14 +2,16 @@
 import { time, weather } from './daynight.js';
 import { riverDist, pondR, PLACE, clamp, wild } from './terrain.js';
 import * as zemi from './cicada.js';
-import { initMusic, updateMusic, bgm, bgmOn, prepBgm } from './music.js';
+import { initMusic, updateMusic, bgm, prepBgm } from './music.js';
+import { onOpt } from './options.js';
 import { later } from './timer.js';
 
 export const tension = { v: 0 }; // 襲来のときの張りつめた空気
-export { bgm, bgmOn, prepBgm };
+export { bgm, prepBgm };
 let ctx,
   main,
   master,
+  mus,
   amb,
   send,
   noiseBuf,
@@ -25,6 +27,16 @@ try {
   /* 保存できない環境 */
 }
 export const isMuted = () => muted;
+// 音の 大きさ（0〜1）。0.8 が もとの 大きさ
+const vol = { bgm: 1, se: 1 };
+onOpt((k, v) => {
+  if (k !== 'bgm' && k !== 'se') return;
+  vol[k] = v / 0.8;
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  mus.gain.setTargetAtTime(0.62 * vol.bgm, t, 0.05);
+  for (const g of [master, amb]) g.gain.setTargetAtTime(vol.se, t, 0.05);
+});
 export const audioState = () => ctx?.state;
 
 const SR = 32000,
@@ -80,10 +92,10 @@ export function startAudio(test) {
     conv.buffer = ir;
     conv.connect(G(0.8, main));
     send = G(0.16, conv);
-    master = G(1, main);
+    master = G(vol.se, main);
     master.connect(send);
-    amb = G(1, main);
-    const mus = G(0.62, main);
+    amb = G(vol.se, main);
+    mus = G(0.62 * vol.bgm, main);
     mus.connect(G(0.1, conv));
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);

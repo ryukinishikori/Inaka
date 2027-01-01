@@ -1,6 +1,8 @@
 // メニュー：音・うちへ かえる・あそびかた・画質 と、開発者メニュー
 import { openWin, closeWin, drawWin, el, btn } from './win.js';
-import { sfx, bgmOn } from './audio.js';
+import { sfx } from './audio.js';
+import { opt, setOpt, side, LEVEL } from './options.js';
+import { restart } from './start.js';
 import { life, saveLife, MAXHP, LS, dayOf, summer } from './store.js';
 import { time, weather } from './daynight.js';
 import { player, warpTo, cam } from './player.js';
@@ -24,7 +26,7 @@ export const initMenu = a => {
   A = a;
 };
 const sec = (root, t, L, cls = '') => {
-    root.append(el('h4', '', t));
+    if (t) root.append(el('h4', '', t));
     const g = el('div', 'bt ' + cls);
     g.append(...L);
     root.append(g);
@@ -41,8 +43,11 @@ const HOW = [
   ['図鑑', 'はじめての 生きものは「登録する」。5しゅるいごとに ごほうび。'],
   [
     'お金',
-    'ゲーム、襲来の お礼、お宝ほり、町の 収入で ふえる。店の 前で「あやしい こと」も できるが、おまわりさんに 追いかけられる。'
+    'ミニゲーム、襲来の お礼、お宝ほり、町の 収入で ふえる。町の 収入は、起きて 遊んだ 時間の ぶんだけ。店の 前で「あやしい こと」も できるが、つかまると 罰金で 大そん。'
   ],
+  ['おしゃれ', 'ミニゲームの メダル（銅1 銀2 金3）が たまると、もちもので 服・あみ・自転車を かえられる。'],
+  ['8月31日', '夏休みは 8月31日まで。さいごの 夜は 花火と 通知表。そのあとも、つづきから 遊べる。'],
+  ['ねる', '夜 6時を すぎると、うちの ふとんで 朝まで ねられる。'],
   ['町づくり', 'お金を 出すと、ビルや 観覧車が たって 田舎が 都会に なる。メニューか、役場の 前の 看板から。'],
   ['こわれた 家', '襲来で こわれた 家は、地図に 赤い ×。近くで「なおす」か、町づくりで ぜんぶ なおす。'],
   ['体力', 'へったら もちものの 食べものを 食べるか、うちで ねる。']
@@ -55,16 +60,20 @@ const FIGHT = [
   ],
   [
     '赤は 外へ 出る',
-    '赤い 円や 帯が、うちがわから いっぱいに なったら 来る。その前に 歩いて 外へ。「よける」も つかえる。'
+    '赤い 円や 帯（ななめの しま もよう）が、うちがわから いっぱいに なったら 来る。その前に 歩いて 外へ。「よける」も つかえる。'
   ],
-  ['黄色は ジャンプ', '黄色い 輪や 帯は とんで よける。「ジャンプ！」と 出たら おす。'],
+  ['黄色は ジャンプ', '黄色い 輪や 帯（上むきの 矢印の もよう）は とんで よける。「ジャンプ！」と 出たら おす。'],
   ['必殺', '丸い ゲージが いっぱいに なったら。村の みんなが いっせいに うつ。'],
-  ['ながれ', '① 群れを たおす → ② 親玉の こうげきを よけて ひるませ、とびつく → ③ 連打で とどめ。'],
+  [
+    'ながれ',
+    '① 群れを たおす → ② 親玉の こうげきを 2回 よけきって ひるませ、とびつく → ③ とどめ。とどめは「れんだ」か「白い 線に 来た とき おす」の どちらか。'
+  ],
+  ['4つの かたち', '群れと 親玉・波が 3回・守りぬく・いきなり 親玉。日に よって かわる。1日に 来るのは 1回まで。'],
   ['村の まもり', '青い ゲージが 0に なると 負け。敵を 早く たおすほど へりにくい。']
 ];
 const help = L => root => {
   const d = el('dl', 'how2');
-  for (const [a, b] of L) d.append(el('dt', '', a), el('dd', '', b));
+  for (const [a, b] of L) d.append(el('dt', '', side(a)), el('dd', '', side(b)));
   root.append(d);
 };
 export function openMenu(tab) {
@@ -72,9 +81,13 @@ export function openMenu(tab) {
     title: 'メニュー',
     cls: 'menuw',
     tab,
+    close: () => {
+      sure = false;
+    },
     sub: () => `8月${dayOf(life.day)}日${summer(life.day) > 1 ? `（${summer(life.day)}回めの 夏）` : ''}`,
     tabs: [
       { k: 'main', t: 'せってい', draw: main },
+      { k: 'easy', t: 'あそびやすさ', draw: easy },
       { k: 'how', t: 'あそびかた', draw: help(HOW) },
       { k: 'fight', t: '戦いかた', draw: help(FIGHT) }
     ].concat(
@@ -83,21 +96,151 @@ export function openMenu(tab) {
     )
   });
 }
-function main(root) {
-  sec(root, '音', [
-    btn(A.muted() ? '音を 出す' : '音を けす', () => {
-      A.mute();
+// － ●●●●○ ＋ で えらぶ
+const steps = (k, n, name) => {
+  const v = Math.round(opt(k) * n),
+    put = d => () => {
+      setOpt(k, Math.min(n, Math.max(0, v + d)) / n);
+      sfx('ok');
       drawWin();
-    }),
+    },
+    e = el('div', 'steps');
+  const dots = el('i', '', '●'.repeat(v) + '○'.repeat(n - v));
+  dots.setAttribute('aria-label', `${name} ${v}／${n}`);
+  e.append(el('b', '', name), btn('−', put(-1)), dots, btn('＋', put(1)));
+  return e;
+};
+const choose = (k, L) =>
+  L.map(([t, v]) =>
     btn(
-      bgmOn() ? 'BGM：オン' : 'BGM：オフ',
+      t,
       () => {
-        bgmOn(!bgmOn());
+        setOpt(k, v);
         sfx('ok');
         drawWin();
       },
-      bgmOn() ? 'on' : ''
+      opt(k) === v ? 'on' : ''
     )
+  );
+// あそびやすさ：人に あわせて かえる せってい
+function easy(root) {
+  sec(
+    root,
+    '戦いの むずかしさ（やさしいは、れんだでも 勝てる。むずかしいは お礼が 1.4ばい）',
+    choose(
+      'lv',
+      LEVEL.map((l, i) => [l.t, i])
+    )
+  );
+  sec(
+    root,
+    '襲来の 回数',
+    choose('raid', [
+      ['こない', 0],
+      ['2日に 1回', 2],
+      ['1日に 1回', 1]
+    ])
+  );
+  sec(
+    root,
+    'ふりがな',
+    choose('ruby', [
+      ['なし', 0],
+      ['むずかしい 字だけ', 1],
+      ['ぜんぶの 漢字', 2]
+    ])
+  );
+  sec(
+    root,
+    'ボタンの 大きさ',
+    choose('size', [
+      ['小さい', 0],
+      ['ふつう', 1],
+      ['大きい', 2],
+      ['とても 大きい', 3]
+    ])
+  );
+  sec(
+    root,
+    'ボタンの ばしょ',
+    choose('left', [
+      ['右きき（ボタンは 右）', 0],
+      ['左きき（ボタンは 左）', 1]
+    ])
+  );
+  sec(
+    root,
+    '画面の ゆれと、ぴかっと 光る えんしゅつ',
+    choose('calm', [
+      ['ふつう', 0],
+      ['おさえる', 1]
+    ])
+  );
+}
+// はじめから：2回 たしかめて、記録だけを 消す（せっていは のこす）
+let sure = false;
+const KEEP = ['natsu-opt', 'natsu-q', 'natsu-fps', 'natsu-mute', 'natsu-bgm'];
+function wipe() {
+  for (const k of Object.keys(localStorage))
+    if (k.startsWith('natsu-') && !KEEP.includes(k)) localStorage.removeItem(k);
+  localStorage.setItem('natsu-life', '{}'); // アプリ版の ひかえも、これで 新しく なる
+  Storage.prototype.setItem = () => {}; // 読みなおす までに 古い 記録を 書きもどさない
+  const go = () => location.reload(),
+    r = indexedDB.deleteDatabase('natsu-album');
+  r.onsuccess = r.onerror = r.onblocked = go;
+  setTimeout(go, 1500);
+}
+function again(root) {
+  sec(root, '案内と れんしゅう', [
+    btn('はじめての 案内を もう一度', () => {
+      closeWin();
+      restart();
+    }),
+    btn('つぎの 戦いで れんしゅうを 出す', () => {
+      LS.set('natsu-tut2', 0);
+      sfx('ok');
+      say('つぎの 戦いで', 'あそびかたを もう一度 出します。');
+      closeWin();
+    })
+  ]);
+  if (!sure) {
+    sec(root, 'はじめから', [
+      btn(
+        '記録を 消して はじめから',
+        () => {
+          sure = true;
+          sfx('page');
+          drawWin();
+        },
+        'red'
+      )
+    ]);
+    return;
+  }
+  root.append(
+    el(
+      'p',
+      'warn',
+      `ほんとうに 消しますか？　町・お金（${life.yen.toLocaleString()}円）・絵日記・図鑑・メダルが、ぜんぶ なくなります。もとには もどせません。`
+    )
+  );
+  sec(root, '', [
+    btn('やめておく', () => {
+      sure = false;
+      sfx('page');
+      drawWin();
+    }),
+    btn('ぜんぶ 消して はじめから', wipe, 'red')
+  ]);
+}
+function main(root) {
+  sec(root, '音', [
+    steps('bgm', 5, '音楽'),
+    steps('se', 5, '効果音'),
+    btn(A.muted() ? '音を 出す' : '音を けす', () => {
+      A.mute();
+      drawWin();
+    })
   ]);
   sec(root, '町づくり', [
     btn(`${townName()}を 大きくする`, () => {
@@ -149,14 +292,7 @@ function main(root) {
       )
     )
   );
-  sec(root, '戦いの れんしゅう', [
-    btn('つぎの 戦いで あそびかたを 出す', () => {
-      LS.set('natsu-tut2', 0);
-      sfx('ok');
-      say('つぎの 戦いで', 'あそびかたを もう一度 出します。');
-      closeWin();
-    })
-  ]);
+  again(root);
 }
 /* ---------- アプリ版だけの ページ：プライバシー・素材・ライセンス ---------- */
 const APP = window.NATSU_APP,

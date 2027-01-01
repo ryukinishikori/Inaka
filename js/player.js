@@ -1,4 +1,5 @@
 // 主人公の男の子とカメラ：歩く・走る・とぶ・よける・たたかう・自転車・車
+import { opt } from './options.js';
 import * as THREE from './three.js';
 import { dyeBoy, dyeNet, footK, bikeK } from './osyare.js';
 import { model, MAT, TEX } from './assets.js';
@@ -340,7 +341,7 @@ export function updatePlayer(dt, camera, active) {
   camera.position.set(target.x + dx * dist + ox, target.y + dy * dist + 0.15, target.z + dz * dist + oz);
   if (player.shake > 0.004) {
     const t = performance.now() / 1000,
-      k = Math.min(0.5, player.shake);
+      k = Math.min(0.5, player.shake) * (opt('calm') ? 0.12 : 1);
     camera.position.x += Math.sin(t * 47) * k * 0.5;
     camera.position.y += Math.sin(t * 61) * k;
     player.shake *= Math.exp(-dt * (F ? 6 : 3.2));

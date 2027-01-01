@@ -1371,7 +1371,6 @@ export function initPlay(s, camera) {
     log: () => log,
     sawTown,
     games: () => SPOTS.filter(s => s.id && s.k === null && !s.hide),
-    played: () => Object.values(log.game).some(o => o.n > 0),
     ids: () => ghostNight,
     h: () => viewH
   };

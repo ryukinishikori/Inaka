@@ -1,5 +1,6 @@
 // 戦いの 画面。「いま なにが おきていて、つぎに なにを すれば いいか」を、いつも 見せる
 //   赤＝敵　青＝みかた　黄＝ぼく
+import { side } from './options.js';
 import * as THREE from './three.js';
 import { player, cam } from './player.js';
 import { W, gy, flatMat, threat, wave, JUMP } from './combat.js';
@@ -339,7 +340,7 @@ function radar(dt, s) {
     a = cam.yaw + Math.PI,
     sn = Math.sin(a),
     cs = Math.cos(a),
-    dot = (x, z, r, col) => {
+    dot = (x, z, r, col, shape = 0) => {
       let dx = x - p.x,
         dz = z - p.z;
       const d = Math.hypot(dx, dz),
@@ -350,8 +351,22 @@ function radar(dt, s) {
         Y = c - (dx * sn + dz * cs) * sc;
       g.fillStyle = col;
       g.beginPath();
-      g.arc(X, Y, r, 0, 7);
+      // 色だけに たよらない：みかた＝丸　敵＝三角　親玉＝ひし形
+      if (shape === 3) {
+        g.moveTo(X, Y - r * 1.25);
+        g.lineTo(X + r * 1.15, Y + r * 0.85);
+        g.lineTo(X - r * 1.15, Y + r * 0.85);
+      } else if (shape === 4) {
+        g.moveTo(X, Y - r * 1.3);
+        g.lineTo(X + r, Y);
+        g.lineTo(X, Y + r * 1.3);
+        g.lineTo(X - r, Y);
+      } else g.arc(X, Y, r, 0, 7);
       g.fill();
+      if (shape === 4) {
+        g.strokeStyle = '#fff';
+        g.stroke();
+      }
     };
   g.clearRect(0, 0, n, n);
   g.fillStyle = '#0d1a20b0';
@@ -367,8 +382,8 @@ function radar(dt, s) {
   g.arc(c, c, c - 3, -Math.PI / 2 - 0.62, -Math.PI / 2 + 0.62);
   g.fill();
   for (const q of W.squad) dot(q.pos.x, q.pos.z, 4, q.down > 0 ? '#7c8796' : '#4fb2ff');
-  for (const f of W.foes) if (f.st !== 'dead') dot(f.x, f.z, f.T.heavy ? 7.5 : 5, '#ff4a34');
-  if (s.bossAt) dot(s.bossAt.x, s.bossAt.z, 10, '#ff9a1e');
+  for (const f of W.foes) if (f.st !== 'dead') dot(f.x, f.z, f.T.heavy ? 8 : 5.5, '#ff4a34', 3);
+  if (s.bossAt) dot(s.bossAt.x, s.bossAt.z, 10, '#ff9a1e', 4);
   g.fillStyle = '#ffe14a';
   g.beginPath();
   g.moveTo(c, c - 9);
@@ -388,7 +403,7 @@ const set = (id, t) => {
 function goal(s) {
   if (s.charge) return [`とどめだ！　${s.goal}`, 'hot'];
   if (!s.here) return ['みんなが たたかっている。うちで ひと休み', ''];
-  if (teaching()) return [`${step + 1}/${TUT.length}　${TUT[step].t}`, 'tut'];
+  if (teaching()) return [`${step + 1}/${TUT.length}　${side(TUT[step].t)}`, 'tut'];
   if (s.ride) return ['弱点に とりついた！　連打！', 'hot'];
   if (s.stag > 0) return [`親玉が ひるんだ！　「とびつけ！」　のこり ${Math.ceil(s.stag)}秒`, 'hot'];
   if (life.hp < 30)

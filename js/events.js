@@ -2540,7 +2540,7 @@ export function updateEvents(dt, now, idle, calm = false) {
   tension.v +=
     ((ev.kind && ev.phase !== 'after' && !(ev.phase === 'finish' && film?.i > 0) ? 1 : 0) - tension.v) * dt * 0.8;
   flash = Math.max(0, flash - dt * 1.9);
-  $('flash').style.opacity = Math.min(1, flash).toFixed(2);
+  $('flash').style.opacity = (Math.min(1, flash) * (opt('calm') ? 0.15 : 1)).toFixed(2);
   const veil =
     mood.k > 0.02 && ev.phase !== 'after'
       ? mood.k * (fighting() ? 0.22 : ev.crisis ? 0.9 : 0.65) * (room.key ? 0 : 1)

@@ -23,8 +23,11 @@ import { cars, train, mine } from './traffic.js';
 import { ROOMS, room, goIn, goOut, setRoom } from './rooms.js';
 import { life, pace, saveLife, work, LS, dayOf } from './store.js';
 import { tip } from './hints.js';
-import { devTown } from './city.js';
+import { setOpt } from './options.js';
+import { devTown, openTown } from './city.js';
+import { openMap } from './mapui.js';
 import { initHud } from './hud.js';
+import { initRuby } from './ruby.js';
 import { props } from './world.js';
 import * as diary from './diary.js';
 import { ICON } from './ui.js';
@@ -103,6 +106,7 @@ initOmen(scene);
 buildPlayer(scene);
 goHome();
 initHud();
+initRuby();
 play.initPlay(scene, camera);
 {
   camera.position.set(-8, 8, 30);
@@ -474,6 +478,9 @@ requestAnimationFrame(frame);
 window.__game = {
   tipAt: () => tip.at,
   devTown,
+  openTown,
+  openMap,
+  setOpt,
   LS,
   eco,
   tune,

@@ -101,6 +101,37 @@ export function volt(a, b, r = 0.07, c = 0xa8d0ff) {
 const marks = [],
   lanes = [],
   waves = [];
+// 色だけに たよらない ための もよう。赤い ところ＝ななめの しま（外へ 出る）　黄＝上むきの 矢印（ジャンプ）
+const pattern = draw => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff90';
+  g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = '#fff';
+  g.lineWidth = 15;
+  draw(g);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+};
+const STRIPE = pattern(g => {
+    for (let i = -128; i < 256; i += 43) {
+      g.beginPath();
+      g.moveTo(i, 132);
+      g.lineTo(i + 136, -4);
+      g.stroke();
+    }
+  }),
+  ARROW = pattern(g => {
+    for (const y of [46, 110]) {
+      g.beginPath();
+      g.moveTo(20, y);
+      g.lineTo(64, y - 34);
+      g.lineTo(108, y);
+      g.stroke();
+    }
+  });
 export const flatMat = (c, op) => flat(null, c, op).material;
 const flat = (g, c, op) => {
   const q = new THREE.MeshBasicMaterial({
@@ -144,6 +175,8 @@ export function initCombat(s) {
       a = flat(E, 0xff3018, 0.95),
       b = flat(D, 0xff3018, 0.5),
       c = flat(D, 0xff3018, 0.2);
+    c.material.map = STRIPE;
+    c.material.opacity = 0.3;
     for (const k of [a, b, c]) k.material.depthTest = false;
     o.add(a, b, c);
     o.visible = false;
@@ -155,6 +188,8 @@ export function initCombat(s) {
     const o = new THREE.Group(),
       a = flat(P, 0xff3018, 0.22),
       b = flat(P, 0xff5030, 0.4);
+    a.material.map = STRIPE;
+    a.material.opacity = 0.32;
     a.material.depthTest = b.material.depthTest = false;
     o.add(a, b);
     o.visible = false;
@@ -213,12 +248,20 @@ export function mark(x, z, r, T, f, q = null, col = 0xff3018) {
   for (const k of [m.a, m.b, m.c]) k.material.color.set(col);
   return m;
 }
+// 帯の もようが のびないように、長さに あわせて くり返す
+function paintLane(m, tex) {
+  m.tex ||= [STRIPE, ARROW].map(t => t.clone());
+  const t = m.tex[tex === ARROW ? 1 : 0];
+  t.repeat.set(Math.max(1, Math.round(m.w / 3)), Math.max(1, Math.round(m.len / 3)));
+  m.a.material.map = t;
+}
 export function lane(x, z, a, len, w, T, q = null, hold = 0) {
   const m = lanes.find(o => !(o.t > 0));
   if (!m) return null;
   Object.assign(m, { x, z, face: a, len, w, t: T + hold, T, hold, q, jump: 0 });
   m.a.material.color.set(0xff3018);
   m.b.material.color.set(0xff5030);
+  paintLane(m, STRIPE);
   return m;
 }
 export const hop = m => {
@@ -226,6 +269,7 @@ export const hop = m => {
       m.jump = 1;
       m.a.material.color.set(JUMP);
       m.b.material.color.set(JUMP);
+      paintLane(m, ARROW);
     }
     return m;
   },

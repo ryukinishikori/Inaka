@@ -1,4 +1,5 @@
 // 展望台と 滝：望遠鏡、景色を ながめる、はじめて 着いたときの 見わたし
+import { side } from './options.js';
 import * as THREE from './three.js';
 import { player, cam, warpTo } from './player.js';
 import { time } from './daynight.js';
@@ -103,7 +104,7 @@ const off = m => {
 export const scopeDbg = S;
 export const scope = () => ({
   label: () => (S.want > 10 ? 'ズーム' : 'ひろく'),
-  hint: '右がわを なぞって 見まわそう',
+  hint: side('右がわを なぞって 見まわそう'),
   enter() {
     peek(true);
     sfx('coin');

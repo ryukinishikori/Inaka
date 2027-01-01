@@ -1,7 +1,8 @@
-// 仮想スティック（左）と視点ドラッグ（右）。パソコンでは WASD / 矢印キーも使える
+// 仮想スティック（左）と視点ドラッグ（右）。左ききの せっていでは 逆。パソコンでは WASD / 矢印キーも使える
 export const input = { x: 0, y: 0, lookX: 0, lookY: 0 },
   tap = { hit: () => false, go() {} }; // tap=左下の 地図を ちょんと さわったとき
 import { point, view } from './view.js';
+import { opt } from './options.js';
 const cv = document.getElementById('c'),
   stick = document.getElementById('stick'),
   knob = document.getElementById('knob');
@@ -45,7 +46,8 @@ cv.addEventListener('pointerdown', e => {
     /* 無視してよい */
   }
   const [cx, cy] = point(e);
-  if (cx < view.w * 0.45 && moveId === null) {
+  const move = opt('left') ? cx > view.w * 0.55 : cx < view.w * 0.45;
+  if (move && moveId === null) {
     moveId = e.pointerId;
     ox = cx;
     oy = cy;

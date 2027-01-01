@@ -1,3 +1,4 @@
+import { onOpt } from './options.js';
 // BGM。楽器も 曲も その場で作る（オリジナル）。ふだんは 一曲 ながれたら 休んで、セミと 川の音を 聞かせる
 const rr = (a, b) => a + Math.random() * (b - a),
   SEMI = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
@@ -25,23 +26,13 @@ let C,
   on = true,
   rest = 0,
   opt = {};
-try {
-  on = localStorage.getItem('natsu-bgm') !== '0';
-} catch {
-  /* 読めなくても よい */
-}
-export const bgmOn = v => {
-  if (v === undefined) return on;
-  on = v;
-  try {
-    localStorage.setItem('natsu-bgm', v ? '1' : '0');
-  } catch {
-    /* 保存できなくても よい */
-  }
-  if (!v) stop(0.3);
-  else rest = 0;
-  return v;
-};
+// 音楽の 大きさが 0の ときは、鳴らさないで 休む
+onOpt((k, v) => {
+  if (k !== 'bgm' || on === v > 0) return;
+  on = v > 0;
+  if (on) rest = 0;
+  else if (C) stop(0.3);
+});
 
 /* ---------- 楽器 ---------- */
 function ks(f, sec, damp, bright) {

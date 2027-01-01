@@ -17,6 +17,7 @@ import { toast } from './memories.js';
 import { view } from './view.js';
 import { moreCars } from './traffic.js';
 import * as events from './events.js';
+import { side } from './options.js';
 import { every, later, stop } from './timer.js';
 
 const $ = id => document.getElementById(id),
@@ -1104,7 +1105,8 @@ const ride = () => {
     film: false,
     calm: true,
     label: () => 'おりる',
-    hint: '右がわを なぞって、町を 見わたそう',
+    ride: true,
+    hint: side('右がわを なぞって、町を 見わたそう'),
     enter() {
       player.lock = true;
       player.hide = true;
@@ -1273,7 +1275,7 @@ export function updateCity(dt, now, camera, quiet) {
   group.visible = out;
   for (const { g } of junk.values()) g.visible = out;
   if (wheel) {
-    const riding = A.mode()?.hint?.startsWith('右がわを');
+    const riding = A.mode()?.ride;
     wheel.g.visible = out && !(riding && player.hide);
     wheel.a += dt * 0.07;
     wheel.w.rotation.z = wheel.a;
