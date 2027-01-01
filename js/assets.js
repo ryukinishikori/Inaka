@@ -356,6 +356,7 @@ export function loadAssets(progress) {
       m.specular.set(0x1a1816);
       m.shininess = 16;
       TEX.p_boy.anisotropy = 8;
+      tex('p_boy_m', { srgb: false, repeat: false });
     }
     m.color.setScalar(1.22);
     m.emissive.setScalar(['giant', 'alien', 'orihime', 'hikoboshi'].includes(n) ? 0.34 : 0.16);

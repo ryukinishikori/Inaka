@@ -10,6 +10,7 @@ import { BUGS, initBugs, updateBugs, netHit, nearestBug, drawMarks, bugsLive, RA
 import { initFx, updateFx, spark, splash, puff } from './fx.js';
 import { sfx, jingle, setCarSource } from './audio.js';
 import { toast } from './memories.js';
+import { initLook, newGoods } from './osyare.js';
 import { hear, initVillagers, updateVillagers, nearestNpc, npcs, who, say, tractorNear } from './villagers.js';
 import {
   initTraffic,
@@ -214,6 +215,7 @@ const env = {
     o.m = Math.max(o.m, m);
     log.game[id] = o;
     save();
+    return newGoods();
   }
 };
 export const openMode = m => {
@@ -1338,6 +1340,7 @@ export function initPlay(s, camera) {
     give('hana', life.flower);
     delete life.flower;
   }
+  initLook(() => log.game);
   initBag({ use, power: k => events.charge(k), zukan: openZukan });
   initLookout(camera, { fun, end: () => setMode(null) });
   const X = {

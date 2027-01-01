@@ -1,5 +1,6 @@
 // 虫：時間と場所にあわせて主人公のまわりに現れる
 import * as THREE from './three.js';
+import { reachK } from './osyare.js';
 import { model } from './assets.js';
 import { time, weather } from './daynight.js';
 import { trunks } from './world.js';
@@ -583,15 +584,15 @@ export function drawMarks(camera, p, on, w, h, now, far = 15) {
       al = b.al > 0.35;
     e.hidden = false;
     if (e.firstChild.textContent !== t) e.firstChild.textContent = t;
-    const u = al ? '！ そうっと' : d < REACH ? 'あみが とどく' : `${Math.round(d)}m`;
+    const u = al ? '！ そうっと' : d < REACH() ? 'あみが とどく' : `${Math.round(d)}m`;
     if (e.lastChild.textContent !== u) e.lastChild.textContent = u;
-    e.className = al ? 'al' : d < REACH ? 'ok' : '';
+    e.className = al ? 'al' : d < REACH() ? 'ok' : '';
     e.style.setProperty('--c', RARE[b.d.r]);
     e.style.transform = `translate(${X.toFixed(1)}px,${Y.toFixed(1)}px) translate(-50%,-100%)`;
   }
   for (; i < 3; i++) tags[i].hidden = true;
 }
-export const REACH = 3.8;
+const REACH = () => 3.8 * reachK(); // あみが とどく きょり
 export function initBugs(s, fresh) {
   scene = s;
   isNew = fresh || isNew;
@@ -816,7 +817,7 @@ export function netHit(p, face) {
   kill(best);
   return k;
 }
-export function nearestBug(p, r = REACH) {
+export function nearestBug(p, r = REACH()) {
   let b = null;
   for (const l of live) {
     const d = Math.hypot(l.x - p.x, l.z - p.z);

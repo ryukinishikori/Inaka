@@ -164,11 +164,11 @@ export class Game {
       yen = Math.round(((PAY[m] + (best && old.n ? 200 : 0)) * (this.env.boost?.() || 1)) / 10) * 10;
     this.st = 'result';
     show('gm', false);
-    this.env.save(d.id, v, m);
+    const got = this.env.save(d.id, v, m) || [];
     earn(yen);
     sfx(m ? 'medal' : 'lose');
     this.card(
-      `<small>けっか</small><div class="res"><div class="medal m${m}"><b>${m ? MED[m] : '−'}</b></div><div><h3></h3><strong>${v === null ? 'きろく なし' : fmt(d, v)}</strong><p></p></div></div><em>${best ? '<u>じこベスト！</u>　' : ''}おこづかい ＋${yen}円</em>`,
+      `<small>けっか</small><div class="res"><div class="medal m${m}"><b>${m ? MED[m] : '−'}</b></div><div><h3></h3><strong>${v === null ? 'きろく なし' : fmt(d, v)}</strong><p></p></div></div><em>${best ? '<u>じこベスト！</u>　' : ''}おこづかい ＋${yen}円</em>${got.length ? `<div class="got">ごほうび：${got.join('、')}<small>もちもの → おしゃれ で きがえられる</small></div>` : ''}`,
       'もういちど',
       'おわる',
       () => this.begin(),

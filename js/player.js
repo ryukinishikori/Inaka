@@ -1,6 +1,7 @@
 // 主人公の男の子とカメラ：歩く・走る・とぶ・よける・たたかう・自転車・車
 import * as THREE from './three.js';
-import { model } from './assets.js';
+import { dyeBoy, dyeNet, footK, bikeK } from './osyare.js';
+import { model, MAT, TEX } from './assets.js';
 import { Rig, POSE } from './rig.js';
 import { heightAt, edgeDist, waterAt, LIMIT, PLACE } from './terrain.js';
 import { surfaceAt, resolve, blocked } from './physics.js';
@@ -62,6 +63,8 @@ export function buildPlayer(scene) {
     rod = model('rod', hand);
   rod.visible = false;
   net.rotation.x = 1.2;
+  dyeBoy(MAT.p_boy, TEX.p_boy_m);
+  dyeNet(net);
   const bat = model('w_bat', hand),
     gun = model('w_gun', hand);
   bat.visible = gun.visible = false;
@@ -232,7 +235,7 @@ export function updatePlayer(dt, camera, active) {
     F = player.fight;
   if (player.inv > 0) player.inv -= dt;
   const top =
-      (player.bike ? (player.air2 ? 14.5 : 11) : F ? 8.4 : inn ? 4.4 : 6) *
+      (player.bike ? (player.air2 ? 14.5 : 11) * bikeK() : (F ? 8.4 : inn ? 4.4 : 6) * (F ? 1 : footK())) *
       player.run *
       (player.kind === 'water' ? 0.5 : player.kind === 'paddy' && !F ? 0.55 : 1),
     s = Math.sin(cam.yaw),

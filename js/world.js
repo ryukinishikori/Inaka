@@ -2,6 +2,7 @@
 import * as THREE from './three.js';
 import { packed } from './pack.js';
 import { makeBike } from './bike.js';
+import { dyeBike } from './osyare.js';
 import { GEO, MAT, TEX, time as uT, model, foliage, unique } from './assets.js';
 import {
   buildShade,
@@ -1512,6 +1513,7 @@ function town() {
   props.garage = { x: HO.x + 21, z: HO.z - 1 };
   slotsV(HO.x + 23.4, HO.z - 17, HO.z - 7, 4.4, 0.6);
   props.bike = makeBike(scene);
+  dyeBike(props.bike);
   scene.add(props.bike);
   props.bike.rotation.order = 'YXZ';
   props.bike.position.set(HO.x - 6.4, H(HO.x - 6.4, HO.z + 6.5), HO.z + 6.5);

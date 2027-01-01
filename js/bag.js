@@ -4,6 +4,7 @@ import { BUGS } from './bugs.js';
 import { FISH } from './asobi.js';
 import { openWin, drawWin, closeWin, el, btn } from './win.js';
 import { sfx } from './audio.js';
+import { drawLook } from './osyare.js';
 export const IMG = k => `assets/zoo/${k}.webp`,
   MAX = 9,
   ROOM = 24;
@@ -143,7 +144,8 @@ export function openBag(tab = 'item', mode = null) {
       { k: 'item', t: 'たべもの', n: () => Object.values(bag.n).reduce((a, b) => a + b, 0), draw: items },
       { k: 'bug', t: '虫かご', n: () => `${bag.bugs.length}/${ROOM}`, draw: e => live(e, 'bug') },
       { k: 'fish', t: 'クーラー', n: () => `${bag.fish.length}/${ROOM}`, draw: e => live(e, 'fish') },
-      { k: 'tool', t: 'どうぐ', draw: tools }
+      { k: 'tool', t: 'どうぐ', draw: tools },
+      { k: 'look', t: 'おしゃれ', draw: drawLook }
     ].filter(t => !mode || t.k === mode)
   });
 }
