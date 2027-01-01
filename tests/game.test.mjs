@@ -781,15 +781,34 @@ const touch = {
               run(3.2);
             }, id),
           m = w.page.mouse,
-          step = () => w.ev(() => run(0.05));
+          step = () => w.ev(() => run(0.05)),
+          // 指の 速さが だいじな うごき：機械が おそくても、いつも 1秒に 60回の 速さで なぞる
+          trace = P =>
+            w.ev(P => {
+              const e = document.elementFromPoint(...P[0]),
+                t0 = performance.now(),
+                go = (type, [x, y], i) => {
+                  const v = new PointerEvent(type, {
+                    pointerId: 9,
+                    clientX: x,
+                    clientY: y,
+                    bubbles: true,
+                    cancelable: true
+                  });
+                  Object.defineProperty(v, 'timeStamp', { value: t0 + (i * 1000) / 60 });
+                  e.dispatchEvent(v);
+                };
+              go('pointerdown', P[0], 0);
+              P.slice(1).forEach((q, i) => go('pointermove', q, i + 1));
+              const v = __game.play.inGame().v;
+              go('pointerup', P.at(-1), P.length);
+              return v;
+            }, P);
         for (const tall of [false, true]) {
           await w.page.setViewportSize(tall ? { width: 390, height: 844 } : { width: 844, height: 390 });
           const at = (x, y) => (tall ? [390 - y, x] : [x, y]); // ゲーム画面の 場所 → 本当の 画面の 場所
           await start('pk');
-          await m.move(...at(600, 300));
-          await m.down();
-          for (let i = 1; i < 6; i++) await m.move(...at(600 + i * 8, 300 - i * 24));
-          await m.up();
+          await trace(Array.from({ length: 6 }, (_, i) => at(600 + i * 8, 300 - i * 24)));
           const pk = await w.ev(() => {
             const g = __game.play.inGame();
             return [g.st2, g.tz - g.b.position.z > 0.2, g.ty > g.y + 0.3];
@@ -811,11 +830,9 @@ const touch = {
           assert.ok((await w.ev(() => __game.play.inGame().v)) < 3, 'おなじ 足ばかりだと もつれる');
 
           await start('race');
-          await m.move(...at(560, 220));
-          await m.down();
-          for (let i = 0; i < 40; i++) await m.move(...at(500 + Math.cos(i / 3) * 60, 220 + Math.sin(i / 3) * 60));
-          const spin = await w.ev(() => __game.play.inGame().v);
-          await m.up();
+          const spin = await trace(
+            Array.from({ length: 41 }, (_, i) => at(500 + Math.cos(i / 3) * 60, 220 + Math.sin(i / 3) * 60))
+          );
           assert.ok(spin > 4, `くるくる まわすと こげる（${spin}）`);
 
           await start('soko');
