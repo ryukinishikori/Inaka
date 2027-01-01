@@ -606,6 +606,164 @@ const touch = {
   ]
 };
 
+// 村の 暮らし・見た目：直した ところが、また こわれて いないか
+const village = {
+  name: '村の 暮らし',
+  save: { ...KNOW, 'natsu-q': 0 },
+  tests: [
+    [
+      '用事の 場所へ、ものに じゃまされずに 歩いて 行ける（部屋の 中・外）',
+      async w => {
+        const r = await w.ev(async () => {
+          const { resolve, surfaceAt } = await import('./js/physics.js'),
+            g = __game,
+            V = g.player.pos.constructor,
+            bad = [],
+            step = 0.3;
+          const free = (x, y, z) => {
+            const p = new V(x, y, z);
+            resolve(p, 0.32);
+            return Math.hypot(p.x - x, p.z - z) < 0.06;
+          };
+          // (x0,z0) から 歩いて ひろがって、goal に つくか
+          const walk = (x0, z0, goal, far, y) => {
+            const Q = [[0, 0]],
+              seen = new Set(['0,0']);
+            while (Q.length) {
+              const [i, j] = Q.shift();
+              if (goal(x0 + i * step, z0 + j * step)) return true;
+              for (const [a, b] of [
+                [i + 1, j],
+                [i - 1, j],
+                [i, j + 1],
+                [i, j - 1]
+              ]) {
+                const x = x0 + a * step,
+                  z = z0 + b * step;
+                if (seen.has(a + ',' + b) || Math.hypot(x - x0, z - z0) > far) continue;
+                seen.add(a + ',' + b);
+                if (free(x, y ?? surfaceAt(x, z, 90).y, z)) Q.push([a, b]);
+              }
+            }
+            return false;
+          };
+          for (const k in g.ROOMS) {
+            const m = g.ROOMS[k];
+            if (k === 'obake' || k === 'cars') continue; // とちゅうで 止まる しかけ・車の 台の 上
+            for (const n in m.d.spot) {
+              const [x, z] = m.d.spot[n];
+              if (!walk(m.in[0], m.in[1], (a, b) => Math.hypot(a - m.x - x, b - z) < 1.3, 40, 0)) bad.push(k + ' ' + n);
+            }
+          }
+          const L = g.play.SPOTS.filter(s => !s.k && s.y === undefined && Math.abs(s.x) < 900);
+          for (const s of L) {
+            let ok = false;
+            for (let i = 0; i < 24 && !ok; i++) {
+              const d = [0, 1, 1.6][i % 3],
+                x = s.x + Math.cos(i * 0.8) * d,
+                z = s.z + Math.sin(i * 0.8) * d;
+              ok = free(x, surfaceAt(x, z, 90).y, z) && walk(x, z, (a, b) => Math.hypot(a - x, b - z) > 9, 12);
+            }
+            if (!ok) bad.push(`外 ${s.label}`);
+          }
+          return [L.length > 40, bad];
+        });
+        assert.deepEqual(r, [true, []]);
+      }
+    ],
+    [
+      '夜が ふけると、学校・役場・スーパーの 窓は 消えて、家の 窓は 少しずつ へる',
+      async w => {
+        const r = await w.ev(async () => {
+          const D = await import('./js/daynight.js'),
+            at = h => [0, 2, 3].map(i => D.zoneLit(i, h)); // 学校・スーパー・役場
+          return [at(15), at(23.5), [19.5, 21.5, 23.5, 25.5].map(D.homeLit)];
+        });
+        assert.deepEqual(r[0], [1, 1, 1]);
+        assert.deepEqual(r[1], [0, 0, 0]);
+        for (let i = 1; i < 4; i++) assert.ok(r[2][i] < r[2][i - 1], '家の 窓 ' + r[2]);
+      }
+    ],
+    [
+      '村人は 時間で ちがう 場所に いて、お願いごとは はなす→ひきうける→おれいの 順に すすむ',
+      async w => {
+        const r = await w.ev(async () => {
+          const g = __game,
+            K = await import('./js/kurashi.js'),
+            pos = h => {
+              g.time.set(h);
+              for (let i = 0; i < 20; i++) run(2, 1 / 10);
+              return g.npcs.map(n => [n.pos.x, n.pos.z]);
+            },
+            a = pos(8),
+            b = pos(18),
+            moved = a.filter((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1]) > 8).length;
+          g.time.set(10);
+          run(1);
+          // ユウタ：「ＰＫで メダル とれたら」
+          const n = g.npcs.find(n => n.id === 'yuta'),
+            want = K.wants(n);
+          K.talkAsk(n);
+          const s1 = K.asks.state('yuta'),
+            yen = g.life.yen;
+          g.play.log.game.pk = { m: 1 };
+          const ok = K.wants(n);
+          K.talkAsk(n);
+          return [moved, moved / a.length, [want, s1, ok, K.asks.state('yuta'), g.life.yen - yen]];
+        });
+        assert.ok(r[1] > 0.4, `8時と 18時で うごいた 人 ${r[0]}`);
+        assert.deepEqual(r[2], ['new', 1, 'ok', 2, 500]);
+      }
+    ],
+    [
+      '大都会に すると、人ごみが 歩いて いる',
+      async w => {
+        await w.ev(() => {
+          __game.life.metro = 1;
+          __game.devTown('all');
+          run(3);
+          if (card()) tapCard();
+          __game.time.set(12);
+          run(1);
+        });
+        let n = 0;
+        for (let i = 0; i < 60 && n < 40; i++) {
+          await w.page.waitForTimeout(200);
+          n = await w.ev(async () => {
+            const C = (await import('./js/crowd.js')).crowdDbg;
+            run(0.4);
+            return C.state() === 3 ? C.W().filter(w => w.f !== null).length : 0;
+          });
+        }
+        assert.ok(n >= 40, `歩いて いる 人 ${n}`);
+      }
+    ],
+    [
+      '戦う 場所は 8しゅるい みんな ちがう。車には 席と 運転手が ある',
+      async w => {
+        const r = await w.ev(async () => {
+          const F = Object.values(__game.events.debug.FIELD),
+            A = await import('./js/assets.js'),
+            { SEAT } = await import('./js/player.js');
+          let near = 1e9;
+          F.forEach((a, i) =>
+            F.slice(i + 1).forEach(b => (near = Math.min(near, Math.hypot(a[0] - b[0], a[1] - b[1]))))
+          );
+          return [
+            F.length,
+            near,
+            Object.keys(SEAT).filter(k => !A.GEO[k]?.some(g => g.mat === 'carglass')),
+            !!A.GEO.driver
+          ];
+        });
+        assert.equal(r[0], 8);
+        assert.ok(r[1] > 25, `いちばん 近い 2つの 場所 ${r[1]}m`);
+        assert.deepEqual(r.slice(2), [[], true]);
+      }
+    ]
+  ]
+};
+
 // 開発者メニューの ボタンを ぜんぶ おして、40秒ずつ てきとうに 遊ぶ（へんな できごと・映像・ワープ・天気・町づくり）
 const events = [0, 1].map(part => ({
   name: `できごと${part + 1}`,
@@ -702,4 +860,17 @@ const half = Number(process.env.RAIDS) || (process.env.CI ? 2 : 8), // GitHub �
     tests: kinds.slice(i * 2, i * 2 + 2).flatMap(raid)
   }));
 
-export const GROUPS = [...events, touch, ...games, ...raids, first, money, pause, endings, setting, broken, older]; // おそい ものから
+export const GROUPS = [
+  ...events,
+  touch,
+  village,
+  ...games,
+  ...raids,
+  first,
+  money,
+  pause,
+  endings,
+  setting,
+  broken,
+  older
+]; // おそい ものから

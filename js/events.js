@@ -2845,6 +2845,7 @@ export const debug = {
   },
   W,
   ev,
+  FIELD,
   set mash(v) {
     mash = v;
   },

@@ -53,6 +53,11 @@ https://ryukinishikori.github.io/Inaka/
 ### 景色のいいところ
 町の北東の山に**赤橋展望台**、そのふもとに**あまごの滝**があります。「ながめる」を押すと時間が早く進み、夕焼けや星空を待てます（その間、襲来は来ません）。学校の屋上からも町が見えます。
 
+ミニゲームの多くは、ボタンの連打ではなく、画面を「はらう」「左右こうごに さわる」「まわす」「ひっぱって はなす」「ねらって さわる」で遊びます。
+
+### 村の人の 1日と お願いごと
+村の人は、朝・昼・夕方・夜で ちがう場所にいます（雨の日は傘をさすか、軒下へ）。店や役場には開いている時間があり、夜がふけると窓の明かりも少しずつ消えます。頭の上に「！」が出ている人は、お願いごとがあります。話しかけて ひきうけ、終わったらもう一度話すと、お礼がもらえます（`js/kurashi.js`、せりふは `js/talk.js`）。町が大きくなると、通りに人ごみができます（`js/crowd.js`）。
+
 ## 町づくり（田舎 → 大都会）
 「メニュー → 町づくり」か、役場の前の看板から、お金を出して町を大きくします。12の計画があり、3つ終わるごとに町の格が上がります（田舎の町 → にぎやかな町 → 地方都市 → 大きな街 → 大都会）。工事のようすは映像で流れます（「とばす」もできます）。
 
@@ -187,5 +192,5 @@ npm test -- お金                   # 名前に「お金」が入るものだ�
 - 標高：[Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/)（Mapzen。SRTM などの公開データをまとめたもの）。衛星画像は配置の参考に見ただけで、ゲームには入れていません（Copernicus Sentinel-2）。
 - 文字は Google Fonts の Klee One、Zen Kaku Gothic New、Shippori Mincho B1（SIL Open Font License）。
 - 店名・地名・人物は架空です。
-- 作り直すときは `pip install bpy pillow numpy` のあと、`python tools/blender/models.py`、`models2.py`、`models3.py`、`models4.py`、`models5.py`、`models6.py`、`models7.py`、`models8.py`、`signs3.py`、`textures.py`、`people.py`（`MPFB_DATA` に上のデータの場所を指定）を実行し、最後に `python tools/blender/slim.py assets/*.glb assets/people/*.glb` で軽くします。
+- 作り直すときは `pip install bpy pillow numpy` のあと、`python tools/blender/models.py`、`models2.py`、`models3.py`、`models4.py`、`models5.py`、`models6.py`、`models7.py`、`models8.py`、`models9.py`、`signs3.py`、`textures.py`、`people.py`（`MPFB_DATA` に上のデータの場所を指定）を実行し、最後に `python tools/blender/slim.py assets/*.glb assets/people/*.glb` で軽くします。
 - 3Dエンジンは Three.js r160（MIT License）。`lib/three/` に入れてあります。

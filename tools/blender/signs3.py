@@ -54,4 +54,6 @@ im, d = panel(512, 256, (252, 240, 200)); text(d, 256, 70, '本日 1000円', 74,
 im, d = panel(512, 128, (40, 120, 60)); text(d, 256, 64, '改札口', 90, W3, 4); put('kaisatsu', im, 672, 904, 160, 48)
 im, d = panel(256, 256, W3); d.rectangle((0, 0, 256, 256), fill=(228, 232, 234)); [d.rectangle((i * 64, 0, i * 64 + 61, 125), fill=(244, 246, 246)) for i in range(4)]; [d.rectangle((i * 64, 128, i * 64 + 61, 253), fill=(244, 246, 246)) for i in range(4)]; put('tile', im, 832, 904, 96, 96)
 im, d = panel(512, 256, (252, 252, 252)); d.rectangle((0, 0, 512, 60), fill=(40, 100, 180)); text(d, 256, 30, '町営バス・広報ひなた', 36, W3, 1); [d.rectangle((20, 80 + i * 34, 490, 96 + i * 34), fill=(190, 190, 190)) for i in range(5)]; put('keiji', im, 928, 904, 96, 96)
+for i, (k, t, c) in enumerate((('a_yasai', 'やさい', (46, 128, 62)), ('a_kashi', 'おかし', (222, 140, 20)), ('a_nomi', 'のみもの', (36, 104, 178)), ('a_men', 'カップめん', (206, 48, 36)))):   # 売り場の つり看板
+    im, d = panel(600, 150, c); text(d, 300, 75, t, 96, W3, 4); put(k, im, 4 + i * 206, 972, 200, 50)
 if __name__ == '__main__': A.save(os.path.join(S.OUT, 'sign3.webp'), quality=86, method=6); A.save('/tmp/claude-0/s/717260448240/scratchpad/sign3.png'); print(sorted(UV))
