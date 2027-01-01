@@ -1,9 +1,9 @@
 # ゲームで使っている文字だけを入れた、小さいフォントを作る（文章を 大きく変えたときだけ）
 #   pip install fonttools brotli
-#   python ios/fonts.py 元のフォントのフォルダ      … Google Fonts（github.com/google/fonts の ofl/）の .ttf を入れておく
+#   python tools/fonts.py 元のフォントのフォルダ      … Google Fonts（github.com/google/fonts の ofl/）の .ttf を入れておく
 import glob, os, subprocess, sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-OUT = os.path.join(ROOT, 'ios/web/fonts')
+OUT = os.path.join(ROOT, 'lib/fonts')
 SRC = {'klee-400': 'KleeOne-Regular', 'klee-600': 'KleeOne-SemiBold', 'zen-500': 'ZenKakuGothicNew-Medium', 'zen-700': 'ZenKakuGothicNew-Bold', 'shippori-700': 'ShipporiMinchoB1-Bold', 'shippori-800': 'ShipporiMinchoB1-ExtraBold'}
 chars = set()
 for f in glob.glob(ROOT + '/js/*.js') + [ROOT + '/index.html', ROOT + '/style.css', ROOT + '/ios/web/app.js', ROOT + '/ios/build.mjs']:

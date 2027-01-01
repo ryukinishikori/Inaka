@@ -5,7 +5,7 @@ name: iOS
 on:
   push:
     branches: [main, 'claude/**']
-    paths: ['ios/**', 'js/**', 'assets/**', 'index.html', 'style.css', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'js/**', 'assets/**', 'lib/**', 'index.html', 'style.css', '.github/workflows/ios.yml']
   workflow_dispatch:
     inputs:
       upload:

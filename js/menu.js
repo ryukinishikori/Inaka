@@ -203,10 +203,10 @@ function about(root) {
     root,
     'ライセンスの 全文',
     [
-      ['three.js', 'three/LICENSE'],
-      ['Klee One', 'fonts/OFL-Klee.txt'],
-      ['Zen Kaku Gothic New', 'fonts/OFL-ZenKaku.txt'],
-      ['Shippori Mincho B1', 'fonts/OFL-Shippori.txt']
+      ['three.js', 'lib/three/LICENSE'],
+      ['Klee One', 'lib/fonts/OFL-Klee.txt'],
+      ['Zen Kaku Gothic New', 'lib/fonts/OFL-ZenKaku.txt'],
+      ['Shippori Mincho B1', 'lib/fonts/OFL-Shippori.txt']
     ].map(([t, u]) =>
       btn(t, () =>
         fetch(u)

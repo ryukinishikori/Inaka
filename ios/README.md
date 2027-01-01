@@ -53,8 +53,8 @@
 | `build.mjs` | ゲームを `www/` に まとめる |
 | `web/app.js` | 記録のひかえ・振動・画面が暗くならない工夫など、iPhone との つなぎ |
 | `web/autotest.js` / `ci-test.sh` | シミュレーターでの自動テスト |
-| `web/three/` / `web/fonts/` | 3Dエンジン（three.js r160）と、使う文字だけのフォント |
-| `fonts.py` | 文章を大きく変えたとき、フォントを作りなおす |
+| `../lib/` | 3Dエンジン（three.js r160）と、使う文字だけのフォント（Web版と共通） |
+| `../tools/fonts.py` | 文章を大きく変えたとき、フォントを作りなおす |
 | `Natsu/` | アプリの器（Swift） |
 | `Info.plist` | アプリの設定 |
 | `../.github/workflows/ios.yml` | GitHub の Mac への指示 |

@@ -10,6 +10,6 @@ set -- NATSU_DEV_MENU="${DEV_MENU:-NO}" NATSU_NAME="${APP_NAME:-夏の帰り道}
 xcodebuild archive -project Natsu.xcodeproj -scheme Natsu -configuration Release -destination 'generic/platform=iOS' -archivePath build/Natsu.xcarchive -quiet CODE_SIGNING_ALLOWED=NO "$@"
 APP=build/Natsu.xcarchive/Products/Applications/Natsu.app
 /usr/libexec/PlistBuddy -c Print "$APP/Info.plist" | grep -E 'CFBundle(Identifier|Version|ShortVersionString|DisplayName)|Natsu(Dev|Privacy|Support)|DTSDKName|MinimumOSVersion'
-for f in www/index.html www/three/build/three.module.min.js PrivacyInfo.xcprivacy Assets.car; do [ -e "$APP/$f" ] || { echo "::error::$f が アプリに 入っていません"; exit 1; }; done
+for f in www/index.html www/lib/three/build/three.module.min.js PrivacyInfo.xcprivacy Assets.car; do [ -e "$APP/$f" ] || { echo "::error::$f が アプリに 入っていません"; exit 1; }; done
 [ ! -e "$APP/www/autotest.js" ] || { echo '::error::テスト用の ファイルが まざっています'; exit 1; }
 du -sh "$APP"; echo '✓ 公開用のアプリが できた'
