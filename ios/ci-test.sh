@@ -18,8 +18,8 @@ run() {       # $1=名前 $2=待つ秒 $3=追加の合図
   while [ $SECONDS -lt $end ]; do sleep 2; grep -q '^DONE' "$dir/test.log" 2>/dev/null && break; done
   echo "$1: 起動から $((SECONDS - end + $2))秒"; cp "$dir/test.log" "$log" 2>/dev/null || touch "$log"; cp "$dir"/shot-*.jpg build/shots/ 2>/dev/null || true; cat "$log"
 }
-echo "== 1回目：ひととおり 動かす"; run first 420
-echo "== 2回目：ブラウザ部分の 記録が 消えた つもりで、ひかえから もどす"; run second 240 -restoretest
+echo "== 1回目：ひととおり 動かす"; run first 700
+echo "== 2回目：ブラウザ部分の 記録が 消えた つもりで、ひかえから もどす"; run second 500 -restoretest
 
 for f in build/shots/*.jpg; do [ -e "$f" ] || continue; s=/tmp/s.jpg; sips -Z 760 -s format jpeg -s formatOptions 42 "$f" --out $s >/dev/null; n=$(basename "$f" .jpg); echo "::group::画像 $n"; base64 -i $s | tr -d '\n' | fold -w 3000 | sed "s/^/IMG:$n:/"; echo; echo '::endgroup::'; done
 fail=0; ck() { if grep -qE "$2" "build/$1.log"; then echo "✓ $3"; else echo "::error::✗ $3"; fail=1; fi; }

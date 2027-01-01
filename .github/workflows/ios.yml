@@ -29,13 +29,15 @@ jobs:
   test:
     name: シミュレーターで確かめる
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 50   # ふだんは 10分ほど。GitHub の Mac が おそい日は 20分をこえる
     steps:
       - uses: actions/checkout@v7
       - run: node ios/build.mjs --test
       - run: ios/ci-test.sh
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: always() && !inputs.upload   # 写真の 保存で 止まって、TestFlight に 送れなかったことが ある
+        continue-on-error: true
+        timeout-minutes: 5
         with:
           name: screenshots
           path: |
@@ -83,7 +85,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.upload
     needs: [keys, test]
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 50
     env:
       KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
