@@ -82,18 +82,17 @@ const at = (u, v) => {
   const [x, z] = toW(u, v);
   return { x, z, r: arena.a };
 };
-// たたかう場所：[x, z, 敵の来る向き]
-const S = [-14, 146, 0],
-  FIELD = {
-    giant: S,
-    kaiju: S,
-    suika: S,
-    alien: [-112, -86, Math.PI],
-    dokuro: [26, -176, Math.PI],
-    tanabata: [26, -176, Math.PI],
-    ryu: [148, 14, -2.36],
-    tako: [-42, 152, Math.PI]
-  };
+// たたかう場所：[x, z, 敵の来る向き]。8種とも ちがう ところ
+const FIELD = {
+  giant: [-14, 146, 0], // 南の 田んぼ
+  kaiju: [0, 108, Math.PI], // 駅の うら。町の まん中に 立つ
+  suika: [-120, 150, -Math.PI / 2], // ひまわり畑の となり
+  alien: [-112, -86, Math.PI], // 学校の 校庭
+  dokuro: [-62, -207, -Math.PI / 2], // 墓地と 神社の ほう
+  tanabata: [26, -176, Math.PI], // 北の 山ぎわ
+  ryu: [148, 14, -2.36], // 野球場
+  tako: [-42, 152, Math.PI] // ため池
+};
 const LESS = ([k, s, ...r]) => [Math.round(k * 0.78), Math.round(s * 0.76), ...r]; // 一度に 出る 数を へらして、見わけやすく
 // たおす数（前半） 同時に出る数 親玉の体力 親玉の技 ぼくの銃 [dmg, 間隔]
 const PLAN = {
@@ -649,7 +648,7 @@ function muster() {
       a.position.set(1.1, 0, 0);
       d.position.set(1.1, 1.15, 0);
     } else m = model(n);
-    const p = at(u * 1.5, v);
+    const p = at((Math.abs(u) < 7 ? (u < 0 ? -1 : 1) * 7 : u) * 1.5, v); // ぼくの うしろ（カメラの 場所）は あける
     m.position.set(p.x, heightAt(p.x, p.z), p.z);
     m.rotation.y = p.r + ry;
     m.scale.setScalar(s);
@@ -887,23 +886,44 @@ function crisis() {
   if (boss) {
     boss.want = 1;
     boss.go = Math.max(boss.go, 0.35);
-  }
+  } else if (mob) mob.peek = 1;
   const n = who[K.crisis[1][0]] || who.jii,
-    look = () => (boss ? boss.aim().lerp(P(0, 160, 10), 0.35) : P(0, 120, 24));
+    look = () => face()[0];
+  // 顔から r（顔の 大きさの 何ばい）はなれた、村がわの 場所。h=高さ（0=地面 1=顔）
+  const from = (r, h, s) => k => {
+    const [a, z_] = face(),
+      q = Math.atan2(arena.x - a.x, arena.z - a.z) + s,
+      d = z_ * r * (1 - 0.1 * k),
+      x = a.x + Math.sin(q) * d,
+      z = a.z + Math.cos(q) * d,
+      g = heightAt(x, z);
+    return V(x, Math.max(g + 1.3, g + (a.y - g) * h), z);
+  };
+  const [h0, s0] = { dokuro: [0.85, 0.35], kaiju: [0.03, -0.4] }[ev.kind] || [0.03, 0.3]; // 木や 家に かくれない 高さと 横
   const L = [
       [
-        4.8,
-        [
-          [-9, 63.5, 0.8],
-          [-5, 62, 1.5]
-        ],
-        look,
-        58,
+        2.6, // 足もとから 顔まで、見上げる
+        from(6, h0, s0),
+        k => {
+          const a = look();
+          a.y = THREE.MathUtils.lerp(heightAt(a.x, a.z) + 4, a.y, ease(clamp(k * 1.6)));
+          return a;
+        },
+        54,
         () => {
-          sfx('roar', ev.kind);
           quake(0.9);
           caption('', K.crisis[0]);
           flashNow(0.25, '#000');
+        }
+      ],
+      [
+        2, // 顔の まえ。ほえる
+        from(3.1, 0.86, -0.22),
+        look,
+        46,
+        () => {
+          sfx('roar', ev.kind);
+          quake(1);
         }
       ],
       [
@@ -930,7 +950,7 @@ function crisis() {
       W.maxTok = 1;
       if (here && !player.car) {
         cam.yaw = arena.a + Math.PI;
-        cam.pitch = -0.06; // 見上げて、親玉の 顔が 見えるように
+        cam.pitch = 0.02;
       }
       W.boss = bossAim;
       api.hint('');
@@ -1006,6 +1026,7 @@ function hordeStep(dt) {
 }
 
 /* ---------- 親玉 ---------- */
+const face = () => boss?.face() || mob.face?.() || [bossAim(), 10];
 function bossAim() {
   if (boss) return boss.aim();
   const A = mob.alive();
@@ -2579,8 +2600,17 @@ export function updateEvents(dt, now, idle, calm = false) {
     boss.g.visible = boss.want > 0 && boss.down < 1;
   }
   const F = fighting(),
-    live =
-      F || ev.phase === 'burst' || (ev.phase === 'film' && film?.i >= 4) || (ev.phase === 'crisis' && film?.i === 0);
+    live = F || ev.phase === 'burst' || (ev.phase === 'film' && film?.i >= 4) || (ev.phase === 'crisis' && film?.i < 2);
+  cam.up = 0;
+  // カメラの すぐ そばの 道具（太鼓など）は、じゃまに なるので かくす
+  if (F && !film && eye) for (const m of deco) m.visible = m.position.distanceTo(eye.position) > 3 + 3 * m.scale.x;
+  if ((boss || mob?.face) && F && ev.crisis && here && !film) {
+    // 親玉の 顔が 画面の 上のほうに 入る 角度
+    const a = face()[0],
+      p = player.pos;
+    cam.up = clamp(Math.atan2(a.y - p.y - 1.5, Math.hypot(a.x - p.x, a.z - p.z)) - 0.3, 0, 0.45);
+    cam.upA = Math.atan2(a.x - p.x, a.z - p.z);
+  }
   updateSquad(dt, now, F);
   updateCombat(live ? dt : dt * 0.25, now, !!film);
   updateItems(dt, now);
@@ -2774,7 +2804,14 @@ export function dev(c) {
   if (ev.phase === 'omen') opening();
   if (film) rush();
   if (!fighting()) return;
-  if (c === 'boss' || c === 'stag') {
+  if (c === 'film') {
+    // 親玉の 登場だけ 見る
+    if (!ev.crisis) {
+      kills = N[0];
+      ev.sec = GUARD;
+      crisis();
+    }
+  } else if (c === 'boss' || c === 'stag') {
     if (!ev.crisis) {
       kills = N[0];
       ev.sec = GUARD;

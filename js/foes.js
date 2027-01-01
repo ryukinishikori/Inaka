@@ -1120,11 +1120,16 @@ class Tako extends Mob {
     const [x, y, z] = ground(0, 116),
       up = ease(clamp(this.rise / 3.4)),
       b = Math.sin(now * 1.6);
-    this.head.position.set(x, y - 22 + up * 20 + b * 0.5 + this.lift, z);
+    this.pk = (this.pk || 0) + ((this.peek || 0) - (this.pk || 0)) * (1 - Math.exp(-dt * 1.6)); // 親玉として 顔を 出す
+    this.head.position.set(x, y - 22 + up * 20 + this.pk * 17 + b * 0.5 + this.lift, z);
     this.head.rotation.set(0.14 + b * 0.02, 0, Math.sin(now * 0.7) * 0.05);
     this.head.scale.set(3.7 - b * 0.06, 3.7 + b * 0.1, 3.7 - b * 0.06);
     this.head.rotation.y = Math.PI;
     if (this.rise < 4 && Math.random() < 0.5) splash(x + rr(-30, 30), z + rr(-20, 10), 3, y);
+  }
+  face() {
+    const p = this.head.position;
+    return [wv(new V3(p.x, p.y + 12, p.z - 6)), 15];
   }
   free() {
     this.c.free();
@@ -1151,6 +1156,11 @@ class Boss {
   aim() {
     return wv(new V3(this.g.position.x, this.g.position.y + this.H, this.g.position.z));
   }
+  // 顔の 場所 [世界の 座標, 顔の 大きさ]。F=[体の 中の 場所, 大きさ]
+  face() {
+    const [p, s] = this.F || [[0, this.H, 0], 10];
+    return [wv(new V3(...p).applyQuaternion(this.g.quaternion).add(this.g.position)), s];
+  }
   hit() {
     this.flash = 1;
   }
@@ -1173,6 +1183,7 @@ class BossGiant extends Boss {
     this.r.mesh.castShadow = false;
     this.g.add(this.r.root);
     this.H = 44;
+    this.F = [[0, 54, 5], 8];
   }
   step(dt, now, k, d) {
     const v = this.v - 52 * k,
@@ -1211,6 +1222,7 @@ class BossShip extends Boss {
     super(env, 0, 178);
     this.m = model('mothership', this.g);
     this.H = 0;
+    this.F = [[0, 0, 0], 30];
     this.m.scale.setScalar(1.7);
   }
   step(dt, now, k, d) {
@@ -1246,6 +1258,7 @@ class BossKaiju extends Boss {
     add('kaiju_arm', 4);
     add('kaiju_arm', 4);
     this.H = 44;
+    this.F = [[0, 51, 11], 13];
     this.ray = 0;
     this.w = 0;
     this.I = new THREE.Matrix4();
@@ -1302,6 +1315,7 @@ class BossDokuro extends Boss {
       return [a, h, s];
     });
     this.H = 40;
+    this.F = [[0, 42, 3], 9];
     this.g.traverse(o => {
       if (o.isMesh) o.castShadow = false;
     });
@@ -1342,6 +1356,11 @@ class BossPair extends Boss {
   aim() {
     const r = this.r[this.side];
     return wv(new V3(r.root.position.x * -1, this.H, 0).add(this.g.position));
+  }
+  face() {
+    const a = this.aim();
+    a.y += 7;
+    return [a, 5];
   }
   step(dt, now, k, d) {
     const [x, y, z] = ground(this.u, this.v - 44 * k);
@@ -1403,6 +1422,7 @@ class BossMelon extends Boss {
     model('suikao', this.up).position.set(0, 0, 4.6);
     this.lo = model('suikao_jaw', this.p);
     this.H = 0;
+    this.F = [[0, 0, 0], 15];
     this.ray = 0;
     this.op = 0;
     this.g.scale.setScalar(3);
@@ -1468,6 +1488,9 @@ class BossRyu extends Boss {
   }
   aim() {
     return wv(this.P.clone());
+  }
+  face() {
+    return [this.aim(), 9];
   }
   mouth() {
     return this.aim();

@@ -1,7 +1,7 @@
 // できること ぜんぶ：ミニゲームの場所、買いもの、家での くらし、ボタンの はたらき
 import * as THREE from './three.js';
 import { model } from './assets.js';
-import { player, cam, jump, dodge as roll, warpTo, goHome, DRIVE } from './player.js';
+import { player, cam, talkCam, jump, dodge as roll, warpTo, goHome, DRIVE } from './player.js';
 import { time, weather } from './daynight.js';
 import { props } from './world.js';
 import { PLACE, heightAt } from './terrain.js';
@@ -1493,6 +1493,7 @@ export function act() {
   }
   if (npc) {
     fun('talk');
+    talkCam(npc.pos);
     awake.t > 0 ? mindTalk(npc) : odd(npc) || talkAsk(npc) || npc.talk();
     return;
   }
