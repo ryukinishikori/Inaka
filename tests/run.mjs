@@ -43,6 +43,11 @@ async function open(save = {}) {
   });
   await page.addInitScript(s => {
     Element.prototype.requestFullscreen = () => Promise.resolve(); // 全画面だと 画面の 大きさを かえられない
+    // 読みこめたら 3枚だけ 描いて 止まる（描きつづけると、おそい 機械では ほかの テストまで 待たされる）
+    const raf = window.requestAnimationFrame.bind(window);
+    let n = 0;
+    window.requestAnimationFrame = f =>
+      /^タップ/.test(document.getElementById('msg')?.textContent) && ++n > 6 ? 0 : raf(f);
     if (sessionStorage.getItem('ready')) return; // 読みなおしても 記録を 上書きしない
     sessionStorage.setItem('ready', '1');
     for (const k in s) localStorage.setItem(k, typeof s[k] === 'string' ? s[k] : JSON.stringify(s[k]));
@@ -52,7 +57,7 @@ async function open(save = {}) {
     page.waitForFunction(
       () => /^(タップ|よみこめません|このブラウザ)/.test(document.getElementById('msg').textContent),
       null,
-      { timeout: 90000 }
+      { timeout: 90000, polling: 100 } // 描画は 止めるので、時間で 見はる
     );
   const begin = async () => {
     await ready();
@@ -78,8 +83,13 @@ async function open(save = {}) {
       __game.events.auto(false);
     });
   };
-  await begin();
-  return { page, ctx, errors, outside, begin, ev: (f, a) => page.evaluate(f, a) };
+  try {
+    await begin();
+  } catch (e) {
+    await ctx.close(); // ひらけなかった ページを のこすと、裏で 動きつづけて ほかの テストが おそくなる
+    throw e;
+  }
+  return { page, ctx, errors, outside, ready, begin, ev: (f, a) => page.evaluate(f, a) };
 }
 
 const jobs = GROUPS.map(g => ({ ...g, tests: g.tests.filter(t => (g.name + t[0]).includes(only)) })).filter(

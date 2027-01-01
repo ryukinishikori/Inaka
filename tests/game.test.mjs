@@ -66,7 +66,7 @@ const buttons = {
       'はじめの 画面：4しゅるいの 影。おすと 朝の うちから',
       async w => {
         await w.page.reload();
-        await w.page.waitForFunction(() => /^タップ/.test(document.getElementById('msg').textContent));
+        await w.ready();
         const r = await w.ev(async () => {
           const T = await import('./js/title.js'),
             g = __game,
@@ -234,7 +234,8 @@ const buttons = {
             await w.page.setViewportSize({ width: W, height: H });
             await w.page.waitForFunction(
               ([W, H]) => document.getElementById('app').clientWidth === W && innerHeight === H && innerWidth === W,
-              [W, H]
+              [W, H],
+              { polling: 50 }
             );
             for (const size of [0, 1, 2, 3])
               for (const left of [0, 1]) {
