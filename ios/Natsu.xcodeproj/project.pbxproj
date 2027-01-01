@@ -170,8 +170,8 @@
 				);
 				MARKETING_VERSION = 1.0.0;
 				NATSU_DEV_MENU = YES;
-				NATSU_NAME = "夏の帰り道";
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.ryukinishikori.natsunokaerimichi;
+				NATSU_NAME = "平和な夏休み";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.ryukinishikori.hinatacho;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -195,8 +195,8 @@
 				);
 				MARKETING_VERSION = 1.0.0;
 				NATSU_DEV_MENU = NO;
-				NATSU_NAME = "夏の帰り道";
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.ryukinishikori.natsunokaerimichi;
+				NATSU_NAME = "平和な夏休み";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.ryukinishikori.hinatacho;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;

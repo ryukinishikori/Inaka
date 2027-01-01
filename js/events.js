@@ -2456,8 +2456,6 @@ export function button() {
     };
   if (!fighting() || !here) return null;
   const p = player.pos;
-  if (!player.car && mine.c && carHome && nearMine(p) && !nearFoe(p, 4) && !player.air && !(stag > 0))
-    return { label: '車に のる', wait: false, go: ride_ };
   const l = player.car
     ? 'つっこめ！'
     : ride
@@ -2477,6 +2475,21 @@ export function button() {
     }
   };
 }
+
+// 戦いの とちゅうで、自分の 車に のれるか（のれるなら のる 関数）
+export const canRide = () =>
+  fighting() &&
+  here &&
+  !film &&
+  !player.car &&
+  mine.c &&
+  carHome &&
+  nearMine(player.pos) &&
+  !nearFoe(player.pos, 4) &&
+  !player.air &&
+  !(stag > 0)
+    ? ride_
+    : null;
 
 /* ---------- 毎フレーム ---------- */
 // いま ボタンを 押したら 当たる 敵

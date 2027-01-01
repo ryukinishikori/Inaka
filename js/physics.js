@@ -76,6 +76,18 @@ export function surfaceAt(x, z, curY) {
   return out;
 }
 export const onRoad = (x, z) => near(roads, x, z).some(p => within(p, x, z));
+// いま いる 道の 向きと、車の 向き a との ずれ（道の 上で なければ 0）
+export function roadAim(x, z, a) {
+  let m = 9;
+  for (const p of near(roads, x, z)) {
+    if (!within(p, x, z)) continue;
+    let d = (Math.atan2(p.c, -p.s) - a) % Math.PI;
+    if (d > Math.PI / 2) d -= Math.PI;
+    if (d < -Math.PI / 2) d += Math.PI;
+    if (Math.abs(d) < Math.abs(m)) m = d;
+  }
+  return m === 9 ? 0 : m;
+}
 export function resolve(pos, r) {
   let hit = false;
   for (let pass = 0; pass < 2; pass++)

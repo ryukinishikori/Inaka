@@ -42,6 +42,7 @@ import { initKurashi, updateKurashi, talkAsk, askList, closed, openAt, wants } f
 import { initMap, updateMap } from './mapui.js';
 import { initLookout, scope, gaze, arrive, arriveFall, onDeck, deckAt, fallSeat } from './lookout.js';
 import { button, ICON } from './ui.js';
+import { wheel, resetInput } from './input.js';
 import { ORDER, KIND } from './kinds.js';
 import { initChaos, updateChaos, resetChaos, bowSpots, weatherShow, wake as awake, onNiji, niji } from './chaos.js';
 import { initGhost, updateGhost, redSpot, night as ghostNight, obakeDoor } from './ghost.js';
@@ -1465,8 +1466,10 @@ function swingNet() {
       );
   });
 }
-export function act() {
-  if (fading() || faintT > 0 || menuOn || winOpen()) return;
+const stuck = () => fading() || faintT > 0 || menuOn || winOpen();
+// 右下の 大きな ボタン：いつも 虫あみ（戦いでは 攻撃、ミニゲームでは その ゲームの 動き、乗り物では ベル・クラクション）
+export function hit() {
+  if (stuck()) return;
   if (mode) {
     const g = inGame();
     if (g?.on && g.def.net) swingNet();
@@ -1483,33 +1486,78 @@ export function act() {
     return;
   }
   if (player.bike) {
-    if (atStand() && !player.air2) {
-      player.air2 = true;
-      fun('air');
-      sfx('pump');
-      toast('空気まんたん！', '自転車が はやくなった。', 4);
-    } else sfx('bikebell');
+    sfx('bikebell');
     return;
   }
-  if (npc) {
-    fun('talk');
-    talkCam(npc.pos);
-    awake.t > 0 ? mindTalk(npc) : odd(npc) || talkAsk(npc) || npc.talk();
-    return;
+  if (!room.key) swingNet();
+}
+// 黄色い ボタン：話す・入る・乗る・あそぶ など、いま ここで できる ことが ある ときだけ 出る
+let can = null,
+  ring = { l: '', t: 0 };
+export function go() {
+  if (stuck() || mode || !can || (busy > 0 && !evb)) return;
+  can.go();
+}
+// パソコンの E キー：黄色い ボタンが あれば それ、なければ 右下の ボタン
+export const act = () => (can && !mode ? go() : hit());
+function talkTo() {
+  fun('talk');
+  talkCam(npc.pos);
+  awake.t > 0 ? mindTalk(npc) : odd(npc) || talkAsk(npc) || npc.talk();
+}
+function pumpUp() {
+  player.air2 = true;
+  fun('air');
+  sfx('pump');
+  toast('空気まんたん！', '自転車が はやくなった。', 4);
+}
+const doorName = on =>
+  room.key ? (on ? '戦いに もどる' : 'そとへ 出る') : closed(door) ? 'しまっている' : ROOMS[door].enter;
+function canDo(on) {
+  if (mode || menuOn || player.car || fading()) return null;
+  if (player.bike) return atStand() && !player.air2 ? { l: '空気を入れる', go: pumpUp } : null;
+  if (evb) {
+    const f = events.canRide();
+    return f && { l: '車に のる', go: f };
   }
-  if (bug) {
-    swingNet();
-    return;
+  if (npc) return { l: 'はなす', go: talkTo };
+  if (door && (room.key || !player.fight)) return { l: doorName(on), go: useDoor };
+  return cur && { l: typeof cur.label === 'function' ? cur.label() : cur.label, go: () => cur.go() };
+}
+// 車の ボタン：左に ↑↓、右に ←→、まん中に 速さ
+function showDrive() {
+  const on = !!player.car && !menuOn && !$('app').classList.contains('film');
+  if (wheel.on !== on) {
+    wheel.on = on;
+    resetInput();
+    for (const id of ['pedal', 'steer', 'spd']) $(id).hidden = !on;
+    $('app').classList.toggle('drive', on);
   }
-  if (door) {
-    useDoor();
-    return;
+  if (!on) return;
+  const v = Math.round(Math.abs(player.car.v) * 3.6),
+    b = $('spd').firstChild;
+  if (b.textContent !== String(v)) b.textContent = v;
+}
+function showGo(dt) {
+  const G = $('go');
+  ring.t -= dt;
+  G.hidden = !can?.l;
+  if (!can?.l) return;
+  if (G.dataset.l !== can.l) {
+    G.classList.remove('in');
+    void G.offsetWidth;
+    G.classList.add('in');
   }
-  if (cur) {
-    cur.go();
-    return;
-  }
-  swingNet();
+  button(G, can.l);
+  // 新しく 出た ときは、小さな 音と ふるえで 知らせる（同じ ものは くり返さない）
+  if (ring.l !== can.l || ring.t < -8) {
+    if (ring.t < 0) {
+      sfx('tick');
+      buzz(10);
+      ring.t = 1.5;
+    }
+  } else ring.t = Math.max(ring.t, 0);
+  ring.l = can.l;
 }
 function useDoor() {
   if (room.key === 'home' && events.busy() && events.comeBack()) {
@@ -1679,51 +1727,37 @@ export function updatePlay(dt, now, camera, h, active) {
       SPOTS.find(
         s => s.k === room.key && /れいぞう|冷蔵|ごはん/.test(typeof s.label === 'string' ? s.label : '') && s.ok(p)
       ) || null;
-  npc = !idle || on || bug || busy > 0 || cur?.id || cur?.hide ? null : nearestNpc(p, cur || door ? 0.7 : 1.9);
+  npc = !idle || on || busy > 0 || cur?.id || cur?.hide ? null : nearestNpc(p, cur || door ? 0.7 : 1.9);
   // 頭の 上に しるしが ある 人は、ほかの ことより 先に 話せる
   if (!npc && idle && !on && !(busy > 0)) {
     const n = nearestNpc(p, 1.7);
     if (n && wants(n)) npc = n;
   }
-  if (npc) bug = null;
   if (door && !cur && room.key === null && !evb && p.x < 900) {
     const o = ROOMS[door].out,
       d = Math.hypot(p.x - o[0], p.z - o[1]);
     doorT = d < 0.9 && player.speed > 1 ? doorT + dt : 0;
   }
-  const name = mode
-    ? mode.label()
-    : player.car && !evb
-      ? 'クラクション'
-      : player.bike
-        ? atStand() && !player.air2
-          ? '空気を入れる'
-          : 'ベル'
-        : room.key && on && door
-          ? '戦いに もどる'
-          : evb && !room.key
-            ? evb.label
-            : npc
-              ? 'はなす'
-              : bug
-                ? 'つかまえる！'
-                : door
-                  ? room.key
-                    ? 'そとへ 出る'
-                    : closed(door)
-                      ? 'しまっている'
-                      : ROOMS[door].enter
-                  : cur
-                    ? typeof cur.label === 'function'
-                      ? cur.label()
-                      : cur.label
-                    : 'あみをふる';
   if (room.key && evb) evb = null;
-  const A = $('act');
+  can = canDo(on);
+  showGo(dt);
+  const A = $('act'),
+    name = mode
+      ? mode.label()
+      : evb
+        ? evb.label
+        : player.car
+          ? 'プップー'
+          : player.bike
+            ? 'ベル'
+            : bug
+              ? 'つかまえる！'
+              : '虫あみ';
   button(A, name || '…');
-  A.classList.toggle('hot', !!(cur || bug || mode || npc || evb || door));
+  A.classList.toggle('hot', !!(mode || evb));
+  A.classList.toggle('bug', !!bug && !mode && !evb);
   A.classList.toggle('wait', !!evb?.wait);
-  A.hidden = !!mode && !name;
+  A.hidden = mode ? !name : !!room.key;
   const s =
     events.canRush() || (mode && $('app').classList.contains('film'))
       ? 'とばす'
@@ -1738,7 +1772,8 @@ export function updatePlay(dt, now, camera, h, active) {
             : 'ジャンプ';
   $('sub').hidden = !s;
   if (s) button($('sub'), s);
-  const F = player.fight && !mode;
+  showDrive();
+  const F = player.fight && !mode && !player.car;
   $('b3').hidden = $('b4').hidden = !F;
   if (F) {
     button($('b3'), 'よける');

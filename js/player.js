@@ -5,8 +5,8 @@ import { dyeBoy, dyeNet, footK, bikeK } from './osyare.js';
 import { model, MAT, TEX } from './assets.js';
 import { Rig, POSE } from './rig.js';
 import { heightAt, edgeDist, waterAt, LIMIT, PLACE } from './terrain.js';
-import { surfaceAt, resolve, blocked } from './physics.js';
-import { input, moveVector } from './input.js';
+import { surfaceAt, resolve, blocked, roadAim } from './physics.js';
+import { input, moveVector, driveVector } from './input.js';
 import { view } from './view.js';
 import { props } from './world.js';
 import { poseBike, grips, seatY, seatZ } from './bike.js';
@@ -156,20 +156,31 @@ export const SEAT = {
   delivery: [-0.55, 0.94, 1.94]
 };
 const fv = { x: 0, y: 0, z: 0 };
-function drive(dt, mx, my) {
+// sx=左右（左 -1〜右 1） th=前後（前 1〜うしろ -1）
+function drive(dt, sx, th) {
   const c = player.car,
     D = c.D,
     p = player.pos,
     off = player.kind !== 'road' && player.kind !== 'stone' ? 0.62 : 1,
     top = D.top * off * (c.boost > 0 ? 1.25 : 1);
   if (c.boost > 0) c.boost -= dt;
-  const th = -my,
-    want = th > 0.08 ? top * Math.min(1, th * 1.15) : th < -0.2 ? -5 : 0,
-    a = th > 0.08 ? (c.v < 0 ? 16 : D.acc * (1.15 - (c.v / (top + 0.1)) * 0.8)) : th < -0.2 ? 17 : 3.4;
+  // まがる ときは しぜんに 速さを おとす（→ を おすだけで まがれる）
+  const turn = top * (1 - (D.top > 30 ? 0.65 : 0.5) * Math.abs(c.st || 0)),
+    want = th > 0 ? Math.min(top, Math.max(10, turn)) : th < 0 ? -5 : 0,
+    a = th > 0 ? (c.v < 0 ? 16 : D.acc * (1.15 - (c.v / (top + 0.1)) * 0.8)) : th < 0 ? 17 : 3.4;
   c.v += clamp(want - c.v, -a * dt * (c.v > top ? 2 : 1), a * dt);
-  c.st = damp(c.st || 0, clamp(mx, -1, 1), 7, dt);
-  const g = Math.min(1, Math.abs(c.v) / 5) * (1 - 0.42 * Math.min(1, Math.abs(c.v) / 38));
+  // ハンドル：ちょんと おすと 少しだけ、おし続けると 大きく きれる。はなすと すぐ まっすぐ
+  c.st ||= 0;
+  if (sx && c.st * sx < 0.3) c.st = 0.3 * sx;
+  const r = (sx ? 2.8 : 9) * dt;
+  c.st += clamp(sx - c.st, -r, r);
+  const g = Math.min(1, Math.abs(c.v) / 5) * (1 - 0.58 * Math.min(1, Math.abs(c.v) / 30));
   c.a -= c.st * D.turn * g * Math.sign(c.v || 1) * dt;
+  // ハンドルを はなして 道を 走ると、ゆっくり 道の 向きに そろう
+  if (!c.st && c.v > 2) {
+    const q = roadAim(p.x, p.z, c.a);
+    if (Math.abs(q) < 0.5) c.a += q * (1 - Math.exp(-dt * 1.3));
+  }
   const hx = Math.sin(c.a),
     hz = Math.cos(c.a),
     gx = hx * c.v,
@@ -251,7 +262,8 @@ export function updatePlayer(dt, camera, active) {
   cam.yaw -= input.lookX * k;
   cam.pitch = clamp(cam.pitch + input.lookY * k, inn ? -0.1 : -0.6, 1.2);
   input.lookX = input.lookY = 0;
-  const [mx, my] = active && !player.lock && player.stun <= 0 ? moveVector() : [0, 0],
+  const go = active && !player.lock && player.stun <= 0,
+    [mx, my] = go ? moveVector() : [0, 0],
     amount = Math.hypot(mx, my),
     F = player.fight;
   if (player.inv > 0) player.inv -= dt;
@@ -262,7 +274,7 @@ export function updatePlayer(dt, camera, active) {
     s = Math.sin(cam.yaw),
     c = Math.cos(cam.yaw),
     e = 1 - Math.exp(-dt * (player.air ? (F ? 5 : 2.5) : player.bike ? 2.2 : 9));
-  if (player.car) drive(dt, mx, my);
+  if (player.car) drive(dt, ...(go ? driveVector() : [0, 0]));
   else if (player.fly) {
     const f = player.fly;
     f.t += dt;

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#8cc8e8">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>夏の帰り道</title>
+<title>日向町の平和な夏休み。</title>
 <link rel="icon" href="assets/icon.png">
 <link rel="apple-touch-icon" href="assets/icon.png">
 <meta name="description" content="日本の いなかで すごす、ある 夏休みの 3Dゲーム。虫とり・ミニゲーム・町づくり、ときどき 襲来。">
@@ -14,7 +14,7 @@
 <script type="importmap">{"imports":{"three":"./lib/three/build/three.module.min.js","three/addons/":"./lib/three/examples/jsm/"}}</script>
 </head>
 <body>
-<div id="app">
+<div id="app" class="titling">
 <canvas id="c"></canvas>
 <div id="veil"></div><div id="flash"></div><div id="hurt"></div>
 <div id="dark" hidden></div><div id="wake" hidden><i id="wakeBar"><b>能力 開花</b><span><u id="wakeIn"></u></span></i></div><div id="exps"></div><div id="blind" hidden><p id="blindT"></p></div><div id="lids"><i></i><i></i></div><div id="whis" hidden></div>
@@ -31,7 +31,7 @@
   </div>
 </div>
 <button id="tipCard" aria-label="絵日記のヒント"><i id="tipIc"></i><b id="tipT"></b><span id="tipW"><i id="tipA"></i><em id="tipD"></em></span><span id="tipX"></span></button>
-<canvas id="mini" width="200" height="200" hidden></canvas>
+<canvas id="mini" width="200" height="200" role="button" aria-label="地図を ひらく" hidden></canvas>
 <div id="near" hidden></div>
 <div id="toast" role="status"></div>
 <div id="stamp"><i></i><b></b></div>
@@ -45,6 +45,10 @@
 <button id="b5" hidden><i></i><span></span></button>
 <button id="sub"></button>
 <button id="act"></button>
+<button id="go" hidden></button>
+<div id="pedal" class="drv" hidden><button data-k="f" aria-label="前へ"></button><button data-k="b" aria-label="ブレーキ・うしろへ"></button></div>
+<div id="steer" class="drv" hidden><button data-k="l" aria-label="左へ まがる"></button><button data-k="r" aria-label="右へ まがる"></button></div>
+<div id="spd" hidden><b></b><small>km/h</small></div>
 <button id="b3" hidden></button>
 <button id="b4" hidden></button>
 <div id="gmPad" hidden><svg><polyline id="gmLine"/></svg><div id="gmKeys"></div><div id="gmHow"></div></div>
@@ -72,8 +76,8 @@
   <div class="wbox"><header><h2 id="winT"></h2><span id="winSub"></span><button id="winX">とじる</button></header><nav id="winTabs"></nav><div id="winBody"></div></div>
 </div>
 <div id="map" hidden><canvas id="mapC"></canvas><h2>日向町の 地図<small>さわった ところに ピンを たてられる</small></h2><button id="mapX">とじる</button><div id="mapB"><button id="mapP" aria-label="大きく">＋</button><button id="mapM" aria-label="小さく">−</button><button id="mapMe">いま<br>ここ</button></div><div id="mapCard" hidden></div></div>
-<div id="title">
-  <h1><span>夏の</span><span>帰り道</span><small>日向町　まるごと　夏休み</small></h1>
+<div id="title" class="load">
+  <h1 aria-label="日向町の平和な夏休み。"><span aria-hidden="true"><i style="--n:0">日</i><i style="--n:1">向</i><i style="--n:2">町</i><i style="--n:3">の</i></span><span aria-hidden="true"><i style="--n:4" class="w">平</i><i style="--n:5" class="w">和</i><i style="--n:6">な</i></span><span aria-hidden="true"><i style="--n:7">夏</i><i style="--n:8">休</i><i style="--n:9">み</i><i style="--n:10">。</i></span></h1>
   <p id="msg">よみこみ中…</p>
 </div>
 </div>

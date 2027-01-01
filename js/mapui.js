@@ -1,4 +1,4 @@
-// 左下の 小さな地図と、ひらくと 画面いっぱいの 地図（ピンを たてられる）
+// 左上の 小さな地図と、ひらくと 画面いっぱいの 地図（ピンを たてられる）
 import * as THREE from './three.js';
 import { player, cam } from './player.js';
 import { PLACE, HILL, FALL, POND } from './map.js';
@@ -7,7 +7,6 @@ import { view, point, onLayout } from './view.js';
 import { LS } from './store.js';
 import { sfx } from './audio.js';
 import { hold } from './win.js';
-import { tap } from './input.js';
 import { tip, aimAt } from './hints.js';
 
 const $ = id => document.getElementById(id),
@@ -101,7 +100,7 @@ function flags() {
   }
 }
 
-/* ---------- 左下の 小さな地図 ---------- */
+/* ---------- 左上の 小さな地図 ---------- */
 const mc = $('mini'),
   mg = mc.getContext('2d'),
   R = 46,
@@ -591,15 +590,9 @@ export function initMap(scene, o) {
   town = o.town || town;
   ruins = o.hurt || ruins;
   flags();
-  tap.hit = (x, y) => {
-    if (mc.hidden) return false;
-    const r = mc.offsetLeft + 50,
-      b = mc.offsetTop + 50;
-    return Math.hypot(x - r, y - b) < 50;
-  };
-  tap.go = () => {
+  mc.addEventListener('click', () => {
     if (o.can()) openMap();
-  };
+  });
 }
 export function updateMap(dt, show) {
   const v = show && player.pos.x < 900;

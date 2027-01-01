@@ -109,8 +109,8 @@ svg {
   height: 104px;
   margin: -52px 0 0 -52px;
   border-radius: 50%;
-  left: calc(var(--sl) + 168px);
-  top: calc(100% - var(--sb) - 74px);
+  left: calc(var(--sl) + 92px);
+  top: calc(100% - var(--sb) - 78px);
   border: 1.5px solid #ffffff70;
   background: radial-gradient(#ffffff08, #ffffff1c);
   pointer-events: none;
@@ -169,7 +169,7 @@ svg {
   --x: 112px;
   --y: 16px;
 }
-/* 左きき：ボタンは 左、スティックと 地図は 右 */
+/* 左きき：ボタンは 左、スティックは 右 */
 .left #act,
 .left #sub,
 .left #b3,
@@ -180,7 +180,7 @@ svg {
 }
 .left #stick {
   left: auto;
-  right: calc(var(--sr) + 116px);
+  right: calc(var(--sr) + 40px);
   margin-right: 0;
 }
 .left #stick.on {
@@ -212,12 +212,226 @@ svg {
   color: #3a2a10;
   border-color: #fff;
 }
+/* 虫が 近い：あみの ボタンが みどりに */
+#act.bug {
+  background: #a9dd62f2;
+  color: #1d3a12;
+  border-color: #fff;
+}
 #act:active,
-#sub:active {
+#sub:active,
+#go:active {
   transform: scale(0.92);
+}
+/* 黄色い ボタン：できる ことが ある ときだけ、ぼくの すぐ 右に ぽんと 出る（親指に かくれない ところ） */
+#go {
+  position: absolute;
+  right: calc(var(--sr) + min(40px + 150px * var(--b, 1), 31%));
+  bottom: calc(var(--sb) + 33%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: calc(50px * var(--b, 1));
+  max-width: 230px;
+  padding: 5px 20px 5px 14px;
+  border-radius: 40px;
+  border: 2px solid #fff;
+  background: #ffcf3f;
+  color: #3a2a10;
+  box-shadow: 0 3px 12px #0007;
+  font-size: calc(14px * var(--b, 1));
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: left;
+  touch-action: none;
+  transition: transform 0.08s;
+}
+#go[hidden],
+.film #go {
+  display: none;
+}
+#go svg {
+  flex: none;
+  width: calc(25px * var(--b, 1));
+}
+#go.in {
+  animation: go-in 0.34s cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+#go.in::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 40px;
+  border: 3px solid #ffdf6a;
+  animation: go-ring 0.9s ease-out 3 both;
+  pointer-events: none;
+}
+@keyframes go-in {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+}
+@keyframes go-ring {
+  from {
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.22, 1.6);
+    opacity: 0;
+  }
+}
+.left #go {
+  right: auto;
+  left: calc(var(--sl) + 30px + 94px * var(--b, 1));
+  bottom: calc(var(--sb) + 26px + 88px * var(--b, 1));
+}
+/* 戦いの とき（車に のる）は、よける・必殺を さける */
+.fight #go {
+  right: calc(var(--sr) + 14px + 162px * var(--b, 1));
+}
+.left.fight #go {
+  right: auto;
+  left: calc(var(--sl) + 14px + 166px * var(--b, 1));
 }
 #act.wait {
   opacity: 0.5;
+}
+
+/* 車の ボタン：左に ↑↓、右に ←→ */
+#app {
+  --dd: min(calc(78px * var(--b, 1)), 25vmin);
+  --ds: min(calc(54px * var(--b, 1)), 16vmin);
+}
+.drv {
+  position: absolute;
+  display: flex;
+  touch-action: none;
+}
+.drv[hidden],
+.film .drv,
+.film #spd {
+  display: none;
+}
+#pedal {
+  left: calc(var(--sl) + 24px);
+  bottom: calc(var(--sb) + 16px);
+  flex-direction: column;
+  gap: 10px;
+}
+#steer {
+  right: calc(var(--sr) + 22px);
+  bottom: calc(var(--sb) + 18px);
+  gap: 16px;
+}
+.left #pedal {
+  left: auto;
+  right: calc(var(--sr) + 24px);
+}
+.left #steer {
+  right: auto;
+  left: calc(var(--sl) + 22px);
+}
+.drv button {
+  width: var(--dd);
+  height: var(--dd);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  color: #fff;
+  background: var(--glass);
+  border: 2px solid #ffffffa0;
+}
+/* すきまや 外がわを さわっても、近い ほうの ボタンに なる */
+.drv::before {
+  content: '';
+  position: absolute;
+  inset: -14px;
+}
+.drv button {
+  position: relative;
+}
+.drv svg {
+  width: 46%;
+  stroke-width: 3;
+  pointer-events: none;
+}
+.drv [data-k='b'] svg {
+  transform: rotate(180deg);
+}
+.drv [data-k='l'] svg {
+  transform: rotate(-90deg);
+}
+.drv [data-k='r'] svg {
+  transform: rotate(90deg);
+}
+.drv button.on {
+  background: #f4c95cf2;
+  color: #3a2a10;
+  border-color: #fff;
+  transform: scale(0.94);
+}
+#spd {
+  position: absolute;
+  left: calc(var(--sl) + 40px + var(--dd));
+  bottom: calc(var(--sb) + 14px);
+  color: #fff;
+  text-shadow: 0 1px 4px #000c;
+  pointer-events: none;
+  line-height: 1;
+}
+.left #spd {
+  left: auto;
+  right: calc(var(--sr) + 40px + var(--dd));
+}
+#spd b {
+  font: 800 30px/1 var(--ui);
+  font-variant-numeric: tabular-nums;
+}
+#spd small {
+  margin-left: 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+/* クラクション（戦いでは つっこめ！）と おりるは、→ の 上に はなして おく */
+.drive #act,
+.drive #sub {
+  width: var(--ds);
+  height: var(--ds);
+  right: calc(var(--sr) + 22px);
+  bottom: calc(var(--sb) + 30px + var(--dd));
+}
+.drive #sub {
+  bottom: calc(var(--sb) + 52px + var(--dd) + var(--ds));
+}
+.left.drive #act,
+.left.drive #sub {
+  right: auto;
+  left: calc(var(--sl) + 22px);
+}
+/* 左きき：上は 地図なので、おりるは 横に はなす */
+.left.drive #sub,
+.left.drive.fight #sub {
+  bottom: calc(var(--sb) + 30px + var(--dd));
+  left: calc(var(--sl) + 60px + var(--ds) * 1.3);
+}
+.drive #act svg {
+  width: 22px;
+}
+.drive #act span {
+  white-space: nowrap;
+}
+/* 戦いの とちゅうの 車：つっこめ！ を 大きく */
+.drive.fight #act {
+  width: calc(var(--ds) * 1.3);
+  height: calc(var(--ds) * 1.3);
+}
+.drive.fight #sub {
+  bottom: calc(var(--sb) + 48px + var(--dd) + var(--ds) * 1.3);
+}
+.drive #stick {
+  display: none;
 }
 
 /* 上のふち */
@@ -230,7 +444,10 @@ svg {
   justify-content: space-between;
   align-items: flex-start;
   pointer-events: none;
-  padding: calc(var(--st) + 9px) calc(var(--sr) + 14px) 0 calc(var(--sl) + 16px);
+  padding: calc(var(--st) + 9px) calc(var(--sr) + 14px) 0 calc(var(--sl) + 120px);
+}
+#app:has(#mini[hidden]):not(.fight) #hud {
+  padding-left: calc(var(--sl) + 16px);
 }
 #clock {
   font-size: 13px;
@@ -244,6 +461,7 @@ svg {
 #btns {
   display: flex;
   gap: 4px;
+  margin-left: auto;
 }
 #btns button {
   position: relative;
@@ -887,38 +1105,126 @@ svg {
   position: absolute;
   inset: 0;
   z-index: 5;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  justify-content: center;
   color: #fff;
   cursor: pointer;
-  transition: opacity 0.9s;
-  padding: 0 calc(var(--sr) + 7%) 0 0;
-  background: linear-gradient(270deg, #123848a8, #12384800 55%), linear-gradient(0deg, #0e2a2a90, #0000 30%);
+  background: linear-gradient(0deg, #2a103088, #0000 34%);
 }
+/* はじめる：ぱっと 明るく なって、朝の うちへ */
 #title.off {
-  opacity: 0;
   pointer-events: none;
+  opacity: 0;
+  background: #fff4da;
+  animation: wash 0.95s ease-in;
 }
+#title.off > * {
+  display: none;
+}
+@keyframes wash {
+  from {
+    opacity: 1;
+  }
+}
+/* よみこみ中は 夕方の 色だけ。できあがると、すうっと 景色に かわる */
+#title::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#7d74ba, #b790b4 38%, #dba98c 56%, #6f8438 60%, #4d5c28);
+  opacity: 0;
+  transition: opacity 1.2s;
+}
+#title.load::before {
+  opacity: 1;
+}
+.titling > *:not(#c):not(#title) {
+  visibility: hidden;
+}
+/* 題名：たて書き 3行。1字ずつ ゆらゆら うかんで、山の むこうの 足音で はねる */
 #title h1 {
+  position: absolute;
+  right: calc(var(--sr) + 6.5%);
+  top: calc(50% - 41vmin);
+  height: 82vmin;
   writing-mode: vertical-rl;
   margin: 0;
-  font: 800 clamp(34px, 13.5vmin, 76px)/1.22 var(--min);
-  letter-spacing: 0.1em;
-  text-shadow: 0 2px 18px #0a305090;
+  font: 800 clamp(36px, 16vmin, 104px)/1.2 var(--min);
+  letter-spacing: 0.04em;
+  text-shadow:
+    0 0 3px #fff8,
+    0 2px 5px #4a1a4a90,
+    0 4px 26px #5a1a50b0;
 }
 #title h1 span {
   display: block;
 }
 #title h1 span + span {
-  padding-top: 0.9em;
+  padding-top: 1.05em;
 }
-#title h1 small {
-  display: block;
-  margin-top: 0.5em;
-  font: 700 clamp(13px, 3.6vmin, 20px)/1.4 var(--min);
-  letter-spacing: 0.3em;
+#title h1 span + span + span {
+  padding-top: 0.34em;
+}
+#title h1 i {
+  display: inline-block;
+  font-style: normal;
+  animation: float 4.6s ease-in-out calc(var(--n) * -0.83s) infinite;
+}
+@keyframes float {
+  0%,
+  100% {
+    transform: translate(0, -0.045em) rotate(-1.2deg);
+  }
+  50% {
+    transform: translate(0.02em, 0.05em) rotate(1.4deg);
+  }
+}
+#title h1.hit i {
+  animation: thud 0.55s cubic-bezier(0.2, 0.7, 0.3, 1) calc(var(--n) * 0.018s);
+}
+@keyframes thud {
+  0%,
+  100% {
+    transform: translate(0, -0.045em) rotate(-1.2deg);
+  }
+  20% {
+    transform: translate(0.02em, -0.16em) rotate(3deg);
+  }
+  45% {
+    transform: translate(-0.01em, 0.05em) rotate(-2deg);
+  }
+  70% {
+    transform: translate(0.01em, -0.05em) rotate(1deg);
+  }
+}
+/* 「平和」だけ、ときどき 赤く またたく */
+#title h1 i.w {
+  animation:
+    float 4.6s ease-in-out calc(var(--n) * -0.83s) infinite,
+    blood 8.5s linear infinite;
+}
+#title h1.hit i.w {
+  animation:
+    thud 0.55s cubic-bezier(0.2, 0.7, 0.3, 1) calc(var(--n) * 0.018s),
+    blood 8.5s linear infinite;
+}
+@keyframes blood {
+  0%,
+  80%,
+  84%,
+  97%,
+  100% {
+    color: #fff;
+  }
+  82%,
+  87%,
+  93% {
+    color: #ff3a20;
+    text-shadow:
+      0 0 6px #ff2a10,
+      0 0 30px #c01000;
+  }
+}
+.calm #title h1.hit i {
+  animation: none;
 }
 #msg {
   position: absolute;
@@ -1024,7 +1330,11 @@ svg {
   background: #ff6a40;
 }
 #toast {
+  left: calc(var(--sl) + 120px);
   top: calc(var(--st) + 76px);
+}
+#app:has(#mini[hidden]) #toast {
+  left: calc(var(--sl) + 16px);
 }
 #hurt {
   position: absolute;
@@ -1856,16 +2166,16 @@ svg {
 }
 #mini {
   position: absolute;
-  left: calc(var(--sl) + 8px);
-  bottom: calc(var(--sb) + 6px);
-  width: 100px;
-  height: 100px;
-  pointer-events: none;
+  left: calc(var(--sl) + 10px);
+  top: calc(var(--st) + 8px);
+  width: min(100px, 28vmin);
+  height: min(100px, 28vmin);
+  border-radius: 50%;
+  cursor: pointer;
   filter: drop-shadow(0 2px 5px #0006);
 }
-.left #mini {
-  left: auto;
-  right: calc(var(--sr) + 8px);
+.play #mini {
+  pointer-events: none;
 }
 .film #mini,
 .fight #mini {
@@ -2762,17 +3072,27 @@ svg {
 }
 #btRad {
   position: absolute;
-  left: calc(var(--sl) + 14px);
-  top: calc(var(--st) + 50px);
-  width: 84px;
-  height: 84px;
+  left: calc(var(--sl) + 12px);
+  top: calc(var(--st) + 10px);
+  width: min(96px, 27vmin);
+  height: min(96px, 27vmin);
   pointer-events: none;
 }
 .fight #stat {
   pointer-events: none;
 }
-.fight #hp {
-  margin-top: 6px;
+/* 戦いでは、体力は 丸い レーダーの 下 */
+.fight #stat {
+  position: absolute;
+  left: calc(var(--sl) + 16px);
+  top: calc(var(--st) + 14px + min(96px, 27vmin));
+}
+.left.fight #stat {
+  left: calc(var(--sl) + 24px + min(96px, 27vmin));
+  top: calc(var(--st) + 50px);
+}
+.fight #purse {
+  display: none;
 }
 #btCall {
   position: absolute;

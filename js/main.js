@@ -8,6 +8,7 @@ import { buildCityTex } from './citytex.js';
 import { buildWorld, updateWorld, thin } from './world.js';
 import { buildPlayer, updatePlayer, goHome, player, cam } from './player.js';
 import { resetInput } from './input.js';
+import { initTitle, updateTitle, endTitle } from './title.js';
 import { view, onLayout, goLandscape } from './view.js';
 import { buildSky, updateTime, clockText, time } from './daynight.js';
 import { initOmen, updateOmen } from './omen.js';
@@ -198,11 +199,16 @@ let playing = false,
   bookOpen = false,
   last = performance.now(),
   clock = '';
+initTitle(scene);
+requestAnimationFrame(() => requestAnimationFrame(() => $('title').classList.remove('load')));
 $('msg').textContent = 'タップして はじめる';
 $('title').addEventListener('click', () => {
   audio.startAudio();
   goLandscape();
   playing = true;
+  endTitle();
+  goHome();
+  $('app').classList.remove('titling');
   resetInput();
   perf.t = perf.n = 0;
   $('title').classList.add('off');
@@ -223,6 +229,7 @@ for (const [id, k] of [
 ])
   $(id).insertAdjacentHTML('afterbegin', ICON[k]);
 $('stamp').firstChild.innerHTML = ICON.book;
+for (const b of document.querySelectorAll('.drv button')) b.innerHTML = ICON.arrow;
 // 2回 ひらいた ボタンは、名前を かくして 絵だけに する
 const label = (id, n = 2) => $(id).classList.toggle('known', knows('btn:' + id, n));
 const learnBtn = id => {
@@ -298,7 +305,8 @@ const press = (id, down, up) => {
   for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => up?.());
   b.addEventListener('contextmenu', e => e.preventDefault());
 };
-press('act', play.act, play.actUp);
+press('act', play.hit, play.actUp);
+press('go', play.go);
 press('sub', play.sub, play.subUp);
 press('b3', play.dodge);
 press('b4', play.special);
@@ -316,9 +324,10 @@ addEventListener('keydown', e => {
   if (e.code === 'ShiftLeft' || e.code === 'KeyQ') play.dodge();
   if (e.code === 'KeyR') play.special();
   if (e.code === 'KeyF') play.snackNow();
+  if (e.code === 'KeyX') play.hit();
 });
 addEventListener('keyup', e => {
-  if (e.code === 'KeyE' || e.code === 'Enter') play.actUp();
+  if (['KeyE', 'Enter', 'KeyX'].includes(e.code)) play.actUp();
 });
 $('bookBtn').addEventListener('click', () => {
   if (!playing || winOpen()) return;
@@ -343,6 +352,7 @@ function tick(dt, real, now) {
   if (winOpen()) dt = 0;
   if (go) stepTimers(Math.min(real, 0.25));
   updatePlayer(dt, camera, go);
+  if (!playing) updateTitle(dt, camera);
   const mv = play.filming();
   if (mv && fcOn) camera.position.copy(filmCam);
   fcOn = mv; // 映像の あいだは、空や 遠くの 山も 映像の カメラに あわせる

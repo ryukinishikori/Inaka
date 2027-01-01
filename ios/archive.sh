@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 node build.mjs
 strip() { echo "${1#https://}"; }
-set -- NATSU_DEV_MENU="${DEV_MENU:-NO}" NATSU_NAME="${APP_NAME:-夏の帰り道}" NATSU_PRIVACY_URL="$(strip "${PRIVACY_URL:-}")" NATSU_SUPPORT_URL="$(strip "${SUPPORT_URL:-}")" MARKETING_VERSION="${VERSION:-1.0.0}" CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER:-1}"
+set -- NATSU_DEV_MENU="${DEV_MENU:-NO}" NATSU_NAME="${APP_NAME:-平和な夏休み}" NATSU_PRIVACY_URL="$(strip "${PRIVACY_URL:-}")" NATSU_SUPPORT_URL="$(strip "${SUPPORT_URL:-}")" MARKETING_VERSION="${VERSION:-1.0.0}" CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER:-1}"
 [ -z "${BUNDLE_ID:-}" ] || set -- "$@" PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID"
 [ -z "${TEAM_ID:-}" ] || set -- "$@" DEVELOPMENT_TEAM="$TEAM_ID"
 xcodebuild archive -project Natsu.xcodeproj -scheme Natsu -configuration Release -destination 'generic/platform=iOS' -archivePath build/Natsu.xcarchive -quiet CODE_SIGNING_ALLOWED=NO "$@"

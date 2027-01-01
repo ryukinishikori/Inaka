@@ -8,6 +8,267 @@ const KNOW = { 'natsu-start': 5, 'natsu-tut2': 1 }, // 案内と れんしゅう
   KINDS = ['giant', 'alien', 'kaiju', 'dokuro', 'tako', 'tanabata', 'suika', 'ryu'],
   life = o => ({ ...KNOW, 'natsu-life': o });
 
+// 画面に 出ている 部品の 場所（たて持ちでは 画面が まわるので、ゲームの 中の 座標に なおす）
+const PARTS = [
+  'mini',
+  'stat',
+  'btns',
+  'tipCard',
+  'btRad',
+  'bt',
+  'act',
+  'sub',
+  'go',
+  'b3',
+  'b4',
+  'b5',
+  'pedal',
+  'steer',
+  'spd',
+  'stick'
+];
+const where = ids => {
+  const A = document.getElementById('app').getBoundingClientRect(),
+    rot = document.getElementById('app').classList.contains('rot'),
+    out = {};
+  for (const id of ids) {
+    const e = document.getElementById(id),
+      r = e.getBoundingClientRect();
+    if (!r.width || getComputedStyle(e).visibility === 'hidden') continue;
+    out[id] = rot ? [r.y, A.right - r.right, r.height, r.width] : [r.x, r.y, r.width, r.height];
+  }
+  return [out, rot ? [A.height, A.width] : [A.width, A.height]];
+};
+const hits = ([o, [W, H]]) => {
+  const k = Object.keys(o),
+    bad = [];
+  for (const a of k) {
+    const [x, y, w, h] = o[a];
+    if (x < 0 || y < 0 || x + w > W + 1 || y + h > H + 1) bad.push(`${a} が はみ出す`);
+    for (const b of k)
+      if (a < b) {
+        const [X, Y, Q, E] = o[b];
+        if (Math.min(x + w, X + Q) - Math.max(x, X) > 1 && Math.min(y + h, Y + E) - Math.max(y, Y) > 1)
+          bad.push(`${a} と ${b} が 重なる`);
+      }
+  }
+  return bad;
+};
+const press = (id, type, x, y, n = 1) =>
+  document
+    .getElementById(id)
+    .dispatchEvent(new PointerEvent(type, { pointerId: n, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+const buttons = {
+  name: '操作の ボタン',
+  save: KNOW,
+  tests: [
+    [
+      'はじめの 画面：4しゅるいの 影。おすと 朝の うちから',
+      async w => {
+        await w.page.reload();
+        await w.page.waitForFunction(() => /^タップ/.test(document.getElementById('msg').textContent));
+        const r = await w.ev(async () => {
+          const T = await import('./js/title.js'),
+            g = __game,
+            h1 = document.querySelector('#title h1');
+          window.requestAnimationFrame = () => 0;
+          const seen = [];
+          for (const k of ['giant', 'kaiju', 'ship', 'dokuro']) {
+            T.endTitle();
+            T.initTitle(g.scene, k);
+            for (let i = 0; i < 5; i++) g.tick(0.05, 0.05, performance.now() + i * 50);
+            g.paintFrame(performance.now());
+            seen.push(g.time.hour.toFixed(0));
+          }
+          return [h1.textContent, h1.getAttribute('aria-label'), seen.join()];
+        });
+        assert.deepEqual(r, ['日向町の平和な夏休み。', '日向町の平和な夏休み。', '18,18,18,18']);
+        await w.begin();
+        const [hour, far, on] = await w.ev(() => {
+          const g = __game,
+            p = g.player.pos;
+          run(0.2);
+          return [g.time.hour, Math.hypot(p.x + 85, p.z + 21), document.querySelector('.titling')];
+        });
+        assert.ok(hour < 9, `朝に もどる ${hour}`);
+        assert.ok(far < 25, `うちの 前 ${far}`);
+        assert.equal(on, null);
+      }
+    ],
+    [
+      '地図は 左上。さわると ひらく',
+      async w => {
+        const [o, [W, H]] = await w.ev(f => {
+          __game.player.pos.set(8, __game.S(8, 40), 40);
+          run(0.5);
+          return eval(f)(['mini', 'stick']);
+        }, `(${where})`);
+        assert.ok(o.mini[0] < W * 0.2 && o.mini[1] + o.mini[3] < H * 0.34, `左上 ${o.mini}`);
+        assert.ok(o.stick[1] > o.mini[1] + o.mini[3] + 30, 'スティックと はなれている');
+        await w.page.tap('#mini');
+        assert.equal(await w.ev(() => document.getElementById('map').hidden), false);
+        await w.ev(() => document.getElementById('mapX').click());
+      }
+    ],
+    [
+      '虫あみの ボタンは かわらず、はなす・入るは 黄色い ボタン',
+      async w => {
+        const r = await w.ev(() => {
+          const g = __game,
+            P = g.player,
+            at = () => [
+              document.getElementById('act').textContent,
+              document.getElementById('go').hidden ? '' : document.getElementById('go').textContent
+            ],
+            out = {};
+          P.pos.set(-60, g.S(-60, 130), 130);
+          run(0.5);
+          out.free = at();
+          const o = g.ROOMS.home.out;
+          P.pos.set(o[0], g.S(o[0], o[1]), o[1]);
+          run(0.5);
+          out.door = at();
+          g.play.hit();
+          run(0.3);
+          out.swing = [P.swing > 0, g.room.key];
+          run(1.5);
+          g.play.go();
+          run(2);
+          out.inn = [g.room.key, document.getElementById('act').hidden];
+          g.play.cancelMode();
+          g.goOut();
+          run(2);
+          return out;
+        });
+        assert.deepEqual(r.free, ['虫あみ', '']);
+        assert.equal(r.door[0], '虫あみ');
+        assert.ok(r.door[1], '入る ボタンが 出る');
+        assert.deepEqual(r.swing, [true, null], 'あみは ふるだけで、入らない');
+        assert.deepEqual(r.inn, ['home', true]);
+      }
+    ],
+    [
+      '車：左の ↑↓で 走る・止まる、右の ←→で まがる（指を すべらせても きく）',
+      async w => {
+        for (const tall of [false, true]) {
+          await w.page.setViewportSize(tall ? { width: 390, height: 844 } : { width: 844, height: 390 });
+          const r = await w.ev(async f => {
+            const T = await import('./js/traffic.js'),
+              g = __game,
+              P = g.player,
+              press = eval(f),
+              mid = k => {
+                const b = document.querySelector(`.drv [data-k=${k}]`).getBoundingClientRect();
+                return [b.x + b.width / 2, b.y + b.height / 2];
+              };
+            T.putCar('keicar', 60, 160, 0);
+            T.ride();
+            run(0.5);
+            const c = P.car,
+              out = [];
+            press('pedal', 'pointerdown', ...mid('f'), 1);
+            run(1.5);
+            out.push(c.v > 5);
+            const a = c.a;
+            press('steer', 'pointerdown', ...mid('l'), 2);
+            run(0.4);
+            out.push(c.a > a + 0.05);
+            const b = c.a;
+            press('steer', 'pointermove', ...mid('r'), 2); // はなさずに となりへ
+            run(0.6);
+            out.push(c.a < b - 0.05);
+            press('steer', 'pointerup', ...mid('r'), 2);
+            run(0.3);
+            out.push(c.st === 0);
+            press('pedal', 'pointermove', ...mid('b'), 1);
+            run(3);
+            out.push(c.v < -2);
+            press('pedal', 'pointerup', ...mid('b'), 1);
+            run(3);
+            out.push(Math.abs(c.v) < 0.1);
+            g.play.sub();
+            run(0.3);
+            out.push(!P.car && document.getElementById('pedal').hidden && !document.getElementById('act').hidden);
+            T.putCar(null);
+            return out;
+          }, `(${press})`);
+          assert.deepEqual(r, Array(7).fill(true), tall ? 'たて持ち' : 'よこ持ち');
+        }
+        await w.page.setViewportSize({ width: 844, height: 390 });
+      }
+    ],
+    [
+      'どの 大きさの 画面・ボタンでも、重ならない・はみ出さない',
+      async w => {
+        const bad = new Set();
+        for (const scene of ['free', 'drive', 'fight', 'fightgo', 'fightcar']) {
+          await w.ev(async scene => {
+            const T = await import('./js/traffic.js'),
+              g = __game,
+              P = g.player;
+            g.life.hp = 55; // 体力と おなかの 線も 出しておく
+            g.life.food = 10;
+            if (scene === 'free') {
+              const o = g.ROOMS.home.out;
+              P.pos.set(o[0], g.S(o[0], o[1]), o[1]);
+            } else if (scene === 'drive') {
+              T.putCar('keicar', 60, 160, 0);
+              T.ride();
+            } else if (scene === 'fight') {
+              T.getOff();
+              T.putCar(null);
+              g.events.start('giant');
+              run(7.3);
+              g.events.dev('skip');
+              run(4);
+            } else if (scene === 'fightgo') T.putCar('keicar', P.pos.x + 2, P.pos.z, 0);
+            else T.ride();
+            run(0.5);
+          }, scene);
+          for (const [W, H] of [
+            [568, 320],
+            [667, 375],
+            [844, 390],
+            [1024, 768]
+          ]) {
+            await w.page.setViewportSize({ width: W, height: H });
+            await w.page.waitForFunction(
+              ([W, H]) => document.getElementById('app').clientWidth === W && innerHeight === H && innerWidth === W,
+              [W, H]
+            );
+            for (const size of [0, 1, 2, 3])
+              for (const left of [0, 1]) {
+                const q = await w.ev(
+                  async ([f, size, left, ids]) => {
+                    const { setOpt } = await import('./js/options.js');
+                    setOpt('size', size);
+                    setOpt('left', left);
+                    run(0.05);
+                    return eval(f)(ids);
+                  },
+                  [`(${where})`, size, left, PARTS]
+                );
+                for (const b of hits(q)) bad.add(`${scene} ${W}×${H} 大きさ${size}${left ? ' 左きき' : ''}：${b}`);
+              }
+          }
+        }
+        await w.ev(async () => {
+          const { setOpt } = await import('./js/options.js'),
+            T = await import('./js/traffic.js');
+          setOpt('size', 1);
+          setOpt('left', 0);
+          T.getOff();
+          T.putCar(null);
+          __game.events.dev('stop');
+          run(1);
+        });
+        await w.page.setViewportSize({ width: 844, height: 390 });
+        assert.deepEqual([...bad], []);
+      }
+    ]
+  ]
+};
+
 const first = {
   name: 'はじめて',
   tests: [
@@ -15,7 +276,7 @@ const first = {
       '外の サイトに たよらない',
       async w => {
         assert.deepEqual(w.outside, []);
-        assert.match(await w.page.title(), /夏の帰り道/);
+        assert.match(await w.page.title(), /^日向町の平和な夏休み。$/);
       }
     ],
     [
@@ -869,6 +1130,7 @@ const half = Number(process.env.RAIDS) || (process.env.CI ? 2 : 8), // GitHub �
   }));
 
 export const GROUPS = [
+  buttons,
   ...events,
   touch,
   village,

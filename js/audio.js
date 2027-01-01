@@ -744,6 +744,7 @@ const SFX = {
         0.18
       );
   },
+  tick: () => [1180, 1570].forEach((f, i) => tone('sine', f, now() + i * 0.055, 0.1, 0.045, master)),
   blip: (p = 1, d = 0) => {
     if (d > 40) return;
     const v = 0.05 / (1 + d * 0.08);
