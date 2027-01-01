@@ -1,4 +1,4 @@
-www/
-build/
+/www/
+/build/
 *.p8
 xcuserdata/

@@ -27,6 +27,6 @@ echo "== 2回目：ブラウザ部分の 記録が 消えた つもりで、ひ�
 
 for f in build/shots/*.png; do [ -e "$f" ] || continue; s=/tmp/s.jpg; sips -Z 760 -s format jpeg -s formatOptions 42 "$f" --out $s >/dev/null; n=$(basename "$f" .png); echo "::group::画像 $n"; base64 -i $s | tr -d '\n' | fold -w 3000 | sed "s/^/IMG:$n:/"; echo; echo '::endgroup::'; done
 fail=0; ck() { if grep -qE "$2" "build/$1.log"; then echo "✓ $3"; else echo "::error::✗ $3"; fail=1; fi; }
-ck first 'LOAD タップ' '読みこめた'; ck first 'FONTS \[true,true,true\]' '文字（フォント）が 入っている'; ck first 'audio=running' '音が 動いている'; ck first 'lost=false' '最後まで 描けた'; ck first 'NATSU_TEST DONE' '最後まで 進んだ'; ck second 'RESTORE restored=true yen=4321' '記録を ひかえから もどせた'
+ck first 'LOAD タップ' '読みこめた'; ck first 'FONTS \[true,true,true\]' '文字（フォント）が 入っている'; ck first 'audio=running' '音が 動いている'; ck first 'lost=false' '最後まで 描けた'; ck first 'NATSU_TEST LAST' '最後まで 進んだ'; ck second 'RESTORE restored=true yen=4321' '記録を ひかえから もどせた'
 if grep -hE 'NATSU_TEST (ERROR|REJECT|CONSOLE)' build/first.log build/second.log; then echo '::error::✗ エラーが 出ている'; fail=1; fi
 exit $fail

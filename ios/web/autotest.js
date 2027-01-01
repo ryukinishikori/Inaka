@@ -16,4 +16,4 @@
   const C = await import('./js/city.js'); C.devTown('all'); await wait(2000); g.player.pos.set(3, g.S(3, 10), 10); g.cam.yaw = 0; await shot('city');
   log('RAID ' + g.events.start('giant')); await wait(9000); await shot('raid');
   g.life.yen = 4321; saveLife(); await wait(5000); log(`LAST tex=${g.renderer.info.memory.textures} lost=${gl.isContextLost()} yen=${g.life.yen}`); log('DONE');
-})().catch(e => NATSU_APP.log('ERROR autotest ' + (e.stack || e)));
+})().catch(e => { NATSU_APP.log('ERROR autotest ' + e.message + ' ' + e.stack); NATSU_APP.log('DONE'); });

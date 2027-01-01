@@ -24,6 +24,8 @@ const files = []; const walk = d => { for (const f of fs.readdirSync(d, { withFi
 const rel = f => path.relative(out, f).split(path.sep).join('/');
 for (const f of files.filter(f => /\.(js|css|html)$/.test(f) && !rel(f).startsWith('three/'))) { const m = fs.readFileSync(f, 'utf8').match(/https?:\/\/(?!www\.w3\.org)[^\s'"`)]+/g); if (m) die(`${rel(f)} に 外のアドレスが のこっています：${m[0]}`); }
 for (const f of files.filter(f => /^three\/.*\.js$/.test(rel(f)))) for (const [, p] of fs.readFileSync(f, 'utf8').matchAll(/^} from '(\.[^']+)'/gm)) if (!fs.existsSync(path.join(path.dirname(f), p))) die(`${rel(f)} が読む ${p} がありません`);
+for (const f of ['three/build/three.module.min.js', 'three/LICENSE', 'fonts/klee-400.woff2', 'assets/models.glb']) if (!files.some(g => rel(g) === f)) die(`${f} が ありません`);
+for (const f of files.filter(f => /^js\/.*\.js$/.test(rel(f)))) for (const [, a, b] of fs.readFileSync(f, 'utf8').matchAll(/from '(three\/addons|\.)\/([^']+)'/g)) { const q = a === '.' ? path.join(path.dirname(f), b) : path.join(out, 'three/examples/jsm', b); if (!fs.existsSync(q)) die(`${rel(f)} が読む ${b} が ありません`); }
 const known = new Set(fs.readFileSync(path.join(here, 'web/fonts/chars.txt'), 'utf8')), miss = new Set();
 for (const f of files.filter(f => /\.(js|css|html)$/.test(f) && !rel(f).startsWith('three/') && rel(f) !== 'autotest.js')) for (const c of fs.readFileSync(f, 'utf8')) if (c > '\u2fff' && !known.has(c)) miss.add(c);
 if (miss.size) console.warn(`::warning::フォントに 入っていない文字 ${miss.size}こ（iPhone の文字で出ます）：${[...miss].join('').slice(0, 80)}　→ ios/fonts.py で 作りなおし`);
