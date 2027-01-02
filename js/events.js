@@ -61,6 +61,7 @@ import { opt, lv } from './options.js';
 import { omen } from './omen.js';
 import { once, knows } from './learn.js';
 import { callOut, winDay } from './kurashi.js';
+import { initTodome, startTame, tap, setPower, films, relax, updateTodome } from './todome.js';
 
 const $ = id => document.getElementById(id),
   rr = (a, b) => a + Math.random() * (b - a),
@@ -144,6 +145,7 @@ let scene,
   finN = 0,
   finT = 0,
   finLock = 0,
+  finHit = null, // とどめが あたった とき
   finMiss = 0, // とどめを はずした 数。はずすほど 当たりの はばが 広がる
   rest = 0,
   waveN = 0,
@@ -214,6 +216,7 @@ export function initEvents(s, a) {
   scene = s;
   api = a;
   initBattle(s);
+  initTodome(s);
   root = new THREE.Group();
   scene.add(root);
   W_init();
@@ -2125,16 +2128,10 @@ function charge() {
   cam.yaw = q.r + Math.PI;
   cam.pitch = -0.06;
   freeze(true);
-  LINE.forEach((id, i) => {
-    const n = who[id],
-      c = i - 4.5,
-      p = at(c * 2.1 + Math.sign(c) * 1, 60.5 - Math.abs(c) * 0.45);
-    n.down = 0;
-    n.hp = 100;
-    n.pos.set(p.x, surfaceAt(p.x, p.z, 90).y, p.z);
-    n.face = n.want = p.r;
-    n.pose = 'aim';
-  });
+  startTame(
+    { P, gy, r: q.r, style: K.end.style, go: K.end.go, caption, later: after, flash: flashNow, hit: () => finHit?.() },
+    ev.kind
+  );
   caption('', '');
   api.hint('');
   say(who.shobo, K.end.go, 2.4, true);
@@ -2147,8 +2144,7 @@ function final() {
   api.gauge(null);
   api.mark(null);
   bar(null);
-  const sty = K.end.style,
-    tgt = () => (boss ? boss.aim() : mob.at(mob.U[3])),
+  const tgt = () => (boss ? boss.aim() : mob.at(mob.U[3])),
     mid = P(0, 62, 1.4);
   let once = false;
   api.photo?.(ev.kind, 1.6);
@@ -2178,33 +2174,13 @@ function final() {
           12
         );
   };
+  finHit = hit;
+  const F = films(tgt);
   play(
     [
+      ...F.start,
       [
-        2.6,
-        [
-          [7, 53.5, 1.7],
-          [4, 53, 2.6]
-        ],
-        () => tgt().lerp(P(0, 120, 10), 0.4),
-        56,
-        () => {
-          caption('みんな', 'せーのっ！');
-          sfx('mortar');
-          for (const n of W.squad)
-            after(rr(0.2, 1), () => shoot(sty === 'hook' ? 'rocket' : sty, hand(n), tgt, 0, { big: 1.6 }));
-          after(0.7, () => {
-            sfx(sty === 'rocket' ? 'whistle' : 'laser');
-            shoot(sty === 'hook' ? 'rocket' : sty, mid, tgt, 0, { big: 5, done: hit });
-            if (['bolt', 'light', 'volt'].includes(sty))
-              for (let i = 0; i < 3; i++) line(mid, tgt, STY[sty].c, 0.5 + i * 0.8, 1.7, true, 0.55 - i * 0.17);
-            if (sty === 'hook')
-              for (let i = 0; i < 6; i++) line(P((i - 2.5) * 5, 61, 1.2), tgt, 0x8a7048, 0.06, 4.5, false);
-          });
-        }
-      ],
-      [
-        5.2,
+        3.6,
         [
           [10, 57, 1.4],
           [13, 54, 3.4]
@@ -2220,6 +2196,7 @@ function final() {
           });
         }
       ],
+      F.pose,
       [
         4.6,
         () => {
@@ -2235,6 +2212,8 @@ function final() {
         42,
         () => {
           noLines();
+          relax();
+          for (const n of W.squad) n.face = n.want = at(0, 0).r;
           if (ev.kind === 'raibo') {
             const q = at(0, 66);
             momAt(q.x, q.z, q.r + Math.PI, 'idle');
@@ -2249,6 +2228,7 @@ function final() {
   );
 }
 function finish() {
+  relax();
   ev.phase = 'after';
   ev.t = 0;
   const yen =
@@ -2644,6 +2624,7 @@ export function button() {
           finN++;
           sfx('taiko', 1);
           sfx('just');
+          tap(1.5);
           buzz(30);
           player.shake = 0.1 * finN;
           call(finN < 3 ? `あと ${3 - finN}回` : 'いけえ！', '', 'act', 0.9);
@@ -2662,6 +2643,7 @@ export function button() {
       label: '連打！',
       go() {
         mash = Math.min(1, mash + 0.075);
+        tap(0.7 + mash * 0.6);
         sfx('taiko', 0.5 + mash * 0.6);
         buzz(12);
         player.shake = Math.max(player.shake, mash * 0.06);
@@ -2858,7 +2840,9 @@ export function updateEvents(dt, now, idle, calm = false) {
   } // とどめの 太鼓
   if (F) fight(dt, now);
   if (!ev.kind) return;
+  updateTodome(dt);
   if (ev.phase === 'charge') {
+    setPower(ev.fin === 'time' ? 0.15 + finN * 0.28 : mash);
     if (ev.fin === 'time') {
       finT += dt * (0.75 + finN * 0.16) * (1.7 - lv().tell * 0.7);
       mash = 1 - Math.abs((finT % 2) - 1);

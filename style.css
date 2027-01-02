@@ -867,6 +867,21 @@ svg {
   color: var(--kin);
   white-space: nowrap;
 }
+/* 集中線（とどめの 大うつし） */
+#shu {
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  background: repeating-conic-gradient(#fffd 0 0.5deg, #0000 0.9deg 3.1deg, #fffa 3.4deg 3.6deg, #0000 4deg 7.3deg);
+  -webkit-mask: radial-gradient(closest-side, #0000 46%, #000 88%);
+  mask: radial-gradient(closest-side, #0000 46%, #000 88%);
+  animation: shu 0.28s steps(3) infinite;
+}
+@keyframes shu {
+  to {
+    transform: rotate(11deg) scale(1.06);
+  }
+}
 #ikari {
   position: absolute;
   top: calc(var(--st, 0px) + 13%);
