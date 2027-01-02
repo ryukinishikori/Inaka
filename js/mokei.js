@@ -62,10 +62,14 @@ function build() {
     P.setY(i, mini(x, z).y);
   }
   G.computeVertexNormals();
-  const t = new THREE.TextureLoader().load('assets/map.webp');
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  const land = new THREE.Mesh(G, lam(0xffffff, { map: t }));
+  const land = new THREE.Mesh(G, lam(0x8fae5c)); // 絵が 届くまでは みどり
+  new THREE.TextureLoader().load('assets/map.webp', t => {
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    land.material.map = t;
+    land.material.color.set(0xffffff);
+    land.material.needsUpdate = true;
+  });
   land.receiveShadow = true;
   g.add(land);
   // 家：かべの 箱と、屋根
