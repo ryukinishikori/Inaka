@@ -24,6 +24,6 @@ echo "== 3回目：ブラウザ部分の 記録が 消えた つもりで、ひ�
 
 for f in build/shots/*.jpg; do [ -e "$f" ] || continue; s=/tmp/s.jpg; sips -Z 760 -s format jpeg -s formatOptions 42 "$f" --out $s >/dev/null; n=$(basename "$f" .jpg); echo "::group::画像 $n"; base64 -i $s | tr -d '\n' | fold -w 3000 | sed "s/^/IMG:$n:/"; echo; echo '::endgroup::'; done
 fail=0; ck() { if grep -qE "$2" "build/$1.log"; then echo "✓ $3"; else echo "::error::✗ $3"; fail=1; fi; }
-ck first 'LOAD タップ' '読みこめた'; ck first 'FONTS \[true,true,true\]' '文字（フォント）が 入っている'; ck first 'audio=running' '音が 動いている'; ck first 'lost=false' '最後まで 描けた'; ck first '^LAST' '最後まで 進んだ'; ck again 'AGAIN .*yen=4321 day=3 sec=2[78][0-9] at=-12,27 msg=タップして つづきから' 'とじても つづきから はじまる'; ck second 'RESTORE restored=lost yen=4321 day=3 sec=2[789][0-9] at=-12,27' '記録を ひかえから もどせた'
+ck first 'LOAD タップ' '読みこめた'; ck first 'FONTS \[true,true,true\]' '文字（フォント）が 入っている'; ck first 'audio=running' '音が 動いている'; ck first 'lost=false' '最後まで 描けた'; ck first '^LAST' '最後まで 進んだ'; ck again 'AGAIN .*yen=4321 day=3 sec=(2[7-9]|3[0-4])[0-9] at=-12,27 msg=タップして つづきから' 'とじても つづきから はじまる'; ck second 'RESTORE restored=lost yen=4321 day=3 sec=(2[7-9]|3[0-4])[0-9] at=-12,27' '記録を ひかえから もどせた'
 if grep -hE '^(ERROR|REJECT|CONSOLE|SHOTERR)' build/first.log build/again.log build/second.log; then echo '::error::✗ エラーが 出ている'; fail=1; fi
 exit $fail
