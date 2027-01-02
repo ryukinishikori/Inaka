@@ -5,7 +5,8 @@ import { PLACE, HILL, FALL, POND, KIMO } from './map.js';
 import { surfaceAt } from './physics.js';
 import { tabi, FAR } from './terrain.js';
 import { view, point, onLayout } from './view.js';
-import { LS } from './store.js';
+import { LS, life } from './store.js';
+import { BASHO } from './basho.js';
 import { sfx } from './audio.js';
 import { hold } from './win.js';
 import { tip, aimAt } from './hints.js';
@@ -74,7 +75,14 @@ const P = PLACE,
   ];
 export const places = NAME;
 // 町の外では、そこの 名まえ（tabi.d.names = [[名まえ, x, z, 大きいか]…]）
-const names = () => (tabi.d ? (tabi.d.names || []).map(([n, x, z, b]) => [n, x + tabi.d.x, z, b]) : NAME);
+const names = () =>
+  tabi.d
+    ? (tabi.d.names || []).map(([n, x, z, b]) => [n, x + tabi.d.x, z, b])
+    : NAME.concat(
+        Object.keys(BASHO)
+          .filter(k => BASHO[k].gate && (BASHO[k].fuda || life.tabi?.[k]))
+          .map(k => [BASHO[k].fuda ? BASHO[k].name + 'へ' : BASHO[k].name, BASHO[k].gate[0], BASHO[k].gate[1], 1])
+      );
 let pins = LS.get('natsu-pins', [])
     .filter(p => p && Number.isFinite(p.x) && Number.isFinite(p.z))
     .slice(0, MAXP),

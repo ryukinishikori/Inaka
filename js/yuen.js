@@ -1399,7 +1399,7 @@ game(
         g.back = stage(18.9);
         $('app').classList.remove('film');
       }
-      Object.assign(g, { L: [], n: 0, nx: 0.6, up: 0, cd: 0, i: 0, ren2: 0 });
+      Object.assign(g, { L: [], n: 0, nx: 0.6, rise: 0, cd: 0, i: 0, ren2: 0 });
       g.X = P.x + 1.6;
       g.well = g.model('ido', g.X, 0, RZ - 0.6, 0, 1);
       g.sh = g.obj(new THREE.Group());
@@ -1440,7 +1440,7 @@ game(
       this.pose(g, dt);
     },
     pose(g) {
-      const k = g.up;
+      const k = g.rise;
       player.pos.set(g.X, lerp(-0.95, 0.5, k), RZ - 0.55);
       player.face = -0.5;
       player.pose = k > 0.1 ? 'tele' : 'idle';
@@ -1483,7 +1483,7 @@ game(
     update(g, dt) {
       const hard = clamp(g.t / 42);
       g.cd -= dt;
-      g.up += ((g.cd > 0.35 ? 1 : 0) - g.up) * (1 - Math.exp(-dt * 16));
+      g.rise += ((g.cd > 0.35 ? 1 : 0) - g.rise) * (1 - Math.exp(-dt * 16));
       if ((g.nx -= dt) < 0) {
         g.nx = lerp(3, 1.55, hard) * rr(0.85, 1.25);
         this.come(g);

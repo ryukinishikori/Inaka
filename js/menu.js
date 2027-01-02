@@ -32,6 +32,7 @@ import { KUMI_AT } from './kumi.js';
 import { ORDER as BUKIS } from './buki.js';
 import { CIRCLE } from './circle.js';
 import { MOKEI_AT } from './mokei.js';
+import { BASHO, goTo } from './basho.js';
 let A = {};
 export const initMenu = a => {
   A = a;
@@ -591,6 +592,18 @@ function dev(root) {
         events.ev.day = { a: true, b: true };
         sfx('ok');
         closeWin();
+      })
+    )
+  );
+  sec(
+    root,
+    '町の 外へ',
+    Object.values(BASHO).map(d =>
+      btn(d.name + (d.k === 'kumo' ? ' 上空支所' : ''), () => {
+        if (on) return say('襲来中は できません');
+        A.stop();
+        closeWin();
+        setTimeout(() => goTo(d.k), 60);
       })
     )
   );

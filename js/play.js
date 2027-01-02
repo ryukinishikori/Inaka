@@ -852,11 +852,11 @@ function spots() {
   void sk;
   void sz;
   SPOTS = [
+    ...gateSpots(), // 町の 外への 入り口は、ほかの ことより 先に
     redSpot,
     ...kimoSpots,
     ...ikeSpots(), // 池では、つりより 先に
     ...kumiSpots(),
-    ...gateSpots(),
     /* 学校 */ G('run50', GR.x - 27, GR.z + 8, 2.6),
     G('pk', props.goalE - 12, GR.z, 2.6),
     G('daruma', SC.x + 16, SC.z - 8.6, 2.4),

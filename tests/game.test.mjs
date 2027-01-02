@@ -855,7 +855,9 @@ const games = [0, 1, 2].map(part => ({
         const bad = await w.ev(part => {
           const out = [],
             P = __game.play,
-            L = Object.keys(P.GAMES).filter((_, i) => i % 3 === part);
+            L = Object.keys(P.GAMES)
+              .filter(k => !P.GAMES[k].far) // 町の 外の ゲームは「町の 外」で
+              .filter((_, i) => i % 3 === part);
           for (const id of L) {
             try {
               if (card()) tapCard(); // 虫とりの あとの「図鑑に のせる」など
@@ -2180,7 +2182,237 @@ const itazura2 = {
     ]
   ]
 };
+
+// 町の 外の 場所：行って、歩いて、ぜんぶの ボタンを おして、みんなと 話して、ゲームを して、つづきから はじめて、帰る
+const farSet = async (w, k, hour) =>
+  w.ev(
+    async ([k, hour]) => {
+      const B = await import('./js/basho.js'),
+        P = __game.play,
+        nap = ms => new Promise(r => setTimeout(r, ms)),
+        tabi = (await import('./js/terrain.js')).tabi,
+        last = s => s.textContent.replace(/[ 　]/g, '');
+      window.F = {
+        B,
+        k,
+        d: B.BASHO[k],
+        tabi,
+        nap,
+        // 着くまで 待つ
+        async until(f, sec = 40) {
+          for (let i = 0; i < sec * 20 && !f(); i++) {
+            run(0.1);
+            await nap(20);
+          }
+          run(0.6);
+          return !!f();
+        },
+        here: () => tabi.d?.k === k && !document.getElementById('fade').classList.contains('on'),
+        async back() {
+          __game.time.set(hour); // 夜だけの 店が とちゅうで しまらない ように
+          if (F.here() && __game.room.key === k) return;
+          await F.until(() => !document.getElementById('fade').classList.contains('on'), 5);
+          if (!F.here()) B.goTo(k);
+          else if (__game.room.key !== k) {
+            __game.goOut(); // 中の 建物から 出る
+            run(1);
+          }
+          await F.until(F.here);
+        },
+        // はじまった ことを、さいごまで 見る。えらぶ カードは とじる。おわらなければ やめる
+        async out(name, bad) {
+          for (let t = 0; t < 150; t += 0.5) {
+            if (card()) document.querySelector('#cardIn .cbtn button:last-child').click();
+            if (!P.modeNow() && !__game.player.lock && !document.getElementById('fade').classList.contains('on'))
+              return;
+            const q = document.querySelector('#kw:not([hidden]) button:last-child');
+            if (q) q.click();
+            else if (P.inGame()) P.cancelMode();
+            else if (t % 2 === 0) P.hit();
+            if (t === 100) P.sub();
+            run(0.5, 1 / 15);
+            if (t % 4 === 0) await nap(4);
+          }
+          bad.push(`${name} おわらない ${P.modeNow()?.talk ? '会話' : ''} ${last(document.getElementById('card'))}`);
+          P.cancelMode();
+        }
+      };
+    },
+    [k, hour]
+  );
+const farTest = (k, hour = 11) => [
+  `${k}：行って、歩いて、話して、遊んで、つづきから はじめて、帰る`,
+  async w => {
+    await farSet(w, k, hour);
+    // 1. 行く：入り口が あれば、ボタンから
+    const go = await w.ev(async hour => {
+      const g = __game,
+        d = F.d;
+      g.life.yen = 50000;
+      g.time.set(hour);
+      if (d.gate) {
+        warp(d.gate[0], d.gate[1], 0);
+        run(0.5);
+        const t = document.getElementById('go').textContent;
+        if (!d.label.split(' ').every(q => t.includes(q.replace(/[一-龠]/g, '')) || t.includes(q)))
+          return 'ボタン：' + t;
+        g.play.go();
+      } else F.B.goTo(F.k);
+      const ok = await F.until(F.here);
+      return ok ? (g.room.key === F.k ? '' : 'へや ' + g.room.key) : '着かない';
+    }, hour);
+    assert.equal(go, '');
+    // 2. 歩く：どこへ 走っても、はしから 落ちない・うまらない
+    const walk = await w.ev(async () => {
+      const g = __game,
+        d = F.d,
+        bad = [],
+        { input } = await import('./js/input.js'),
+        { surfaceAt } = await import('./js/physics.js'),
+        p = g.player.pos,
+        from = [p.x, p.z];
+      let far = 0;
+      for (let i = 0; i < 20; i++) {
+        g.cam.yaw = i * 2.4;
+        input.y = -1;
+        run(3, 1 / 20);
+        input.y = 0;
+        if (g.play.modeNow()) await F.out('歩く', bad);
+        await F.back();
+        far = Math.max(far, Math.hypot(p.x - from[0], p.z - from[1]));
+        const y = surfaceAt(p.x, p.z, p.y + 0.9).y;
+        if (!Number.isFinite(p.x + p.y + p.z) || p.y < y - 0.6)
+          bad.push(`うまる ${[p.x - d.x, p.y, p.z].map(Math.round)} 床 ${y}`);
+      }
+      if (far < 8) bad.push(`歩けない ${far}`);
+      return bad;
+    });
+    assert.deepEqual(walk, []);
+    // 3. 中の 建物・ボタン・人
+    const all = await w.ev(async () => {
+      const g = __game,
+        P = g.play,
+        d = F.d,
+        bad = [],
+        { SPOTS } = await import('./js/play.js'),
+        H = await import('./js/hito.js'),
+        U = await import('./js/sumu.js');
+      let spots = 0,
+        talks = 0;
+      const rooms = [F.k, ...Object.keys(g.ROOMS).filter(q => g.ROOMS[q].base === F.k && g.ROOMS[q].in)];
+      for (const r of rooms) {
+        const enter = async () => {
+          await F.back();
+          if (g.room.key === r) return;
+          if (r === F.k) throw new Error(`もどれない：いま ${g.room.key} ${[g.player.pos.x, g.player.pos.z]}`);
+          g.goIn(r); // 中の 建物へ
+          await F.until(() => g.room.key === r && !document.getElementById('fade').classList.contains('on'), 5);
+        };
+        await enter();
+        for (const q of SPOTS.filter(q => q.k === r && !q.id)) {
+          await enter();
+          const y = g.S(q.x, q.z);
+          g.player.pos.set(q.x, Number.isFinite(q.y) ? q.y : y, q.z);
+          run(0.3);
+          const name = `${r}「${[].concat(typeof q.label === 'function' ? q.label() : q.label)[0]}」`;
+          if (!q.ok(g.player.pos)) continue; // いまは できない（時間や 進みぐあい）
+          spots++;
+          try {
+            q.go();
+          } catch (e) {
+            bad.push(`${name} ${e.message}`);
+          }
+          run(0.6);
+          await F.out(name, bad);
+        }
+        const who = [...H.hitoDbg, ...Object.values(U.sumuDbg.L)];
+        for (const n of who.filter(n => String(n.id || n.k).startsWith(F.k + '_'))) {
+          await enter();
+          const f = n.face || 0,
+            q = n.pos || n.g?.position;
+          if (!q) continue;
+          g.player.pos.set(q.x + Math.sin(f) * 1.3, q.y, q.z + Math.cos(f) * 1.3);
+          run(0.3);
+          if (!/はなす/.test(document.getElementById('go').textContent)) continue;
+          talks++;
+          P.go();
+          run(0.6);
+          await F.out(`${n.id || n.k} との 会話`, bad);
+        }
+      }
+      await F.back();
+      return [bad, spots, talks];
+    });
+    assert.deepEqual(all[0], []);
+    assert.ok(all[1] >= 1 && all[2] >= 2, `ボタン ${all[1]} 会話 ${all[2]}`);
+    // 4. ゲーム
+    const play = await w.ev(async () => {
+      const P = __game.play,
+        out = [];
+      for (const id in P.GAMES) {
+        if (P.GAMES[id].far !== F.k) continue;
+        P.startGame(id);
+        run(0.2);
+        if (!P.inGame()) {
+          out.push(`${id} はじまらない`);
+          continue;
+        }
+        tapCard();
+        let t = 0;
+        for (; t < 240 && P.inGame() && P.inGame().st !== 'result'; t += 0.5) {
+          P.act();
+          P.actUp();
+          run(0.5, 1 / 15);
+        }
+        if (!P.inGame()) out.push(`${id} とちゅうで 消えた`);
+        else if (t >= 240) out.push(`${id} おわらない`);
+        P.cancelMode();
+        run(0.3);
+      }
+      return out;
+    });
+    assert.deepEqual(play, []);
+    // 5. ここで とじても、ここから はじまる
+    const was = await w.ev(() => {
+      __game.player.pos.set(F.d.x + F.d.start[0], F.d.h(F.d.start[0], F.d.start[1]), F.d.start[1]);
+      run(2.5);
+      dispatchEvent(new Event('natsu-keep'));
+      return [__game.player.pos.x, __game.player.pos.z];
+    });
+    await w.page.reload();
+    await w.begin();
+    await farSet(w, k, hour);
+    const now = await w.ev(async () => {
+      const g = __game;
+      const ok = await F.until(F.here);
+      return [ok, g.player.pos.x, g.player.pos.z];
+    });
+    assert.ok(now[0] && Math.hypot(now[1] - was[0], now[2] - was[1]) < 2, `${was} → ${now}`);
+    // 6. 帰る
+    const home = await w.ev(async () => {
+      const g = __game,
+        p = g.player.pos,
+        d = F.d;
+      F.B.goBack();
+      await F.until(() => !F.tabi.d, 5);
+      run(1);
+      const [x, z] = d.gate || d.from || d.home || [0, 0];
+      return [g.room.key, g.player.lock, Math.hypot(p.x - x, p.z - z) < 3];
+    });
+    assert.deepEqual(home, [null, false, true]);
+  }
+];
+const places = [
+  ['hama', 'kumo'],
+  ['kyojin', 'ginga'],
+  ['yuen', 'chitei']
+].map((L, i) => ({
+  name: `町の 外${i + 1}`,
+  save: { ...KNOW, 'natsu-q': 0, 'natsu-life': { day: 4, yen: 50000 } },
+  tests: L.map(k => farTest(k, k === 'chitei' ? 21 : 11))
+}));
 export const GROUPS = [
+  ...places,
   buttons,
   kaiwa,
   itazura2,
