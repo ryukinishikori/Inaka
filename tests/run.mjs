@@ -57,7 +57,7 @@ async function open(save = {}) {
     page.waitForFunction(
       () => /^(タップ|よみこめません|このブラウザ)/.test(document.getElementById('msg').textContent),
       null,
-      { timeout: 90000, polling: 100 } // 描画は 止めるので、時間で 見はる
+      { timeout: 180000, polling: 100 } // 描画は 止めるので、時間で 見はる（3つ 同時に ひらくと おそい）
     );
   const begin = async () => {
     await ready();
