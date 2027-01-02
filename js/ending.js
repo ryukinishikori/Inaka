@@ -29,7 +29,7 @@ let A, eye;
 
 /* ---------- 映像の 台本を 順番に 見せる ---------- */
 // SHOT = [{ sec, fov, from, to, text, start, tick }]  from/to = k(0→1) から カメラの 場所と 見る 先
-function film({ hour, set, shots, clean, done, after }) {
+export function film({ hour, set, shots, clean, done, after }) {
   let i = -1,
     t = 0,
     back = null;

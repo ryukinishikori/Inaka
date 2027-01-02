@@ -23,6 +23,7 @@ export const CAST = [
   'cook',
   'shobo',
   'neesan',
+  'mom',
   'giant',
   'alien',
   'orihime',
@@ -222,8 +223,37 @@ const glb = f =>
       (GEO[r.name] ||= []).push({ geo: o.geometry, mat: o.material.name.replace(/[._]\d{3}$/, '') });
     });
   });
-// あそびはじめてから 読む もの（虫の 立体）。読みおわるまで 虫は 出ない
-export const loadLate = () => glb('mushi').catch(() => {});
+// 人：形と 服の 絵
+function person(n) {
+  const hero = n === 'boy',
+    m = (MAT['p_' + n] = (hero ? P : L)({ map: tex('p_' + n, { repeat: false }), vertexColors: false }));
+  if (hero) {
+    m.normalMap = tex('p_boy_n', { srgb: false, repeat: false });
+    m.normalScale.set(1, 1);
+    m.specular.set(0x1a1816);
+    m.shininess = 16;
+    TEX.p_boy.anisotropy = 8;
+    tex('p_boy_m', { srgb: false, repeat: false });
+  }
+  m.color.setScalar(1.22);
+  m.emissive.setScalar(['giant', 'alien', 'orihime', 'hikoboshi', 'raibo'].includes(n) ? 0.34 : 0.16);
+  m.emissiveMap = m.map;
+  return new GLTFLoader().loadAsync(`assets/people/${n}.glb`).then(g => {
+    g.scene.traverse(o => {
+      if (o.isMesh) o.material = m;
+    });
+    PEOPLE[n] = g.scene;
+  });
+}
+// あそびはじめてから 読む もの：虫の 立体（読みおわるまで 虫は 出ない）と、さいごの 襲来
+export const loadLate = () =>
+  Promise.all(
+    [() => glb('mushi'), () => glb('models12'), () => person('raibo')].map(f =>
+      f().catch(() => {
+        /* 読めなくても、ほかの ことは 遊べる */
+      })
+    )
+  );
 export const hasModel = n => !!GEO[n];
 export function loadAssets(progress) {
   onProgress = progress;
@@ -413,29 +443,7 @@ export function loadAssets(progress) {
         DATA.land = j;
       })
   );
-  for (const n of CAST) {
-    const hero = n === 'boy',
-      m = (MAT['p_' + n] = (hero ? P : L)({ map: tex('p_' + n, { repeat: false }), vertexColors: false }));
-    if (hero) {
-      m.normalMap = tex('p_boy_n', { srgb: false, repeat: false });
-      m.normalScale.set(1, 1);
-      m.specular.set(0x1a1816);
-      m.shininess = 16;
-      TEX.p_boy.anisotropy = 8;
-      tex('p_boy_m', { srgb: false, repeat: false });
-    }
-    m.color.setScalar(1.22);
-    m.emissive.setScalar(['giant', 'alien', 'orihime', 'hikoboshi'].includes(n) ? 0.34 : 0.16);
-    m.emissiveMap = m.map;
-    track(
-      new GLTFLoader().loadAsync(`assets/people/${n}.glb`).then(g => {
-        g.scene.traverse(o => {
-          if (o.isMesh) o.material = m;
-        });
-        PEOPLE[n] = g.scene;
-      })
-    );
-  }
+  for (const n of CAST) track(person(n));
   return Promise.all(jobs);
 }
 export function model(name, parent) {

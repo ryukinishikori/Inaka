@@ -1,4 +1,5 @@
 // ごうとうごっこ：水玉の てぬぐいと 水でっぽうで 店を おそい、おまわりさんから にげきる。お金は 町づくりに
+import { caption } from './cast.js';
 import * as THREE from './three.js';
 import { MAT, model } from './assets.js';
 import { PLACE } from './map.js';
@@ -261,12 +262,7 @@ function dress(on) {
   gear.k.visible = false;
   player.hold = on ? '' : 'net';
 }
-const cap = s => {
-    $('cap').textContent = s;
-    $('cap').classList.remove('in');
-    void $('cap').offsetWidth;
-    $('cap').classList.add('in');
-  },
+const cap = caption,
   film = on => {
     $('app').classList.toggle('film', on);
     if (!on) $('cap').textContent = '';

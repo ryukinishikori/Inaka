@@ -9,6 +9,7 @@ import { life, saveLife, MAXHP, LS, dayOf, summer } from './store.js';
 import { time, weather } from './daynight.js';
 import { player, warpTo, cam } from './player.js';
 import { KIND, ORDER } from './kinds.js';
+import { chapter, tell } from './story.js';
 import { PLACE } from './terrain.js';
 import { props } from './world.js';
 import { setRoom } from './rooms.js';
@@ -420,6 +421,19 @@ function dev(root) {
       )
     ),
     'wide'
+  );
+  sec(
+    root,
+    `ものがたり（いま ${chapter()}章まで）`,
+    [...[1, 3, 5, 8].map(n => [`${n}章の あとの 場面`, () => tell(n)]), ['おわりの 場面', () => tell(9)]].map(
+      ([t, f]) =>
+        btn(t, () => {
+          closeWin();
+          A.stop();
+          if (events.busy()) say('襲来の あとで');
+          else f();
+        })
+    )
   );
   sec(
     root,

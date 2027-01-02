@@ -1,10 +1,11 @@
 // 襲来の進行。前ぶれ → 警報 → 迎えうつ → 絶体絶命（親玉）→ とどめ → 日常。まけると、お墓が立つ
 import * as THREE from './three.js';
-import { model } from './assets.js';
+import { PEOPLE, model } from './assets.js';
 import { quality } from './ground.js';
 import { player, cam, warpTo, vel } from './player.js';
 import { time, weather, mood } from './daynight.js';
 import { heightAt, PLACE } from './terrain.js';
+import { lend } from './cast.js';
 import { props } from './world.js';
 import { surfaceAt } from './physics.js';
 import { npcs, who, say, hush, alert, tractor } from './villagers.js';
@@ -14,6 +15,7 @@ import { toast } from './memories.js';
 import { KIND, ORDER } from './kinds.js';
 import { FOES, ground, arena, toW, toL, B_, wv, front, juice } from './foes.js';
 import {
+  noLines,
   W,
   begin,
   end,
@@ -91,7 +93,8 @@ const FIELD = {
   dokuro: [-62, -207, -Math.PI / 2], // 墓地と 神社の ほう
   tanabata: [26, -176, Math.PI], // 北の 山ぎわ
   ryu: [148, 14, -2.36], // 野球場
-  tako: [-42, 152, Math.PI] // ため池
+  tako: [-42, 152, Math.PI], // ため池
+  raibo: [-112, -86, 0.415] // 校庭。実家の 屋根の むこうから あらわれる
 };
 const LESS = ([k, s, ...r]) => [Math.round(k * 0.78), Math.round(s * 0.76), ...r]; // 一度に 出る 数を へらして、見わけやすく
 // たおす数（前半） 同時に出る数 親玉の体力 親玉の技 ぼくの銃 [dmg, 間隔]
@@ -103,7 +106,8 @@ const PLAN = {
   tako: [25, 9, 2600, ['slam', 'rain', 'slam'], 12, 0.2],
   tanabata: [34, 11, 2500, ['rain', 'sweep', 'summon'], 12, 0.22],
   suika: [34, 11, 2550, ['roll', 'rain', 'slam'], 12, 0.2],
-  ryu: [30, 10, 2250, ['fire', 'sweep', 'rain'], 15, 0.28]
+  ryu: [30, 10, 2250, ['fire', 'sweep', 'rain'], 15, 0.28],
+  raibo: [36, 11, 3000, ['yami', 'rain', 'wave', 'summon', 'sweep'], 13, 0.22]
 };
 // 戦いの かたち：two=群れ→親玉 waves=3つの 波→親玉 guard=きまった 時間 まもりぬく→親玉 boss=いきなり 親玉
 const FORM = {
@@ -114,10 +118,11 @@ const FORM = {
     tako: 'boss',
     tanabata: 'guard',
     suika: 'waves',
-    ryu: 'boss'
+    ryu: 'boss',
+    raibo: 'last'
   },
   // かたちごとの [たおす数の ばい率, 親玉の 体力の ばい率]
-  FORMS = { two: [1, 1], waves: [1.1, 0.75], guard: [1, 0.6], boss: [0.22, 1.25] },
+  FORMS = { two: [1, 1], waves: [1.1, 0.75], guard: [1, 0.6], boss: [0.22, 1.25], last: [0.85, 1.15] },
   GUARD = 70, // まもりぬく 秒数
   // とどめの しかた：time=線に 合わせて 3回 押す　書いていない ものは 連打
   LAST = { alien: 'time', kaiju: 'time', tanabata: 'time', ryu: 'time' };
@@ -184,7 +189,9 @@ const caption = (who_, text) => {
     i.textContent = who_;
     c.append(i);
   }
-  c.append(text || '');
+  const t = document.createElement('span');
+  t.textContent = text || '';
+  c.append(t);
   c.classList.remove('in');
   void c.offsetWidth;
   c.classList.add('in');
@@ -525,7 +532,8 @@ export function rush() {
 }
 
 /* ---------- はじまり ---------- */
-export const next_ = () => ORDER.find(k => !api.done(k) && k !== ev.last) || pick(ORDER.filter(k => k !== ev.last));
+// ものがたりの 順に 来る。まけた ときは、つぎの 日に もう一度 同じ 襲来
+export const next_ = () => ORDER.find(k => !api.done(k)) || pick(ORDER.filter(k => k !== ev.last && k !== 'raibo'));
 // 襲来は 1日に 1回まで。はじめの 日は 来ない。回数は せっていで かえられる（0=よんだ ときだけ 1=毎日 2=2日に 1回）
 const when = s => (ev.plan[s] === 'tanabata' ? [20.3, 25] : s === 'a' ? [12.6, 16] : [17, 19]);
 export const plan = () =>
@@ -541,17 +549,24 @@ export const plan = () =>
 export function newDay() {
   ev.day = {};
   const k = next_(),
-    r = opt('raid');
-  ev.plan =
-    life.day < 2 || (r === 2 && life.day % 2) ? {} : { [k === 'tanabata' || Math.random() < 0.4 ? 'b' : 'a']: k };
+    r = opt('raid'),
+    late = k === 'tanabata' || k === 'raibo';
+  ev.plan = life.day < 2 || (r === 2 && life.day % 2) ? {} : { [late || Math.random() < 0.4 ? 'b' : 'a']: k };
   for (const n of npcs) n.news = null;
 }
 export function start(kind) {
-  if (ev.kind || !KIND[kind]) return false;
+  if (ev.kind || !KIND[kind] || (kind === 'raibo' && !PEOPLE.raibo)) return false; // 雷母の 形は あとから 読む
   K = KIND[kind];
   N = LESS(PLAN[kind]);
   // はじめての 戦いは いちばん ふつうの かたちで。2回目からは いろいろ
-  ev.form = !ORDER.some(api.done) ? 'two' : api.done(kind) ? pick(Object.keys(FORMS)) : FORM[kind];
+  ev.form =
+    kind === 'raibo'
+      ? 'last'
+      : !ORDER.some(api.done)
+        ? 'two'
+        : api.done(kind)
+          ? pick(['two', 'waves', 'guard', 'boss'])
+          : FORM[kind];
   ev.fin = LAST[kind] || 'mash';
   N[0] = Math.round(N[0] * FORMS[ev.form][0]);
   N[2] = Math.round(N[2] * FORMS[ev.form][1]);
@@ -581,7 +596,8 @@ export function start(kind) {
       sfx('growl');
     });
   sfx('omen');
-  toast('', K.omen, 3.5);
+  const no = ORDER.indexOf(kind) + 1;
+  toast(api.done(kind) ? '' : kind === 'raibo' ? '最終章　雷母' : `第${no}章　${K.name}`, K.omen, 4);
   for (const n of npcs) {
     n.path = [];
     n.then = null;
@@ -642,7 +658,8 @@ function muster() {
       tako: 0x8060a0,
       tanabata: 0xffe070,
       suika: 0xff4a5a,
-      ryu: 0x60ffc0
+      ryu: 0x60ffc0,
+      raibo: 0xffe870
     }[ev.kind]
   );
   for (const [n, u, , ry, s] of K.props) {
@@ -747,6 +764,97 @@ const near = (n, a, d, h) => () => {
     (n, h = 0.5) =>
     () =>
       V(n.pos.x, n.pos.y + n.tall - h, n.pos.z);
+// 映像の いまの 場面が つづいて いる ときだけ（とばしたら しない）
+const shot = (t, f) => {
+  const F = film,
+    i = film.i;
+  after(t, () => film === F && film.i === i && f());
+};
+// 雷母の はじまり：うちの まえの お母さんが、いなずまと ともに 大きくなる
+let mom = null;
+const momAt = (x, z, f, pose) => {
+  mom ||= lend(who.mom);
+  const { n } = mom;
+  n.gone = false;
+  n.pos.set(x, surfaceAt(x, z, heightAt(x, z) + 1).y, z);
+  n.face = f;
+  n.pose = pose;
+  return n;
+};
+function raiboFilm() {
+  const x = PLACE.home.x + 1.4,
+    z = PLACE.home.z + 7.6,
+    y = heightAt(x, z),
+    n = momAt(x, z, 0, 'fold');
+  return [
+    [
+      4.6,
+      k => V(x + 1.9 - k * 0.7, y + 1.5, z + 4.6 - k * 1.5),
+      () => V(x, y + 1.28, z),
+      38,
+      () => {
+        sfx('thunder');
+        mood.flash = 1;
+        root.visible = false;
+        shot(0.5, () => caption(n.label, '……宿題、ぜんぶ おわったの？'));
+      }
+    ],
+    [
+      2.6,
+      () => {
+        const p = player.pos,
+          f = player.face + 0.35;
+        return V(p.x + Math.sin(f) * 1.5, p.y + 1.12, p.z + Math.cos(f) * 1.5);
+      },
+      () => V(player.pos.x, player.pos.y + 1.08, player.pos.z),
+      36,
+      () => caption('ぼく', '……………………。')
+    ],
+    [
+      2.4,
+      k => V(x + 0.3, y + 1.46, z + 1.7 - k * 0.7),
+      () => V(x, y + 1.44, z),
+      34,
+      () => {
+        caption(n.label, 'そう。……まっしろ、なのね。');
+        mood.flash = 1;
+        sfx('yami');
+      }
+    ],
+    [
+      6.4,
+      k => P(9 + k * 5, 95 - k * 12, 1.5 + k),
+      k => {
+        const a = boss.aim();
+        a.y = THREE.MathUtils.lerp(y + 4, a.y - 4, ease(clamp(k * 2.2)));
+        return a;
+      },
+      62,
+      () => {
+        caption('', '');
+        flashNow(1);
+        mood.flash = 1;
+        sfx('thunder');
+        n.gone = root.visible = true;
+        bolt(x, y, z);
+        boss.go = 0.12;
+        boss.want = 0.5;
+        quake(1);
+        shot(1.5, () => {
+          sfx('alarm');
+          $('alarmBig').textContent = K.head;
+          $('alarmSub').textContent = '怒りで 巨大化した お母さん';
+          $('alarmNum').textContent = `たまった宿題　${K.count.toLocaleString()}${K.unit}`;
+          $('alarm').hidden = false;
+        });
+        shot(2.6, () => {
+          sfx('roar', ev.kind);
+          quake(0.8);
+        });
+      }
+    ]
+  ];
+}
 function opening() {
   ev.phase = 'film';
   ev.t = 0;
@@ -762,43 +870,46 @@ function opening() {
     sd = K.side || 1,
     sky = ev.kind === 'alien' ? 62 : 0,
     back = sky ? 30 : 0; // 宇宙人は 校舎の 上の 空に いるので、見上げる
+  const first = [
+    [
+      4.6,
+      [sky ? [20, 43, 1.3] : [-24, 70, 1.5], sky ? [17, 42, 1.2] : [-15, 67, 2.6]],
+      [
+        [14, 190, 13 + sky],
+        [2, 190, 22 + sky]
+      ],
+      sky ? 60 : 52,
+      () => {
+        sfx('alarm');
+        $('alarmBig').textContent = K.head;
+        $('alarmSub').textContent = K.name;
+        $('alarmNum').textContent = `確認された数　${K.count.toLocaleString()}${K.unit}`;
+        $('alarm').hidden = false;
+        shot(1.2, () => caption('', K.despair[0]));
+      }
+    ],
+    [
+      3.8,
+      [
+        [17 * sd, 72 - back, 1.1],
+        [12 * sd, 70 - back, 1.4]
+      ],
+      [
+        [-14 * sd, 170, 15 + sky],
+        [-6 * sd, 170, 21 + sky]
+      ],
+      sky ? 46 : 30,
+      () => {
+        $('alarm').hidden = true;
+        quake(0.5);
+        sfx('roar', ev.kind);
+        caption('', again ? '' : K.despair[1]);
+      }
+    ]
+  ];
   play(
     [
-      [
-        4.6,
-        [sky ? [20, 43, 1.3] : [-24, 70, 1.5], sky ? [17, 42, 1.2] : [-15, 67, 2.6]],
-        [
-          [14, 190, 13 + sky],
-          [2, 190, 22 + sky]
-        ],
-        sky ? 60 : 52,
-        () => {
-          sfx('alarm');
-          $('alarmBig').textContent = K.head;
-          $('alarmSub').textContent = K.name;
-          $('alarmNum').textContent = `確認された数　${K.count.toLocaleString()}${K.unit}`;
-          $('alarm').hidden = false;
-          after(1.2, () => caption('', K.despair[0]));
-        }
-      ],
-      [
-        3.8,
-        [
-          [17 * sd, 72 - back, 1.1],
-          [12 * sd, 70 - back, 1.4]
-        ],
-        [
-          [-14 * sd, 170, 15 + sky],
-          [-6 * sd, 170, 21 + sky]
-        ],
-        sky ? 46 : 30,
-        () => {
-          $('alarm').hidden = true;
-          quake(0.5);
-          sfx('roar', ev.kind);
-          caption('', again ? '' : K.despair[1]);
-        }
-      ],
+      ...(ev.kind === 'raibo' ? raiboFilm() : first),
       [
         6.2,
         [
@@ -811,10 +922,11 @@ function opening() {
         ],
         29,
         () => {
+          $('alarm').hidden = true;
           march();
           sfx('march');
-          after(0.9, () => speak(K.cool[0]));
-          if (!again) after(3.5, () => speak(K.cool[1]));
+          shot(0.9, () => speak(K.cool[0]));
+          if (!again) shot(3.5, () => speak(K.cool[1]));
         }
       ],
       [
@@ -875,7 +987,13 @@ function opening() {
       W.maxTok = 1;
       if (T) W.foes.splice(3);
       actBanner(
-        { two: '群れを くいとめろ', waves: '3つの 波', guard: `${GUARD}秒 まもりぬけ`, boss: '親玉が 来る！' }[ev.form],
+        {
+          two: '群れを くいとめろ',
+          waves: '3つの 波',
+          guard: `${GUARD}秒 まもりぬけ`,
+          boss: '親玉が 来る！',
+          last: 'さいごの 戦い'
+        }[ev.form],
         T ? '' : K.tip
       );
       api.hint('');
@@ -893,7 +1011,7 @@ function crisis() {
     });
   if (boss) {
     boss.want = 1;
-    boss.go = Math.max(boss.go, 0.35);
+    boss.go = Math.max(boss.go, ev.kind === 'raibo' ? 0.5 : 0.35);
   } else if (mob) mob.peek = 1;
   const n = who[K.crisis[1][0]] || who.jii,
     look = () => face()[0];
@@ -926,8 +1044,9 @@ function crisis() {
       ],
       [
         2, // 顔の まえ。ほえる
-        from(3.1, 0.86, -0.22),
-        look,
+        ...(ev.kind === 'raibo'
+          ? [from(5.6, 0.8, 0.42), () => look().add(V(0, 5, 0))] // 右手の やみと 顔が、両方 見える ところ
+          : [from(3.1, 0.86, -0.22), look]),
         46,
         () => {
           sfx('roar', ev.kind);
@@ -990,7 +1109,17 @@ export const horde = () => {
   }
   return L;
 };
-const SIZE = { giant: 1.7, alien: 0.7, kaiju: 1.3, dokuro: 0.9, tako: 1, tanabata: 1.2, suika: 1.4, ryu: 1.1 };
+const SIZE = {
+  giant: 1.7,
+  alien: 0.7,
+  kaiju: 1.3,
+  dokuro: 0.9,
+  tako: 1,
+  tanabata: 1.2,
+  suika: 1.4,
+  ryu: 1.1,
+  raibo: 1
+};
 function horde_(q) {
   // 大群も、列から 岩や 星を なげてくる
   if (!fighting() || film || W.easy || teaching() || hst > 0 || !mob || ev.t < 6) return false;
@@ -1046,6 +1175,15 @@ function bossHurt(d, me) {
   bossHp = Math.max(0, bossHp - d);
   boss?.hit();
   ev.hp = Math.max(0, (50 * bossHp) / bossMax);
+  if (ev.kind === 'raibo' && boss && !boss.rage && bossHp < bossMax * 0.5 && bossHp > 0) {
+    // はんぶんを きると、もっと 怒る
+    boss.rage = 1;
+    sfx('roar', ev.kind);
+    quake(1);
+    mood.flash = 1;
+    flashNow(0.4, '#4a1a7a');
+    after(0.3, () => call('もっと 怒った！', 'ダークマターが ふくらむ', 'foe', 1.8));
+  }
   if (me) {
     combo();
     if (ev.phase === 'fight') power_(d * 0.0004);
@@ -1098,6 +1236,7 @@ const BOSS = {
   },
   rain() {
     const T = 1.9 * lv().tell;
+    boss?.act?.('rain', T + 3);
     tell('rain', 'out', '空から 降ってくる！', '赤から 走って 出ろ', 3.4);
     for (let i = 0; i < 11; i++)
       after(i * 0.3, () => {
@@ -1110,7 +1249,11 @@ const BOSS = {
         if (big) toss(V(x + rr(-12, 12), gy(x, z) + 62, z + rr(-12, 12)), V(x, gy(x, z), z), T, 1.3);
         mark(x, z, 2.3, T, () => {
           const y = gy(x, z);
-          if (!big) line(V(x + rr(-4, 4), y + 46, z + rr(-4, 4)), V(x, y, z), W.col, 0.5, 0.22);
+          if (ev.kind === 'raibo') {
+            bolt(x, y, z);
+            if (i % 3 === 0) sfx('thunder');
+            mood.flash = Math.max(mood.flash, 0.5);
+          } else if (!big) line(V(x + rr(-4, 4), y + 46, z + rr(-4, 4)), V(x, y, z), W.col, 0.5, 0.22);
           else if (ev.kind === 'suika') sfx('splat', 0.5);
           boomFx(x, y + 0.3, z, 1, W.col);
           strikeAt(x, z, 2.3, 13, 8, 2.4);
@@ -1122,6 +1265,7 @@ const BOSS = {
   },
   sweep() {
     const T = 2.3 * lv().tell;
+    boss?.act?.('sweep', T + 3);
     tell('sweep', 'jump', 'なぎはらう 光線！', '光が きたら ジャンプ', T);
     const s = Math.random() < 0.5 ? 1 : -1,
       [, v] = toL(player.pos.x, player.pos.z),
@@ -1139,6 +1283,16 @@ const BOSS = {
   },
   wave() {
     const T = 1.6 * lv().tell;
+    if (ev.kind === 'raibo') {
+      boss.act('shout', T + 4.4);
+      ['宿題 やりなさーい！！', 'いつまで 遊んでるの！！', 'ゲームは 1日 1時間！！'].forEach((s, i) =>
+        after(T - 0.5 + i * 2.1, () => {
+          if (!fighting()) return;
+          num(bossAim().add(tmp.set(0, 15, 0)), s, 'crit', 1.8);
+          sfx('roar', ev.kind);
+        })
+      );
+    }
     tell('wave', 'jump', '地ひびき！', 'ジャンプ 3回', 3);
     const c = P(0, 82, 0);
     mark(c.x, c.z, 4, T);
@@ -1151,6 +1305,36 @@ const BOSS = {
         quake(0.7, c);
       });
     return 8.5;
+  },
+  // 雷母：右手の ダークマターを なげつける
+  yami() {
+    const T = 3 * lv().tell;
+    tell('yami', 'out', '', '', T);
+    const p = who_(),
+      x = p.x + rr(-1, 1),
+      z = p.z + rr(-1, 1),
+      y = gy(x, z),
+      R = boss.rage ? 7.4 : 6.2;
+    boss.act('yami', T + 0.5);
+    sfx('yami');
+    after(T - 0.9, () => {
+      if (!fighting()) return;
+      const k = boss.dm.scale.x;
+      toss(boss.hand(), V(x, y + 1, z), 0.9, k, null, ['darkm', 1]);
+      boss.size = 0;
+      sfx('launch');
+    });
+    mark(x, z, R, T, () => {
+      for (let i = 0; i < 4; i++) boomFx(x + rr(-3, 3), y + 0.5, z + rr(-3, 3), 2.2, i % 2 ? 0x8a40ff : 0x2a1040);
+      for (let i = 0; i < 26; i++) puff(x + rr(-R, R), y + rr(0, 4), z + rr(-R, R), rr(2, 4.5), 1.8, 0x140a20);
+      strikeAt(x, z, R, 26, 16, 3.4);
+      wave(x, z, 24, 12.5, 6.5);
+      sfx('boom', 1.1);
+      sfx('thunder');
+      quake(1, { x, z });
+      flashNow(0.3, '#2a0a4a');
+    });
+    return 5.6;
   },
   roll() {
     const T = 2.3 * lv().tell;
@@ -1213,6 +1397,16 @@ const BOSS = {
     return 3.4;
   }
 };
+// 空から おちる ぎざぎざの いなずま
+function bolt(x, y, z) {
+  let a = V(x + rr(-7, 7), y + 52, z + rr(-7, 7));
+  for (let i = 5; i >= 0; i--) {
+    const b = i ? V(x + rr(-1, 1) * i, y + i * 9 + rr(-2, 2), z + rr(-1, 1) * i) : V(x, y, z);
+    line(a, b, 0xfff6c0, 0.34, 0.24);
+    line(a, b, W.col, 1.1, 0.24, true, 0.5);
+    a = b;
+  }
+}
 const rolls = [],
   fires = [];
 function bossThings(dt) {
@@ -1325,7 +1519,7 @@ function updateBoss(dt) {
       bossT = 1;
     } else {
       const L = N[3];
-      bossT = BOSS[L[(st.r = (st.r ?? -1) + 1) % L.length]]() * (ev.hp < 22 ? 0.8 : 1);
+      bossT = BOSS[L[(st.r = (st.r ?? -1) + 1) % L.length]]() * (ev.hp < 22 || boss?.rage ? 0.8 : 1);
       due = true;
       bit = false;
     }
@@ -1336,7 +1530,7 @@ function leap() {
   const from = player.pos.clone(),
     A = bossAim(),
     L = V(from.x - A.x, 0, from.z - A.z).normalize(),
-    R = boss ? { giant: 13, alien: 6, kaiju: 21, dokuro: 27, tanabata: 8, suika: 17, ryu: 9 }[ev.kind] : 5,
+    R = boss ? { giant: 13, alien: 6, kaiju: 21, dokuro: 27, tanabata: 8, suika: 17, ryu: 9, raibo: 13 }[ev.kind] : 5,
     lo = ev.kind === 'alien' ? -9 : 0,
     goal = () => {
       const a = bossAim();
@@ -2040,6 +2234,11 @@ function final() {
         head(who[K.after[0]], 0.52),
         42,
         () => {
+          noLines();
+          if (ev.kind === 'raibo') {
+            const q = at(0, 66);
+            momAt(q.x, q.z, q.r + Math.PI, 'idle');
+          }
           for (const n of W.squad) n.pose = n === who.girl ? 'idle' : GEAR[n.id].r[1] > 4 ? 'aim' : 'shoulder';
           weather.force = 0;
           after(0.6, () => speak(K.after));
@@ -2118,6 +2317,7 @@ const JOKE = [
   '化けて出る ひまも ないよ、いそがしくて。'
 ];
 function defeat() {
+  const lost = ev.kind;
   ev.phase = 'lost';
   ev.t = 0;
   clearMarks();
@@ -2254,7 +2454,11 @@ function defeat() {
             n.wait = 0;
           }
         });
-        say(who.mom, 'おはよう。みんな？　じぶんの お墓、見に行ってるわよ。', 6);
+        say(
+          who.mom,
+          lost === 'raibo' ? 'おはよう。……で、宿題は？' : 'おはよう。みんな？　じぶんの お墓、見に行ってるわよ。',
+          6
+        );
       });
     }
   );
@@ -2366,6 +2570,8 @@ function cleanup() {
   title();
   end();
   if (W.squad.length) home();
+  mom?.back();
+  mom = null;
   for (const m of deco) scene.remove(m);
   deco = [];
   for (const i of items) scene.remove(i.m);
@@ -2529,7 +2735,7 @@ export function updateHud(dt, now, camera) {
       charge: c,
       prog: prog(),
       left: left(),
-      goal: ev.fin === 'time' ? '白い 線で 押せ！' : '連打！',
+      goal: ev.fin === 'time' ? '白い 線で 押せ！' : ev.kind === 'raibo' ? '連打で 宿題を おわらせろ！' : '連打！',
       bossHp,
       bossMax,
       bossN,
@@ -2577,8 +2783,7 @@ export function updateEvents(dt, now, idle, calm = false) {
     ev.hold = slot && !ev.day[slot] ? (ev.hold || 0) + dt : 0;
     if (!auto_ || calm || !opt('raid')) ev.hold = 0;
     if (ev.hold > 0 && (idle || ev.hold > 25)) {
-      ev.day[slot] = true;
-      start(ev.plan[slot]);
+      ev.day[slot] = start(ev.plan[slot]);
     }
     return;
   }
@@ -2630,6 +2835,7 @@ export function updateEvents(dt, now, idle, calm = false) {
     // 親玉の 顔が 画面の 上のほうに 入る 角度
     const a = face()[0],
       p = player.pos;
+    if (ev.kind === 'raibo') a.y += 9; // ダークマターまで 見えるように
     cam.up = clamp(Math.atan2(a.y - p.y - 1.5, Math.hypot(a.x - p.x, a.z - p.z)) - 0.3, 0, 0.45);
     cam.upA = Math.atan2(a.x - p.x, a.z - p.z);
   }

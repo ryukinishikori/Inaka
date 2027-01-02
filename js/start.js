@@ -67,7 +67,7 @@ function finish() {
 }
 const WELCOME = `<small>8月1日</small><h3>夏休みが はじまった</h3><ul class="goal">
 <li><i>${ICON.net}</i><b>かせぐ</b></li><li><i>${ICON.flag}</i><b>町を 大きく</b></li><li><i>${ICON.beam}</i><b>村を まもる</b></li></ul>
-<p>8月31日まで</p>`;
+<p>8月31日まで</p><p class="sen">お母さん：<b>宿題も、わすれずにね。</b></p>`;
 export function beginStart() {
   if (asked || step >= STEP.length) return;
   asked = true;

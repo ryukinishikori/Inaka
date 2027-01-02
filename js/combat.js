@@ -68,6 +68,13 @@ export function line(a, b, color, r, life, glow = true, op = 1) {
 }
 const dir = V(0, 0, 0),
   UP = V(0, 1, 0);
+// 光の すじを ぜんぶ けす（映像の 場面が かわる とき）
+export const noLines = () => {
+  for (const l of lines) {
+    l.t = 0;
+    l.m.visible = false;
+  }
+};
 function updateLines(dt) {
   for (const l of lines) {
     if (!(l.t > 0)) continue;
@@ -1047,6 +1054,45 @@ export const TYPES = {
       heavy: 1,
       atk: [A.breath(6, 9), A.shot(4, 8, 15, 0.5, 1), A.dive(15, 18, 0.6)]
     }
+  ],
+  raibo: [
+    {
+      d: 'drill',
+      s: 1.05,
+      tall: 1.85,
+      r: 0.6,
+      hp: 32,
+      sp: 6.6,
+      keep: 2,
+      w: 7,
+      agi: 1,
+      atk: [A.swipe(1.9, 8, 0.4), A.leap(2, 10, 11, 0.5)]
+    },
+    {
+      d: 'enpitu',
+      s: 1.05,
+      tall: 0.9,
+      r: 0.65,
+      hp: 24,
+      sp: 9,
+      keep: 8,
+      w: 4,
+      air: 2.6,
+      agi: 1,
+      atk: [A.dive(10, 21, 0.45), A.shot(3, 6, 18, 0.45)]
+    },
+    {
+      d: 'drill',
+      s: 2.7,
+      tall: 4.7,
+      r: 1.5,
+      hp: 140,
+      sp: 4.4,
+      keep: 3.4,
+      w: 1,
+      heavy: 1,
+      atk: [A.stomp(12, 14), A.swipe(3.3, 15, 0.6)]
+    }
   ]
 };
 const HOT = [1, 2, 3, 4, 5].map(k => new THREE.Color().setScalar(1 + k * 0.9)),
@@ -1129,9 +1175,14 @@ export class Foe {
       this.spin = rr(6, 12) * this.sd;
       W.dead(this, o);
       sfx(
-        { giant: 'giant', kaiju: 'giant', ryu: 'giant', suika: 'splat', tanabata: this.T.d === 'ushi' ? 'moo' : 'hit' }[
-          W.kind
-        ] || 'hit',
+        {
+          giant: 'giant',
+          kaiju: 'giant',
+          ryu: 'giant',
+          suika: 'splat',
+          raibo: 'page',
+          tanabata: this.T.d === 'ushi' ? 'moo' : 'hit'
+        }[W.kind] || 'hit',
         W.kind === 'giant' ? 3 / T.s ** 0.5 : 1.2
       );
       return true;
@@ -1649,6 +1700,8 @@ class Skin {
     }
     if (ds.has('suikahei')) b('suikahei', 'suikahei', 20);
     if (ds.has('ball')) b('ball', 'suikaface', 18);
+    if (ds.has('drill')) b('drill', 'drill', 20);
+    if (ds.has('enpitu')) b('enpitu', 'enpitu', 16);
     if (ds.has('ryu')) {
       b('s0', 'ryu_head', 14);
       b('s1', 'ryu_jaw', 14);
@@ -1741,6 +1794,15 @@ class Skin {
         this.base(f);
         M.multiply(M2.makeRotationZ(Math.sin(w * 4) * 0.17 * Math.min(1, v / 3)));
         B.suikahei.add(M, c);
+      } else if (d === 'drill') {
+        // のっしのっしと、左右に ゆれて 歩く
+        this.base(f);
+        M.multiply(M2.makeRotationZ(Math.sin(w * 4) * 0.2 * Math.min(1, v / 3)));
+        B.drill.add(M, c);
+      } else if (d === 'enpitu') {
+        this.base(f);
+        M.multiply(M2.makeRotationZ(Math.sin(now * 9 + f.ph) * 0.2));
+        B.enpitu.add(M, c);
       } else if (d === 'ball') {
         f.rl = (f.rl || 0) + ((v * dt) / f.r) * (f.st === 'wind' ? 3 : 1) + (f.st === 'wind' ? dt * 12 : 0);
         const s = (f.r / 0.17) * (1 + f.sq * 0.12);
@@ -1905,9 +1967,9 @@ export function spawn(max = 9, tier = 1, first = false) {
 }
 /* ---------- とんでくる 大きな もの（岩・星・スイカ・火の玉） ---------- */
 const thrown = [],
-  ROCK = { giant: ['rock'], tanabata: ['hoshi', 1.1], suika: ['suika', 6] };
-export function toss(a, b, T, size, done) {
-  const k = ROCK[W.kind];
+  ROCK = { giant: ['rock'], tanabata: ['hoshi', 1.1], suika: ['suika', 6], raibo: ['drill', 1.3] };
+// k = なげる 形 [名前, 大きさ]
+export function toss(a, b, T, size, done, k = ROCK[W.kind]) {
   let m = null;
   if (k) {
     if (k[0] === 'rock') {

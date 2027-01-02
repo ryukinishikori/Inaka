@@ -52,6 +52,7 @@ export const life = {
         }
       : null, // とどけものの 頼みごと（その日 かぎり）
   warui: num(s.warui, 0, 0, 9999), // いたずらを した 回数（おかあさんの 耳に 入る）
+  tale: num(s.tale, 0, 0, 9), // ものがたりの 場面を どこまで 見たか（9=おわり）
   metro: num(s.metro, 0, 0, 1), // 大都会 完成の 映像を 見た
   city: (c => ({
     done: list(c.done).filter(k => typeof k === 'string'),

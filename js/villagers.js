@@ -436,13 +436,7 @@ function cast() {
     },
     gx = GR.x,
     gz = GR.z;
-  ex('mom', 'おかあさん', 'neesan', {
-    at: [...R('home', 'mom'), 3.1],
-    staff: 1,
-    tint: [1.05, 0.92, 0.86],
-    pitch: 1.18,
-    pose: 'mow'
-  });
+  ex('mom', 'おかあさん', 'mom', { at: [...R('home', 'mom'), 3.1], staff: 1, pitch: 1.18, pose: 'mow' });
   ex('yuta', 'ゆうた', 'boy', {
     at: [gx - 10, gz + 4, 0],
     tint: [1, 0.86, 0.7],

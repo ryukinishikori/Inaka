@@ -65,6 +65,7 @@ import {
   wheelAt
 } from './city.js';
 import { initParty, party } from './party.js';
+import { initStory, updateStory } from './story.js';
 import { initEnding, isLast, endSummer, isMetro, metropolis } from './ending.js';
 import { initStart, updateStart, sawTown } from './start.js';
 import { heistSpots, initHeist, updateHeist } from './heist.js';
@@ -1417,6 +1418,7 @@ export function initPlay(s, camera) {
   });
   initParty(s, camera, X);
   initEnding(camera, X);
+  initStory(X);
   initStart(X);
   initChaos(s, camera, X);
   initGhost(s, camera, X);
@@ -1737,6 +1739,7 @@ export function updatePlay(dt, now, camera, h, active) {
   if (idle0 && !fresh.length) {
     if (isLast() && time.hour > 19.8) endSummer(morning);
     else if (isMetro()) metropolis();
+    else updateStory();
   }
   updateCity(dt, now, camera, !mode && !menuOn && !on && busy <= 0 && !fading() && !winOpen());
   updateHeist(dt, now, !mode && !menuOn && !fading() && faintT <= 0);

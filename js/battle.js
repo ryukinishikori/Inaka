@@ -26,7 +26,8 @@ const NAME = {
   tako: ['子ダコ', '大ダコ'],
   tanabata: ['星の牛', 'かささぎ', '大牛'],
   suika: ['スイカ兵', 'ころがりスイカ', '大玉スイカ'],
-  ryu: ['子竜', '竜']
+  ryu: ['子竜', '竜'],
+  raibo: ['計算ドリル', '空とぶ えんぴつ', '自由研究']
 };
 export const foeName = f => NAME[W.kind]?.[f.T.no ?? 0] || '敵';
 

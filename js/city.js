@@ -1,4 +1,5 @@
 // 町づくり：お金を 出すと、田舎の 町が すこしずつ 都会に なる。襲来で こわれ、お金で なおす
+import { caption } from './cast.js';
 import * as THREE from './three.js';
 import { packed, dim } from './pack.js';
 import { GEO, MAT, model } from './assets.js';
@@ -854,10 +855,7 @@ function works(p, up) {
   const cap = s => {
       if (s === text) return;
       text = s;
-      $('cap').textContent = s;
-      $('cap').classList.remove('in');
-      void $('cap').offsetWidth;
-      $('cap').classList.add('in');
+      caption(s);
     },
     T0 = 1.5,
     T1 = 5.6,
@@ -1312,7 +1310,16 @@ const TALK = {
     '都会も いいけど、セミの 声は のこして ほしいねえ。'
   ]
 };
+// お母さんの ようすが おかしい（ものがたりの 後半）
+const MOM = [
+  'おまえの 母ちゃん、さいきん かみの毛が 逆立って ないか？',
+  'きみの 家の まえを 通ると、ラジオが ザーッと 鳴るんだよ。',
+  '宿題は やったのかい？　……いや、なんでもない。',
+  'ゆうべ、おまえんちの 屋根だけ 雷が 落ちてたぞ。'
+];
 export const gossip = () =>
+  life.tale > 3 && life.tale < 9 && Math.random() < 0.3 ? MOM[(Math.random() * MOM.length) | 0] : rumor();
+const rumor = () =>
   C.broken.length > 2 && Math.random() < 0.4
     ? '家が こわれた ままだと、すきま風が 強くてねえ。なおして くれんか。'
     : rank()

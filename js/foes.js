@@ -1562,6 +1562,286 @@ class BossRyu extends Boss {
     super.free();
   }
 }
+/* ---------- さいごの 襲来：宿題の 大群と、雷母 ---------- */
+class Homework extends Mob {
+  // ドリルの 行列と、空を とぶ えんぴつ
+  constructor(env) {
+    super(env);
+    const N = env.lite ? 36 : 54,
+      M = env.lite ? 12 : 22;
+    this.b = this.batch('drill', N);
+    this.p = this.batch('enpitu', M);
+    for (let i = 0; i < N; i++)
+      this.unit({
+        s: rr(1.9, 3.6),
+        tall: 1.8,
+        sp: rr(3, 5),
+        u: ((i % 9) - 4) * 23 + rr(-6, 6),
+        v: rr(100, 230),
+        lim: rr(98, 112)
+      });
+    for (let i = 0; i < M; i++)
+      this.unit({ fly: 1, h: rr(8, 34), s: rr(2, 3.4), tall: 0.9, sp: rr(7, 11), v: rr(110, 230), lim: rr(98, 140) });
+  }
+  onHit(q, p) {
+    for (let i = 0; i < 10; i++)
+      spark(p.x, p.y, p.z, rr(-4, 4), rr(2, 8), rr(-4, 4), i % 3 ? 0xffffff : 0xff6050, rr(0.9, 1.8), 0.4, 3);
+  }
+  draw(q, dt, now) {
+    const [x, y, z] = ground(q.u, q.v),
+      k = q.st === 'hit' ? q.t / 1.2 : 0;
+    if (q.fly) {
+      const w = Math.sin(now * 7 + q.ph);
+      mat(
+        x + Math.sin(now * 0.7 + q.ph) * 4,
+        y + q.h + Math.sin(now * 1.3 + q.ph) * 2 - k * k * 20,
+        z,
+        k * 5,
+        Math.PI + Math.cos(now * 0.7 + q.ph) * 0.3,
+        w * 0.16,
+        q.s
+      );
+      this.p.add(M);
+      return;
+    }
+    const w = Math.sin(now * (q.go ? 7 : 3) + q.ph);
+    mat(
+      x,
+      y + Math.abs(w) * 0.12 * q.s + Math.sin(Math.min(1, k) * 3.14) * 5,
+      z,
+      -k * 6,
+      Math.PI,
+      w * 0.13,
+      q.s * (1 - Math.max(0, k - 0.5) * 2)
+    );
+    this.b.add(M);
+  }
+}
+const BLACK = new THREE.MeshBasicMaterial({ color: 0x010002, fog: false });
+function halo() {
+  // ダークマターの ふち：中は まっ黒、外へ むらさきの ひかり
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d'),
+    q = g.createRadialGradient(64, 64, 22, 64, 64, 64);
+  q.addColorStop(0, '#000');
+  q.addColorStop(0.16, '#c9a0ff');
+  q.addColorStop(0.36, '#6a2ad0');
+  q.addColorStop(1, '#000');
+  g.fillStyle = q;
+  g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.SpriteMaterial({
+    map: t,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    fog: false,
+    transparent: true
+  });
+}
+export class BossRaibo extends Boss {
+  // 宿題を やらない ぼくへの 怒りで 巨大化した お母さん（54m）。右手を 上げて、ダークマターを かかげる
+  constructor(env) {
+    super(env, 0, 216);
+    const r = (this.r = new Rig('raibo'));
+    r.mesh.frustumCulled = false;
+    r.mesh.castShadow = false;
+    // からだの 部品に くっつける（x,y,z は まっすぐ 立った ときの 場所）
+    const put = (bone, name, [x, y, z], s, rot = [0, 0, 0]) => {
+      const B = r.b[bone],
+        iq = B.w.clone().invert(),
+        g = new THREE.Group(),
+        m = model(name, g);
+      g.quaternion.copy(iq);
+      g.position.set(x, y, z).sub(r.rest[bone]).applyQuaternion(iq);
+      m.scale.setScalar(s);
+      m.rotation.set(...rot);
+      m.traverse(o => {
+        o.castShadow = false;
+        o.frustumCulled = false;
+      });
+      B.o.add(g);
+      return m;
+    };
+    const e = r.rest.head;
+    for (const s of [1, -1]) put('head', 'tsuno', [s * 0.062, e.y + 0.155, e.z + 0.055], 0.19, [0.12, 0, s * -0.42]);
+    this.ring = put('spine_03', 'wadaiko', [0, r.rest.spine_03.y + 0.12, -0.24], 0.62);
+    this.la = new THREE.Group();
+    const l = model('otama', this.la);
+    l.scale.setScalar(0.4);
+    l.traverse(o => {
+      o.castShadow = false;
+      o.frustumCulled = false;
+    });
+    this.la.rotation.set(Math.PI / 2, 0.75, 0, 'YXZ'); //  ひじを まげると、おたまが 上を むく
+    r.handL.add(this.la);
+    this.g.add(r.root);
+    // ダークマター
+    this.dm = new THREE.Group();
+    this.dk = [0, 1].map(i => {
+      const m = model('darkm', this.dm);
+      m.children.forEach(o => {
+        o.material = BLACK;
+        o.castShadow = false;
+        o.frustumCulled = false;
+      });
+      m.scale.setScalar(i ? 1 : 0.94);
+      return m;
+    });
+    this.hm = halo();
+    this.ha = new THREE.Sprite(this.hm);
+    this.ha.scale.setScalar(4.1);
+    this.ha.renderOrder = -1;
+    this.dm.add(this.ha);
+    this.g.add(this.dm);
+    this.size = 1; // ダークマターの 大きさ（なげると 0 から また ふくらむ）
+    this.rage = 0;
+    this.mv = null;
+    this.H = 42;
+    this.F = [[0, 49.5, 5], 8];
+    this.ray = 0;
+    this.tmp = new V3();
+  }
+  // うごき：yami＝なげる shout＝どなる sweep＝おたまを ふる rain＝手を ふりあげる
+  act(k, T) {
+    this.mv = { k, T, t: 0 };
+  }
+  hand() {
+    return wv(this.dm.position.clone().applyQuaternion(this.g.quaternion).add(this.g.position));
+  }
+  // おたまの 先
+  mouth() {
+    this.la.updateWorldMatrix(true, false);
+    return this.la.localToWorld(new V3(0, 0.6, 0.14));
+  }
+  pose(now) {
+    const q = this.mv,
+      b = Math.sin(now * 1.7),
+      A = {
+        ...POSE.idle(now * 0.5),
+        ru: -2.82 + b * 0.04,
+        rf: -0.3,
+        ro: 0.16,
+        ri: 0,
+        lu: -0.3 + b * 0.05,
+        lf: -1.15,
+        lo: 0.62,
+        li: 0,
+        tx: 0.1,
+        hx: 0.3,
+        hz: Math.sin(now * 0.8) * 0.06,
+        lo2: -0.17,
+        ro2: -0.17
+      };
+    if (!q) return A;
+    const k = q.t / q.T;
+    if (q.k === 'yami')
+      // ためて、ふりおろす
+      return k < 0.72
+        ? { ...A, ru: -3.15, rf: -0.5, tx: -0.16, ty: -0.25, hx: 0.1 }
+        : { ...A, ru: -1.1, rf: -0.15, tx: 0.5, ty: 0.3, hx: 0 };
+    if (q.k === 'shout')
+      return { ...A, tx: 0.42, hx: 0.05 + Math.sin(now * 30) * 0.03, lu: -0.2, lo: 0.9, lf: -1.5, px: 0.06 };
+    if (q.k === 'sweep')
+      return { ...A, lu: -1.35, lf: -0.25, lo: 0.1, ty: k < 0.5 ? 0.7 : 0.7 - (k - 0.5) * 2.8, tx: 0.2 };
+    if (q.k === 'rain') return { ...A, lu: -2.7, lf: -0.3, lo: 0.3, hx: -0.15, tx: -0.08 };
+    return A;
+  }
+  step(dt, now, k, d) {
+    const S0 = 34,
+      up = ease(clamp(k * 2)),
+      mv = this.want > this.go,
+      v = this.v - 58 * k,
+      [x, y, z] = ground(this.u, v),
+      r = this.r,
+      old = r.phase,
+      e = ease(d),
+      s = S0 * (1 - e) ** 1.3 + 1.05;
+    if (this.mv && (this.mv.t += dt) > this.mv.T) this.mv = null;
+    this.g.position.set(x, y - (1 - up) * 62, z);
+    this.g.rotation.set(0, Math.PI + Math.sin(now * 0.4) * 0.05, Math.sin(now * 21) * 0.006 * (this.mv?.k === 'shout'));
+    r.root.scale.setScalar(s);
+    if (mv && up >= 1) r.walk(dt, 0.9, 1.3);
+    const A = this.pose(now);
+    if (mv && up >= 1) for (const n of ['lt', 'rt', 'ls', 'rs', 'la', 'ra']) delete A[n];
+    r.set(d ? { ...POSE.idle(now), hx: 0.35, tx: 0.15 } : A, this.mv ? 9 : 3.5, dt);
+    r.apply();
+    if (mv && up >= 1 && Math.floor(old / Math.PI) !== Math.floor(r.phase / Math.PI)) {
+      this.env.quake(0.65, this.env.player());
+      sfx('stomp', 1);
+    }
+    this.ring.rotation.z = now * (0.25 + this.rage * 0.6);
+    // ダークマターは 右手の 上に うかぶ
+    this.size += clamp(1 - this.size, 0, dt * 0.45);
+    r.b.hand_r.o.updateWorldMatrix(true, false);
+    const p = r.b.hand_r.o.getWorldPosition(this.tmp);
+    this.g.updateWorldMatrix(true, false);
+    this.g.worldToLocal(p);
+    const R =
+      (6.2 + this.rage * 2.4) * Math.max(0.001, this.size) * (1 - clamp(d * 3)) * (1 + Math.sin(now * 3) * 0.03);
+    this.dm.visible = R > 0.1;
+    this.dm.position.set(p.x, p.y + R * 1.02 + 2.4, p.z + 1);
+    this.dm.scale.setScalar(Math.max(0.01, R));
+    this.dk[0].rotation.set(now * 0.7, now * 0.9, 0);
+    this.dk[1].rotation.set(-now * 0.6, 1 - now * 0.5, now * 0.4);
+    this.hm.opacity = 0.75 + Math.sin(now * 5) * 0.2;
+    if (d) {
+      // 光の つぶに つつまれて、もとの 大きさへ
+      for (let i = 0; i < 4; i++)
+        spark(
+          x + rr(-1, 1) * s * 0.3,
+          y + rr(0, 1.6) * s,
+          z + rr(-4, 0),
+          0,
+          rr(2, 8),
+          0,
+          pickC(i),
+          rr(0.8, 2),
+          rr(0.5, 1.6),
+          -1
+        );
+      return;
+    }
+    const q = this.dm.position,
+      hx = x - q.x,
+      hy = this.g.position.y + q.y,
+      hz = z - q.z;
+    // すいこまれる 光の すじと、いなずま
+    if (Math.random() < dt * 26) {
+      const a = rr(0, 6.28),
+        b = rr(-1, 1),
+        o = R * rr(1.9, 2.8);
+      spark(
+        hx + Math.cos(a) * o,
+        hy + b * o * 0.8,
+        hz + Math.sin(a) * o,
+        -Math.cos(a) * o * 1.3,
+        -b * o,
+        -Math.sin(a) * o * 1.3,
+        Math.random() < 0.5 ? 0xb070ff : 0xffe870,
+        0.7,
+        rr(0.4, 0.9),
+        0
+      );
+    }
+    if (Math.random() < dt * (3 + this.rage * 5)) {
+      let a = new V3(hx + rr(-1, 1) * R, hy - R * 0.6, hz - 1);
+      for (let i = 0; i < 4; i++) {
+        const b = new V3(a.x + rr(-5, 5), a.y - rr(3, 9), a.z + rr(-3, 1));
+        this.env.beam(a.clone(), b.clone(), 0.22);
+        a = b;
+      }
+    }
+    if (up < 1 && mv) for (let i = 0; i < 3; i++) puff(x + rr(-16, 16), y + rr(0, 8), z - 4, rr(5, 11), 2.4, 0x8a7a9a);
+  }
+  free() {
+    super.free();
+    this.hm.map.dispose();
+    this.hm.dispose();
+  }
+}
+const pickC = i => [0xffffff, 0xffe890, 0xffb0d0, 0xa0e0ff][i % 4];
 const none = null;
 export const FOES = {
   giant: [Giants, BossGiant],
@@ -1571,6 +1851,7 @@ export const FOES = {
   tako: [Tako, none],
   tanabata: [Milky, BossPair],
   suika: [Melons, BossMelon],
-  ryu: [Ryus, BossRyu]
+  ryu: [Ryus, BossRyu],
+  raibo: [Homework, BossRaibo]
 };
 export { ground, wv };

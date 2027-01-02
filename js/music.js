@@ -404,7 +404,8 @@ const BT = {
   tako: { s: 'min', r: 41, b: 128, L: 'str', A: 'mar', B: [0, 7, 12, 7, 0, 6, 12, 6] },
   tanabata: { s: 'yo', r: 43, b: 146, L: 'str', A: 'box', B: [0, 0, 7, 7, 10, 10, 5, 5] },
   suika: { s: 'maj', r: 43, b: 156, L: 'fue', A: 'sham', B: [0, 7, 0, 7, 5, 7, 2, 7] },
-  ryu: { s: 'yo', r: 38, b: 140, L: 'fue', A: 'koto', B: [0, 0, 12, 0, 10, 0, 7, 10] }
+  ryu: { s: 'yo', r: 38, b: 140, L: 'fue', A: 'koto', B: [0, 0, 12, 0, 10, 0, 7, 10] },
+  raibo: { s: 'in', r: 37, b: 152, L: 'brass', A: 'koto', B: [0, 0, 1, 0, 0, 12, 1, 8] }
 };
 const LEAD = [
     [4, 3],

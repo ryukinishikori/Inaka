@@ -990,10 +990,31 @@ const SFX = {
           o.frequency.linearRampToValueAtTime(980, now() + 1);
           o.frequency.linearRampToValueAtTime(420, now() + 2.3);
           SFX.thunder();
+        },
+        raibo: () => {
+          growl(1.05, 2.6, 0.9, 30);
+          for (const [f, d] of [
+            [430, 0],
+            [437, 9]
+          ]) {
+            const o = tone('sawtooth', f, now() + 0.15, 1.9, 0.07, filter1(2100, master), 0.2);
+            o.detune.value = d;
+            o.frequency.linearRampToValueAtTime(760, now() + 0.8);
+            o.frequency.linearRampToValueAtTime(350, now() + 1.9);
+          }
+          SFX.thunder();
         }
       })[k] ||
       (() => growl({ giant: 0.8, kaiju: 0.58, dokuro: 1.15, tako: 0.5 }[k] || 1, 2.4, 1, k === 'dokuro' ? 16 : 27))
     )();
+  },
+  // ダークマター：すいこむ ような 低い 音
+  yami: () => {
+    for (const f of [41, 61.7]) {
+      const o = tone('sawtooth', f, now(), 2.6, 0.24, filter1(220, master), 0.6);
+      o.frequency.exponentialRampToValueAtTime(f * 1.9, now() + 2.5);
+    }
+    hiss('bandpass', 300, 2, 0.5, 2.4, 1500, 0, 1.2);
   },
   gather: () => {
     for (let i = 0; i < 14; i++) {

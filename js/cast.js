@@ -9,28 +9,32 @@ export function gather(max) {
   return npcs
     .filter(n => n.pos.x < 900 || n.staff || n.stops)
     .slice(0, max)
-    .map(n => {
-      const { pose, item, seat, out, gone, fly, held, ctrl, path, wait, ghost, face } = n,
-        was = { pose, seat, out, gone, fly, held, ctrl, path, wait, ghost, face },
-        pos = n.pos.clone();
-      n.hold(null);
-      Object.assign(n, { held: null, fly: null, out: false, gone: false, v: 0, roll: 0, spin: 0, lift: 0, path: [] });
-      n.ctrl = a => {
-        a.root.visible = true;
-      };
-      const back = () => {
-        Object.assign(n, was);
-        n.pos.copy(pos);
-        n.hold(item);
-        n.v = 0;
-        n.act = null;
-      };
-      return { n, back };
-    });
+    .map(lend);
+}
+// 1人だけ かりる
+export function lend(n) {
+  const { pose, item, seat, out, gone, fly, held, ctrl, path, wait, ghost, face } = n,
+    was = { pose, seat, out, gone, fly, held, ctrl, path, wait, ghost, face },
+    pos = n.pos.clone();
+  n.hold(null);
+  Object.assign(n, { held: null, fly: null, out: false, gone: false, v: 0, roll: 0, spin: 0, lift: 0, path: [] });
+  n.ctrl = a => {
+    a.root.visible = true;
+  };
+  const back = () => {
+    Object.assign(n, was);
+    n.pos.copy(pos);
+    n.hold(item);
+    n.v = 0;
+    n.act = null;
+  };
+  return { n, back };
 }
 export const caption = s => {
   const c = $('cap');
-  c.textContent = s;
+  const t = document.createElement('span'); // ふりがなが ついても、字の あいだが あかないように
+  t.textContent = s;
+  c.replaceChildren(t);
   c.classList.remove('in');
   void c.offsetWidth;
   if (s) c.classList.add('in');

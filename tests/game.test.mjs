@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { battle } from './bot.mjs';
 
 const KNOW = { 'natsu-start': 5, 'natsu-tut2': 1 }, // 案内と れんしゅうは もう おわった ことに する
-  KINDS = ['giant', 'alien', 'kaiju', 'dokuro', 'tako', 'tanabata', 'suika', 'ryu'],
+  KINDS = ['giant', 'alien', 'kaiju', 'dokuro', 'tako', 'tanabata', 'suika', 'ryu', 'raibo'],
   life = o => ({ ...KNOW, 'natsu-life': o });
 
 // 画面に 出ている 部品の 場所（たて持ちでは 画面が まわるので、ゲームの 中の 座標に なおす）
@@ -1366,10 +1366,25 @@ const events = [0, 1].map(part => ({
 }));
 
 // 襲来：「ふつう」で、よける人は 勝てる・連打だけの 人は 勝てない
-const half = Number(process.env.RAIDS) || (process.env.CI ? 2 : 8), // GitHub では 日がわりで 2しゅるい
+const half = Number(process.env.RAIDS) || (process.env.CI ? 2 : KINDS.length), // GitHub では 日がわりで 2しゅるい
   day = Math.floor(Date.now() / 864e5),
   kinds = Array.from({ length: half }, (_, i) => KINDS[(day * half + i) % KINDS.length]),
   raid = k => [
+    ...(k === 'raibo'
+      ? [
+          [
+            '雷母の 形が 読みこまれる',
+            async w =>
+              assert.ok(
+                await w.ev(async () => {
+                  const A = await import('./js/assets.js');
+                  for (let i = 0; i < 150 && !A.PEOPLE.raibo; i++) await new Promise(r => setTimeout(r, 200));
+                  return !!A.PEOPLE.raibo;
+                })
+              )
+          ]
+        ]
+      : []),
     [`${k} よければ 勝てる`, async w => assert.equal(...(await battle(w, k, 'dodge', 'かち')))],
     [
       // まぐれで 勝つ ことが たまに ある（宇宙人で 約4%）ので、2回 つづけて 勝てたら 失敗に する
@@ -1411,9 +1426,111 @@ const half = Number(process.env.RAIDS) || (process.env.CI ? 2 : 8), // GitHub �
   // 画面を ひらく 時間が もったいないので、2しゅるいずつ 同じ 画面で
   raids = Array.from({ length: Math.ceil(half / 2) }, (_, i) => ({
     name: `襲来${i + 1}`,
-    save: { ...KNOW, 'natsu-q': 0 },
+    save: { ...life({ tale: 9 }), 'natsu-q': 0 }, // ものがたりの 場面は 出さない
     tests: kinds.slice(i * 2, i * 2 + 2).flatMap(raid)
   }));
+
+// ものがたり：巨人から 順に 来て、1つ こえるたびに お母さんの 場面。8つ こえると 雷母、おわりの 場面
+const story = {
+  name: 'ものがたり',
+  save: { ...KNOW, 'natsu-q': 0 },
+  tests: [
+    [
+      '襲来は 巨人から 順番に 来て、こえた あとに お母さんの 場面が 1回だけ 出る',
+      async w => {
+        const r = await w.ev(async () => {
+          const g = __game,
+            E = g.events,
+            f = g.play.log.fun,
+            cap = () => document.getElementById('cap').textContent,
+            out = [E.next_()],
+            wait = ms => new Promise(r => setTimeout(r, ms));
+          run(1);
+          out.push(cap(), g.life.tale);
+          f.giant = 1;
+          out.push(E.next_());
+          run(0.3);
+          await wait(900); // 画面が 暗く なって から 場面が かわる
+          run(4.5);
+          out.push(cap(), g.who.mom.pos.x < 900, document.querySelectorAll('#ikari .on').length);
+          run(9);
+          await wait(900);
+          run(1);
+          out.push(cap(), g.who.mom.pos.x > 900, g.life.tale, document.getElementById('ikari').hidden, g.player.lock);
+          return out;
+        });
+        assert.deepEqual(r, [
+          'giant',
+          '',
+          0,
+          'alien',
+          'おかあさん「おかえり。……ところで、宿題は？」',
+          true,
+          1,
+          '',
+          true,
+          1,
+          true,
+          false
+        ]);
+      }
+    ],
+    [
+      '8つ こえると 雷母が 来て、たおすと おわりの 場面と ごほうび',
+      async w => {
+        const r = await w.ev(async () => {
+          const g = __game,
+            E = g.events,
+            f = g.play.log.fun,
+            A = await import('./js/assets.js'),
+            { ORDER } = await import('./js/kinds.js'),
+            wait = ms => new Promise(r => setTimeout(r, ms)),
+            out = [];
+          while (!A.PEOPLE.raibo) await wait(200);
+          for (const k of ORDER) if (k !== 'raibo') f[k] = 1;
+          g.life.tale = 8;
+          g.life.day = 9;
+          E.newDay();
+          out.push(E.ev.plan.b);
+          E.start('raibo');
+          run(7.5);
+          run(1);
+          out.push(E.ev.phase, g.who.mom.pos.x < 900);
+          E.dev('skip');
+          E.dev('boss');
+          run(2);
+          for (const k of ['yami', 'rain', 'wave', 'sweep', 'summon']) {
+            E.god(true);
+            E.debug.BOSS[k]();
+            run(5);
+          }
+          E.god(false);
+          E.dev('win');
+          for (let i = 0; i < 90 && !card(); i++) {
+            run(0.5);
+            if (E.canRush()) E.rush();
+            else if (E.ev.phase === 'charge') E.button()?.go();
+          }
+          out.push(card().includes('宿題'));
+          tapCard();
+          for (let i = 0; i < 80 && E.busy(); i++) run(0.5);
+          out.push(g.who.mom.pos.x > 900, f.raibo);
+          const yen = g.life.yen;
+          for (let i = 0; i < 20 && !card(); i++) {
+            run(2);
+            await wait(150);
+          }
+          out.push(card().includes('平和な'), g.life.yen - yen, g.life.tale);
+          tapCard();
+          run(1);
+          out.push(E.next_() !== 'raibo', g.player.lock);
+          return out;
+        });
+        assert.deepEqual(r, ['raibo', 'film', true, true, true, 1, true, 20000, 9, true, false]);
+      }
+    ]
+  ]
+};
 
 const kaiwa = {
   name: '村人との やりとり',
@@ -1706,6 +1823,7 @@ export const GROUPS = [
   ikimono,
   kimo,
   miru,
+  story,
   ...events,
   touch,
   village,
