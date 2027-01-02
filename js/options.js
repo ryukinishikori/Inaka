@@ -1,8 +1,9 @@
 // せってい。かえると onOpt に 登録した ところへ すぐ 伝わる
 //   lv 戦いの むずかしさ 0〜2　raid 襲来の 回数 0=なし 1=1日1回 2=2日に1回　bgm・se 音の 大きさ 0〜1
 //   left 左きき　size ボタンの 大きさ 0〜3　ruby ふりがな 0=なし 1=むずかしい 字だけ 2=ぜんぶ　calm ゆれと 光を おさえる
+//   semi セミの 声 0=なし 1=ときどき 遠くで 2=にぎやか
 import { LS } from './store.js';
-export const DEF = { lv: 1, raid: 1, bgm: 0.8, se: 0.8, left: 0, size: 1, ruby: 1, calm: 0 };
+export const DEF = { lv: 1, raid: 1, bgm: 0.8, se: 0.8, left: 0, size: 1, ruby: 1, calm: 0, semi: 1 };
 const s = LS.get('natsu-opt', {}),
   o = {},
   subs = [];

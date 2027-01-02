@@ -236,6 +236,15 @@ function main(root) {
       drawWin();
     })
   ]);
+  sec(
+    root,
+    'セミの 声',
+    choose('semi', [
+      ['なし', 0],
+      ['ときどき 遠くで', 1],
+      ['にぎやか', 2]
+    ])
+  );
   sec(root, '町づくり', [
     btn(`${townName()}を 大きくする`, () => {
       closeWin();

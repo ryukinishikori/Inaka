@@ -29,7 +29,15 @@ try {
 export const isMuted = () => muted;
 // 音の 大きさ（0〜1）。0.8 が もとの 大きさ
 const vol = { bgm: 1, se: 1 };
+// セミの 声：v 大きさ　hi 高い 音を けずる ところ(Hz)　near いちばん 近い ところ(m)　gap つぎに 鳴く までの 長さ（ばい）　bed 鳴きつづける 声
+const SEMI = [
+  { v: 0, hi: 2000, near: 30, gap: 9, bed: 0 },
+  { v: 0.34, hi: 3600, near: 26, gap: 7, bed: 0.1 },
+  { v: 0.8, hi: 7000, near: 12, gap: 1.5, bed: 0.55 }
+];
+let semi = SEMI[1];
 onOpt((k, v) => {
+  if (k === 'semi') semi = SEMI[v] || SEMI[1];
   if (k !== 'bgm' && k !== 'se') return;
   vol[k] = v / 0.8;
   if (!ctx) return;
@@ -239,15 +247,17 @@ let ear = () => 0;
 export const setEar = f => {
   ear = f;
 };
-function call(k, p, vol, near = 9, far = 46) {
-  const V = voice[k];
-  if (!V || calls.length > 4) return;
+function call(k, p, vol, far = 46) {
+  const V = voice[k],
+    near = semi.near;
+  if (!V || !semi.v || calls.length > (semi.gap > 3 ? 0 : 3)) return;
+  vol *= semi.v;
   const s = ctx.createBufferSource(),
     f = filter('lowpass', 9000, 0.4),
     g = ctx.createGain(),
     w = ctx.createGain(),
     a = Math.random() * 6.28,
-    d = near + Math.random() ** 1.5 * (far - near),
+    d = near + Math.random() * Math.max(8, far - near),
     P = ctx.createStereoPanner?.();
   s.buffer = V[(Math.random() * V.length) | 0];
   s.playbackRate.value = 0.965 + Math.random() * 0.07;
@@ -275,8 +285,37 @@ function place(c, p, T = 0.12) {
     hush = (1 - tension.v) * (p.x > 900 && !c.inn ? 0 : 1);
   c.g.gain.setTargetAtTime(c.vol * hush * Math.min(1, 11 / (d + 3)) * (c.inn ? 0.5 : 1), t, T);
   c.w.gain.setTargetAtTime(1 + d / 9, t, T);
-  c.f.frequency.setTargetAtTime(c.inn ? 1800 : Math.max(2600, 10500 - d * 175), t, T);
+  c.f.frequency.setTargetAtTime(c.inn ? 1500 : Math.min(semi.hi, Math.max(2200, 10500 - d * 175)), t, T);
   c.P?.pan.setTargetAtTime(((-dx * Math.cos(y) + dz * Math.sin(y)) / d) * 0.8, t, T);
+}
+// すずめの「ちゅん」と、たまに とんびの「ぴーひょろろ」
+function bird() {
+  const t = ctx.currentTime + 0.02;
+  if (Math.random() < 0.18) {
+    const o = ctx.createOscillator(),
+      g = ctx.createGain();
+    o.frequency.setValueAtTime(2300, t);
+    o.frequency.linearRampToValueAtTime(2650, t + 0.25);
+    o.frequency.linearRampToValueAtTime(2100, t + 0.8);
+    for (let i = 0; i < 7; i++) {
+      o.frequency.linearRampToValueAtTime(2250 - i * 55, t + 0.86 + i * 0.12);
+      o.frequency.linearRampToValueAtTime(1900 - i * 50, t + 0.92 + i * 0.12);
+    }
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(1, t + 0.12);
+    g.gain.setValueAtTime(0.8, t + 0.8);
+    g.gain.linearRampToValueAtTime(0, t + 1.75);
+    o.connect(g).connect(out(0.035, Math.random() * 1.4 - 0.7));
+    o.start(t);
+    o.stop(t + 1.8);
+    return;
+  }
+  const d = out(0.03, Math.random() * 1.6 - 0.8),
+    n = 1 + ((Math.random() * 4) | 0);
+  for (let i = 0, at = t; i < n; i++, at += 0.13 + Math.random() * 0.22) {
+    const o = tone('sine', 4200 + Math.random() * 500, at, 0.07, 1, d, 0.008);
+    o.frequency.exponentialRampToValueAtTime(3000, at + 0.07);
+  }
 }
 function frog(v) {
   const f = filter('bandpass', 700 + Math.random() * 900, 4),
@@ -1084,6 +1123,7 @@ export function updateAudio(dt, p) {
     fall = inn ? 0 : clamp(1 - Math.hypot(p.x - 175, p.z + 238) / 62),
     river = inn ? 0 : Math.max(clamp(1 - riverDist(p.x, p.z) / 48), fall * 1.5),
     wood = inn ? 0.18 : 0.45 + 0.55 * clamp((wild(p.x, p.z) + 60) / 70),
+    woods = inn ? 0 : clamp((wild(p.x, p.z) + 25) / 35),
     field = inn ? 0.1 : p.z > 90 || pondR(p.x, p.z) < 2 ? 1 : 0.35,
     gran = PLACE.home;
   if (due('bed', 0.25, 0.25)) {
@@ -1100,18 +1140,25 @@ export function updateAudio(dt, p) {
     setBed(beds.dread2, tension.v * 0.35);
     setBed(beds.leaf, inn ? 0 : 0.012 + 0.02 * clamp(wood) * (0.5 + 0.5 * Math.sin(clock * 0.17)));
     send.gain.setTargetAtTime(inn ? 0.05 : 0.16, ctx.currentTime, 0.3);
-    setBed(beds.cicada, (1 - tension.v) * dry * time.noon * wood * 0.17 * (0.72 + 0.28 * Math.sin(clock * 0.23)));
-    setBed(beds.cricket, (1 - tension.v) * time.night * 0.34 * (0.55 + 0.45 * Math.sin(clock * 2.1)));
-    setBed(beds.suzu, (1 - tension.v) * time.night * 0.3 * Math.max(0, Math.sin(clock * 0.9)) ** 2);
+    // 鳴きつづける 声は 山の 中だけ。波の ように 大きく なったり、だまったり
+    setBed(
+      beds.cicada,
+      (1 - tension.v) * dry * time.noon * woods * 0.17 * semi.bed * Math.max(0, Math.sin(clock * 0.11) + 0.25)
+    );
+    setBed(beds.cricket, (1 - tension.v) * time.night * 0.22 * (0.55 + 0.45 * Math.sin(clock * 2.1)));
+    setBed(beds.suzu, (1 - tension.v) * time.night * 0.2 * Math.max(0, Math.sin(clock * 0.9)) ** 2);
     for (const c of calls) place(c, p);
   }
   updateMusic(dt);
   if (tension.v > 0.3) return;
   const h = time.hour;
-  if (dry > 0.5 && time.noon > 0.4 && due('min', 4, 12)) call('min', p, 0.5 * (0.55 + 0.45 * wood));
-  if (dry > 0.5 && h > 14.5 && h < 17.6 && due('tsu', 9, 22)) call('tsuku', p, 0.42 * (0.5 + 0.5 * wood), 12, 40);
-  if (dry > 0.5 && Math.max(time.evening, time.morning * 0.5) > 0.3 && due('hig', 2, 6))
-    call('kana', p, 0.34 * Math.max(time.evening, 0.5) * (0.5 + wood * 0.5), 14, 62);
+  if (dry > 0.5 && time.noon > 0.4 && due('min', 4 * semi.gap, 12 * semi.gap))
+    call('min', p, 0.5 * (0.55 + 0.45 * wood));
+  if (dry > 0.5 && h > 14.5 && h < 17.6 && due('tsu', 9 * semi.gap, 22 * semi.gap))
+    call('tsuku', p, 0.42 * (0.5 + 0.5 * wood), 40);
+  if (dry > 0.5 && Math.max(time.evening, time.morning * 0.5) > 0.3 && due('hig', 2.5 * semi.gap, 7 * semi.gap))
+    call('kana', p, 0.34 * Math.max(time.evening, 0.5) * (0.5 + wood * 0.5), 62);
+  if (dry > 0.5 && !inn && time.noon + time.morning > 0.5 && due('bird', 9, 30)) bird();
   if (time.night + time.evening * 0.4 > 0.3 && due('frog', 0.25, 1.3)) frog(0.13 * field * Math.max(time.night, 0.4));
   if (Math.hypot(p.x - gran.x, p.z - gran.z) < 22 && due('furin', 2, 6)) furin();
   if (time.hour > 17 && time.hour < 17.3) {
