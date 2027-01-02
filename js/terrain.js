@@ -19,6 +19,10 @@ import {
 export { riverX, riverDist, railZ, railDist, pondR, POND, PLACE, RAIL, HILL, TRAIL, FALL };
 
 export const LIMIT = 262; // 歩ける範囲
+// 町の 外の 場所（js/basho.js）は x=6000 から 先に ある。tabi.d=いま いる 場所（町に いる ときは null）
+export const FAR = 5600,
+  tabi = { d: null },
+  indoors = x => x > 900 && x < FAR;
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const smooth = (a, b, v) => {
   const t = clamp((v - a) / (b - a));
@@ -92,7 +96,13 @@ const NE = [
 export const railY = x => -0.0043 * (x - RAIL.x) - 0.45;
 export const pond = { low: 0 }; // 栓を ぬくと 池の 水が この ぶん 下がる（js/ike.js）
 export const waterAt = (x, z = 60) =>
-  z < -400 ? 0 : x > 60 || z < -40 ? -0.03 * z - 2.5 + FALL.h * smooth(FALL.z, FALL.z - 2, z) : pondY - pond.low;
+  x > 900
+    ? (tabi.d?.water ?? -99)
+    : z < -400
+      ? 0
+      : x > 60 || z < -40
+        ? -0.03 * z - 2.5 + FALL.h * smooth(FALL.z, FALL.z - 2, z)
+        : pondY - pond.low;
 const pondY = base(POND.x, POND.z) - 0.55;
 const corridors = [ROADS[0].pts.slice(0, 3), ROADS[2].pts.slice(-5), ROADS[5].pts.slice(0, 4), ROADS[7].pts.slice(-4)]; // 山のあいだへ のびる道
 let DEM = null;
@@ -282,7 +292,7 @@ const fx = index(xs),
   fz = index(zs);
 export function heightAt(x, z) {
   // 見えている三角形と同じ高さを返す
-  if (x > 900) return 0;
+  if (x > 900) return x > FAR && tabi.d ? tabi.d.h(x - tabi.d.x, z) : 0;
   const i = fx(x),
     j = fz(z),
     p = clamp((x - xs[i]) / (xs[i + 1] - xs[i])),

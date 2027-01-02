@@ -3,6 +3,7 @@ import * as THREE from './three.js';
 import { player, cam } from './player.js';
 import { PLACE, HILL, FALL, POND, KIMO } from './map.js';
 import { surfaceAt } from './physics.js';
+import { tabi, FAR } from './terrain.js';
 import { view, point, onLayout } from './view.js';
 import { LS } from './store.js';
 import { sfx } from './audio.js';
@@ -27,6 +28,22 @@ img.onload = () => {
   if (open) paint();
 };
 img.src = 'assets/map.webp';
+// いま いる 場所の 地図：町か、町の外の 場所（tabi.d.map = { src, x, z, L }：まん中から 見た 左上と 1辺の 長さ）
+const sheet = () => {
+  const d = tabi.d,
+    m = d?.map;
+  if (!d) return { img, ok: ready, ...EX, c: '#cfd8a8', c2: '#7a8f52' };
+  if (!m) return { ok: false, x: d.x - 60, z: -60, L: 120, c: '#cfd8a8', c2: '#7a8f52' };
+  if (!m.img) {
+    m.img = new Image();
+    m.img.onload = () => {
+      m.ok = true;
+      if (open) paint();
+    };
+    m.img.src = m.src;
+  }
+  return { img: m.img, ok: m.ok, x: d.x + m.x, z: m.z, L: m.L, c: m.c || '#cfd8a8', c2: m.c || '#7a8f52' };
+};
 const P = PLACE,
   NAME = [
     ['うち', P.home.x, P.home.z, 1],
@@ -56,6 +73,8 @@ const P = PLACE,
     ['日向組（金物）', P.kumi.x, P.kumi.z]
   ];
 export const places = NAME;
+// 町の外では、そこの 名まえ（tabi.d.names = [[名まえ, x, z, 大きいか]…]）
+const names = () => (tabi.d ? (tabi.d.names || []).map(([n, x, z, b]) => [n, x + tabi.d.x, z, b]) : NAME);
 let pins = LS.get('natsu-pins', [])
     .filter(p => p && Number.isFinite(p.x) && Number.isFinite(p.z))
     .slice(0, MAXP),
@@ -183,6 +202,8 @@ function cross(g, x, y, r) {
 function mini() {
   const g = mg,
     p = player.pos,
+    M = sheet(),
+    away = !!tabi.d,
     far = player.car || player.bike ? 105 : 62,
     k = R / far,
     y = cam.yaw;
@@ -192,17 +213,17 @@ function mini() {
   g.translate(50, 50);
   g.beginPath();
   g.arc(0, 0, R, 0, 7);
-  g.fillStyle = '#7a8f52';
+  g.fillStyle = M.c2;
   g.fill();
   g.clip();
   g.rotate(y);
-  if (ready) {
-    const q = img.width / EX.L,
+  if (M.ok) {
+    const q = M.img.width / M.L,
       r = far * 1.03;
     g.drawImage(
-      img,
-      (p.x - r - EX.x) * q,
-      (p.z - r - EX.z) * q,
+      M.img,
+      (p.x - r - M.x) * q,
+      (p.z - r - M.z) * q,
       r * 2 * q,
       r * 2 * q,
       -r * k,
@@ -249,12 +270,12 @@ function mini() {
     const [a, b, o] = put(x, z);
     if (!o) dot(g, a, b, big ? 5 : 2, '#ff2a18', null);
   }
-  for (const q of pins) {
+  for (const q of away ? [] : pins) {
     const [a, b, o] = put(q.x, q.z, 0.92);
     if (o) dot(g, a, b, 3.2, COL[q.c % 5][1]);
     else pinAt(g, a, b, COL[q.c % 5][1], 0.7);
   }
-  const t = tip.at;
+  const t = away ? null : tip.at;
   if (t) {
     const [a, b] = put(t[0], t[1], 0.9);
     dot(g, a, b, 4.2, '#d8402a', '#ffe27a');
@@ -285,7 +306,8 @@ const bc = $('mapC'),
   toM = (x, y) => [(x - view.w / 2) / S.s + S.x, (y - view.h / 2) / S.s + S.z],
   dpr = () => Math.min(2, devicePixelRatio || 1);
 const fitS = () => {
-  const lo = Math.max(view.h / EX.L, (view.w / EX.L) * 0.62);
+  const EX = sheet(),
+    lo = Math.max(view.h / EX.L, (view.w / EX.L) * 0.62);
   S.s = clamp(S.s, lo, 6);
   const hw = view.w / 2 / S.s,
     hh = view.h / 2 / S.s,
@@ -306,18 +328,20 @@ function paint() {
   const w = view.w,
     h = view.h,
     d = dpr(),
-    g = bg;
+    g = bg,
+    M = sheet(),
+    away = tabi.d;
   if (bc.width !== ((w * d) | 0) || bc.height !== ((h * d) | 0)) {
     bc.width = (w * d) | 0;
     bc.height = (h * d) | 0;
   }
   fitS();
   g.setTransform(d, 0, 0, d, 0, 0);
-  g.fillStyle = '#cfd8a8';
+  g.fillStyle = M.c;
   g.fillRect(0, 0, w, h);
-  const [x0, y0] = toS(EX.x, EX.z);
+  const [x0, y0] = toS(M.x, M.z);
   g.imageSmoothingQuality = 'high';
-  if (ready) g.drawImage(img, x0, y0, EX.L * S.s, EX.L * S.s);
+  if (M.ok) g.drawImage(M.img, x0, y0, M.L * S.s, M.L * S.s);
   for (const b of town()) {
     const [a, c] = toS(b[0], b[1]);
     block(g, a, c, b, S.s);
@@ -336,7 +360,7 @@ function paint() {
       used.push([x, y, a]);
       return true;
     };
-  for (const [n, x, z, big] of NAME) {
+  for (const [n, x, z, big] of names()) {
     const [a, b] = toS(x, z),
       s = big ? 13 : 11;
     if ((big || S.s > 1.9) && free(a, b, n, s)) label(g, n, a, b, `700 ${s}px ${ui}`);
@@ -350,13 +374,13 @@ function paint() {
     const [a, b] = toS(x, z);
     dot(g, a, b, big ? 9 : 3, '#ff2a18', big ? '#fff' : null);
   }
-  const t = tip.at;
+  const t = away ? null : tip.at;
   if (t) {
     const [a, b] = toS(t[0], t[1]);
     dot(g, a, b, 7, '#d8402a', '#ffe27a');
     label(g, tip.name || 'ヒント', a, b - 16, `700 11px ${ui}`, '#b02a18');
   }
-  for (const q of pins) {
+  for (const q of away ? [] : pins) {
     const [a, b] = toS(q.x, q.z);
     pinAt(g, a, b, COL[q.c % 5][1], sel?.pin === q ? 1.9 : 1.35);
   }
@@ -370,7 +394,7 @@ function paint() {
     dot(g, a, b, 3, '#223a4e');
   }
   const p = player.pos;
-  if (p.x < 900) {
+  if (p.x < 900 || (away && p.x > FAR)) {
     const [a, b] = toS(p.x, p.z);
     dot(g, a, b, 14, '#ffd83a44', '#ffd83a');
     me(g, a, b, Math.PI - player.face, 1.25);
@@ -398,17 +422,19 @@ function pickUp(x, z) {
       }
       return b;
     },
-    q = near(pins, e => [e.x, e.z - 12 / S.s], 24);
+    q = near(tabi.d ? [] : pins, e => [e.x, e.z - 12 / S.s], 24);
   if (q) {
     sel = { x: q.x, z: q.z, pin: q, n: 'ピン' };
   } else {
     const m = S.s > 2.2 ? near(marks(), e => [e[0], e[1]], 20) : null,
-      n = near(NAME, e => [e[1], e[2]], 24);
+      n = near(names(), e => [e[1], e[2]], 24);
     sel = m
       ? { x: m[0], z: m[1], n: m[2] }
       : n
         ? { x: n[1], z: n[2], n: n[0] }
-        : { x: clamp(x, -258, 262), z: clamp(z, -262, 258), n: 'この ばしょ' };
+        : tabi.d
+          ? null
+          : { x: clamp(x, -258, 262), z: clamp(z, -262, 258), n: 'この ばしょ' };
   }
   sfx('page');
   card();
@@ -419,7 +445,7 @@ function card() {
   c.hidden = !sel;
   if (!sel) return;
   const p = player.pos,
-    d = p.x < 900 ? `${Math.round(Math.hypot(sel.x - p.x, sel.z - p.z) / 5) * 5}m` : '',
+    d = p.x < 900 || tabi.d ? `${Math.round(Math.hypot(sel.x - p.x, sel.z - p.z) / 5) * 5}m` : '',
     b = document.createElement('b'),
     s = document.createElement('span'),
     r = document.createElement('div');
@@ -438,7 +464,7 @@ function card() {
         paint();
       })
     );
-  else {
+  else if (!tabi.d) {
     for (let i = 0; i < 5; i++) {
       const q = btn(
         '',
@@ -474,11 +500,13 @@ export function openMap() {
   open = true;
   sel = null;
   const p = player.pos;
-  if (p.x < 900) {
+  if (p.x < 900 || p.x > FAR) {
     S.x = p.x;
     S.z = p.z;
   }
-  S.s = 1.7;
+  S.s = tabi.d ? 3 : 1.7;
+  $('mapT').textContent = (tabi.d?.name || '日向町') + 'の 地図';
+  $('mapT').nextSibling.hidden = !!tabi.d;
   $('map').hidden = false;
   $('mapCard').hidden = true;
   hold(true);
@@ -567,7 +595,7 @@ $('mapP').addEventListener('click', () => zoom(1.5));
 $('mapM').addEventListener('click', () => zoom(1 / 1.5));
 $('mapMe').addEventListener('click', () => {
   const p = player.pos;
-  if (p.x < 900) {
+  if (p.x < 900 || p.x > FAR) {
     S.x = p.x;
     S.z = p.z;
     S.s = Math.max(S.s, 2.6);
@@ -597,7 +625,7 @@ export function initMap(scene, o) {
   });
 }
 export function updateMap(dt, show) {
-  const v = show && player.pos.x < 900;
+  const v = show && (player.pos.x < 900 || (!!tabi.d?.map && player.pos.x > FAR));
   if (mc.hidden === v) mc.hidden = !v;
   if (v && (mt -= dt) < 0) {
     mt = 0.12;

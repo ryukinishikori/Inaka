@@ -11,7 +11,8 @@ export const look = {
   night: 0,
   red: 0,
   vig: 0.2,
-  inside: false
+  inside: false,
+  away: false // 町の 外（川が ないので、水の 映りこみは いらない）
 };
 let R,
   rt,
@@ -174,7 +175,7 @@ export function draw(scene, camera, now = 0) {
   U.tC.value = rt.texture;
   U.tD.value = rt.depthTexture;
   U.t.value = now % 7;
-  if (look.mirror && !look.inside) {
+  if (look.mirror && !look.inside && !look.away) {
     pass(COPY, mir);
     mirror.tP.value = mir.texture;
     mirror.pv.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);

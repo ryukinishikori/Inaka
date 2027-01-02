@@ -3,7 +3,7 @@ import * as THREE from './three.js';
 import { time, weather } from './daynight.js';
 import { sky } from './ground.js';
 import { sfx } from './audio.js';
-import { waterAt } from './terrain.js';
+import { waterAt, tabi } from './terrain.js';
 import { later } from './timer.js';
 const N = 2200,
   P = new Float32Array(N * 3),
@@ -239,11 +239,12 @@ export function updateFx(dt, now, cam, h) {
   weather.rainbow =
     Math.max(0, Math.min(1, weather.wet * 2.2)) * (1 - Math.min(1, weather.rain * 2)) * (hr > 15 && hr < 17.8 ? 1 : 0);
   if (weather.bow) weather.rainbow = Math.max(weather.rainbow, 0.9);
-  rain.visible = weather.rain > 0.03;
+  const roof = tabi.d?.roof; // ほら穴・雲の上・宇宙では ふらない
+  rain.visible = weather.rain > 0.03 && !roof;
   rain.material.uniforms.t.value = now % 1000;
   rain.material.uniforms.c.value.copy(cam);
   rain.material.uniforms.a.value = weather.rain;
-  bow.visible = weather.rainbow > 0.01;
+  bow.visible = weather.rainbow > 0.01 && !roof;
   bow.material.uniforms.a.value = weather.rainbow * (weather.niji ? 0.25 : 1);
   bow.position.set(cam.x + 560, -70, cam.z - 330);
   bow.lookAt(cam.x, -70, cam.z);

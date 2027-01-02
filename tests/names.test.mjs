@@ -53,6 +53,14 @@ export function names() {
     }
     exported.set(f, s);
   }
+  // 音の 名まえ：sfx('◯◯') の ◯◯が js/audio.js に あるか
+  const SND = new Set(
+    trees
+      .get('audio.js')
+      .body.flatMap(n => n.declarations || [])
+      .find(d => d.id.name === 'SFX')
+      .init.properties.map(q => q.key.name || q.key.value)
+  );
   for (const [f, t] of trees) {
     const at = (n, text) => out.push(`js/${f}:${n.loc.start.line}　${text}`);
     for (const n of t.body)
@@ -98,6 +106,15 @@ export function names() {
           walk(n.body, inside(s));
           return;
         }
+        case 'CallExpression':
+          if (n.callee.name === 'sfx') {
+            const a = n.arguments[0];
+            for (const q of a?.type === 'ConditionalExpression' ? [a.consequent, a.alternate] : [a])
+              if (q?.type === 'Literal' && !SND.has(q.value)) at(n, `音「${q.value}」が ない`);
+          }
+          walk(n.callee, scopes);
+          walk(n.arguments, scopes);
+          return;
         case 'MemberExpression':
           walk(n.object, scopes);
           if (n.computed) walk(n.property, scopes);

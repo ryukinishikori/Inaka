@@ -67,6 +67,11 @@ export const life = {
     have: [...new Set(list(b.have).filter(k => typeof k === 'string' && /^[a-z]{2,10}$/.test(k)))],
     now: typeof b.now === 'string' ? b.now : 'bat'
   }))(s.buki && typeof s.buki === 'object' ? s.buki : {}), // 組長の 店で 買った 武器
+  tabi: Object.fromEntries(
+    Object.entries(s.tabi && typeof s.tabi === 'object' && !Array.isArray(s.tabi) ? s.tabi : {}).filter(
+      ([k, v]) => /^[a-zA-Z]{2,12}$/.test(k) && Number.isFinite(v)
+    )
+  ), // 町の外の 場所へ 行った 回数と、そこで した こと
   ike: num(s.ike, 0, 0, 1e6), // 池の 栓を ぬいた 日
   saware: num(s.saware, 0, 0, 1e6), // 円盤に 吸い上げられた 回数
   yubi: num(s.yubi, 0, 0, 1e6), // 模型を つついた 回数

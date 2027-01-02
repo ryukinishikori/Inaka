@@ -1,6 +1,6 @@
 // すべての音をその場で作る（Web Audio）
 import { time, weather } from './daynight.js';
-import { riverDist, pondR, PLACE, clamp, wild } from './terrain.js';
+import { riverDist, pondR, PLACE, clamp, wild, tabi } from './terrain.js';
 import * as zemi from './cicada.js';
 import { initMusic, updateMusic, bgm, prepBgm } from './music.js';
 import { onOpt } from './options.js';
@@ -666,6 +666,30 @@ const SFX = {
     hiss('lowpass', 240, 1, 0.8, 0.3);
   },
   // とんで いく：ヒューーッ
+  // カモメ：ミャア、ミャア
+  kamome: () => {
+    const n = 2 + ((Math.random() * 3) | 0),
+      v = 0.02 + Math.random() * 0.03;
+    for (let i = 0; i < n; i++) {
+      const t = now() + i * 0.34,
+        o = tone('sawtooth', 980, t, 0.3, v, filter1(2600, master), 0.03);
+      o.frequency.linearRampToValueAtTime(1480, t + 0.07);
+      o.frequency.exponentialRampToValueAtTime(820, t + 0.3);
+    }
+  },
+  // 海や 谷に むかって さけぶ：こだまが かえる
+  sakebi: () => {
+    for (const [d, v] of [
+      [0, 0.13],
+      [0.75, 0.04],
+      [1.4, 0.015]
+    ]) {
+      const t = now() + d,
+        o = tone('sawtooth', 330, t, 0.95, v, filter1(1500, master), 0.05);
+      o.frequency.linearRampToValueAtTime(470, t + 0.15);
+      o.frequency.linearRampToValueAtTime(430, t + 0.9);
+    }
+  },
   hyu: () => {
     const o = ctx.createOscillator(),
       g = ctx.createGain(),
@@ -1256,9 +1280,12 @@ export function updateAudio(dt, p) {
     setBed(beds.car2, (tr ? 0.9 : 0.25) * cg);
     setBed(beds.rain, weather.rain * 0.2);
     setBed(beds.rain2, weather.rain * 0.25);
-    setBed(beds.river, river * river * 0.26);
-    setBed(beds.river2, river * river * 0.07 + fall * fall * 0.1);
-    setBed(beds.wind, 0.07 + 0.04 * Math.sin(clock * 0.3));
+    // 町の外の 場所：波の 音は 寄せたり 返したり、高い ところは 風が 強い
+    const D = tabi.d,
+      sea = D?.sea ? D.sea(p.x - D.x, p.z) * (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(clock * 0.72)) ** 2) : 0;
+    setBed(beds.river, river * river * 0.26 + sea * 0.3);
+    setBed(beds.river2, river * river * 0.07 + fall * fall * 0.1 + sea * 0.06);
+    setBed(beds.wind, (0.07 + 0.04 * Math.sin(clock * 0.3)) * (D?.wind ?? 1));
     setBed(beds.dread, tension.v * 1.1 + still.v * 0.16);
     setBed(beds.dread2, tension.v * 0.35);
     setBed(beds.leaf, inn ? 0 : 0.012 + 0.02 * clamp(wood) * (0.5 + 0.5 * Math.sin(clock * 0.17)));
@@ -1268,12 +1295,19 @@ export function updateAudio(dt, p) {
       beds.cicada,
       (1 - tension.v) * dry * time.noon * woods * 0.17 * semi.bed * Math.max(0, Math.sin(clock * 0.11) + 0.25)
     );
-    setBed(beds.cricket, (1 - tension.v) * (1 - still.v) * time.night * 0.22 * (0.55 + 0.45 * Math.sin(clock * 2.1)));
-    setBed(beds.suzu, (1 - tension.v) * (1 - still.v) * time.night * 0.2 * Math.max(0, Math.sin(clock * 0.9)) ** 2);
+    const field0 = D?.quiet ? 0 : 1; // 虫の いない 場所
+    setBed(
+      beds.cricket,
+      field0 * (1 - tension.v) * (1 - still.v) * time.night * 0.22 * (0.55 + 0.45 * Math.sin(clock * 2.1))
+    );
+    setBed(
+      beds.suzu,
+      field0 * (1 - tension.v) * (1 - still.v) * time.night * 0.2 * Math.max(0, Math.sin(clock * 0.9)) ** 2
+    );
     for (const c of calls) place(c, p);
   }
   updateMusic(dt);
-  if (tension.v > 0.3 || still.v > 0.4) return;
+  if (tension.v > 0.3 || still.v > 0.4 || tabi.d?.quiet) return;
   const h = time.hour;
   if (dry > 0.5 && time.noon > 0.4 && due('min', 4 * semi.gap, 12 * semi.gap))
     call('min', p, 0.5 * (0.55 + 0.45 * wood));

@@ -307,6 +307,24 @@ export const loadLate = () =>
         })
     )
   );
+// 町の外の 場所で つかう もの：行く ときに はじめて 読む
+const packs = {};
+export const loadPack = (files = [], people = []) =>
+  Promise.all(
+    [...files.map(f => [f, () => [get(f), putModel]]), ...people.map(n => ['p_' + n, () => person(n)])].map(
+      ([k, make]) => {
+        if (packs[k] || PEOPLE[k.slice(2)]) return packs[k];
+        const [load, use] = make();
+        return (packs[k] = load()
+          .catch(() => load('?r=2'))
+          .then(use)
+          .catch(e => {
+            delete packs[k]; // つぎに また ためす
+            throw e;
+          }));
+      }
+    )
+  );
 export const hasModel = n => !!GEO[n];
 export function loadAssets(progress) {
   onProgress = progress;

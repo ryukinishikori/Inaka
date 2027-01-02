@@ -1,10 +1,11 @@
 // できること ぜんぶ：ミニゲームの場所、買いもの、家での くらし、ボタンの はたらき
 import * as THREE from './three.js';
 import { model } from './assets.js';
+import { sky } from './ground.js';
 import { player, cam, jump, dodge as roll, warpTo, goHome, DRIVE } from './player.js';
 import { time, weather } from './daynight.js';
 import { props } from './world.js';
-import { PLACE, heightAt } from './terrain.js';
+import { PLACE, heightAt, tabi } from './terrain.js';
 import { surfaceAt, addCircle } from './physics.js';
 import { BUGS, initBugs, updateBugs, netHit, nearestBug, drawMarks, bugsLive, RARE } from './bugs.js';
 import { initFx, updateFx, spark, splash, puff } from './fx.js';
@@ -52,6 +53,8 @@ import { initChaos, updateChaos, resetChaos, bowSpots, weatherShow, wake as awak
 import { initSumu, updateSumu, nearestSumu } from './sumu.js';
 import { paper } from './shinbun.js';
 import { initIke, updateIke, ikeSpots, IKE_AT } from './ike.js';
+import { initBasho, updateBasho, gateSpots, gateOf, gateAt, goTo } from './basho.js';
+import { FAR_FUN } from './tabi.js';
 import { initKumi, updateKumi, kumiSpots, KUMI_AT } from './kumi.js';
 import { updateBuki } from './buki.js';
 import { updateHito } from './hito.js';
@@ -149,6 +152,10 @@ export const FUN = {
   car: '自分の車を買った',
   train: '電車で となり町へ行った',
   grave: 'お墓まいりをした',
+  hama: '日向浜へ 行った',
+  okan: '大ダコの お母さんに 会った',
+  megasan: 'メガロドンの さんぽを した',
+  todai: '灯台に のぼった',
   ...Object.fromEntries(ORDER.map(k => [k, 1]))
 };
 export const log = { bugs: {}, fish: {}, best: {}, fun: {}, game: {} };
@@ -219,7 +226,7 @@ export const cancelMode = () => {
       ? mode.st === 'card'
         ? undefined
         : (mode.def.bgm ?? (mode.def.notes ? '' : 'asobi'))
-      : undefined);
+      : tabi.d?.bgm);
 // おちついて 立って いる（つづきを おぼえて よい）
 export const calm = () =>
   !mode &&
@@ -827,6 +834,7 @@ function spots() {
     ...kimoSpots,
     ...ikeSpots(), // 池では、つりより 先に
     ...kumiSpots(),
+    ...gateSpots(),
     /* 学校 */ G('run50', GR.x - 27, GR.z + 8, 2.6),
     G('pk', props.goalE - 12, GR.z, 2.6),
     G('daruma', SC.x + 16, SC.z - 8.6, 2.4),
@@ -1257,11 +1265,12 @@ export function where(id) {
   const k = id.slice(2);
   if (id[0] === 'g') {
     if (k === 'fish') return [-51, 78.8];
+    if (GAMES[k]?.far) return gateOf(GAMES[k].far)?.slice(0, 2) || null;
     const s = SPOTS.find(s => s.id === k);
     return s ? (s.k ? ROOMS[s.k].out.slice(0, 2) : s.y !== undefined ? [s.x, s.z, s.y] : [s.x, s.z]) : null;
   }
   if (DOOR[k]) return ROOMS[DOOR[k]].out.slice(0, 2);
-  return SPOT_AT[k]?.() || null;
+  return SPOT_AT[k]?.() || FAR_FUN[k]?.() || null;
 }
 export const markGot = (kind, k) => {
     const c = size((kind === 'bug' ? BUGS : FISH)[k]);
@@ -1470,6 +1479,21 @@ export function initPlay(s, camera) {
   };
   initIke(s, eye, odd);
   initKumi(s, odd);
+  initBasho(s, {
+    ...odd,
+    sky,
+    eye,
+    off: getOffAll,
+    last: isLast,
+    busy: () => !!mode || menuOn || player.lock,
+    free,
+    done: k => log.fun[k],
+    spot: q => SPOTS.push(q),
+    game: startGame,
+    gameSpot: (id, x, z, r, k) => G(id, x, z, r, k),
+    log: () => log,
+    h: () => viewH
+  });
   initCircle(s, eye, odd);
   initMokei(s, eye, odd);
   initItazura(s, { toast, fun, later, hurt, buzz, got: gotHito, end: () => mode?.talk && setMode(null) });
@@ -1507,10 +1531,12 @@ export function initPlay(s, camera) {
     town: cityBoxes,
     hurt: cityMarks,
     marks: () =>
-      (markL ||= SPOTS.filter(q => q.id).map(q => {
-        const o = q.k ? ROOMS[q.k].out : [q.x, q.z];
-        return [o[0], o[1], GAMES[q.id].name];
-      }))
+      tabi.d
+        ? SPOTS.filter(q => q.id && q.k === tabi.d.k).map(q => [q.x, q.z, GAMES[q.id].name])
+        : (markL ||= SPOTS.filter(q => q.id && !gateOf(q.k)).map(q => {
+            const o = q.k ? ROOMS[q.k].out : [q.x, q.z];
+            return [o[0], o[1], GAMES[q.id].name];
+          }))
   });
   train.onHit = (side, v) => {
     if (hurt(20, 0, side * Math.min(13, v))) {
@@ -1681,7 +1707,11 @@ function pumpUp() {
 const doorName = on =>
   room.key ? (on ? '戦いに もどる' : 'そとへ 出る') : closed(door) ? 'しまっている' : ROOMS[door].enter;
 function canDo(on) {
-  if (mode || menuOn || player.car || fading()) return null;
+  if (mode || menuOn || fading()) return null;
+  // 車や 自転車で 町の はしまで 来た ときは、とめて 先へ 行ける
+  const q = (player.car || player.bike) && !on && !player.air2 && !player.heist && gateAt(player.pos, true);
+  if (q && Math.abs(player.car?.v || 0) < 9) return { l: q.label, go: () => goTo(q.k) };
+  if (player.car) return null;
   if (player.bike) return atStand() && !player.air2 ? { l: '空気を入れる', go: pumpUp } : null;
   if (evb) {
     const j = events.canLeap();
@@ -1810,7 +1840,7 @@ export function updatePlay(dt, now, camera, h, active) {
   updateKurashi(dt, now, active);
   updateCrowd(dt, camera, !!mode?.film);
   guide(now, active && !on && !mode);
-  updateHints(dt, active && !on && !(mode && $('app').classList.contains('film')));
+  updateHints(dt, active && !on && !tabi.d && !(mode && $('app').classList.contains('film')));
   $('tipCard').classList.toggle('dim', !!mode && !mode.calm);
   updateMap(dt, active && (!mode || mode.map) && !player.fight);
   if (!active) return;
@@ -1829,11 +1859,11 @@ export function updatePlay(dt, now, camera, h, active) {
     dt,
     now,
     !mode && busy <= 0 && !menuOn && !fading() && faintT <= 0,
-    mode?.calm || onDeck(player.pos, 5) || onNiji() || ghostNight.on
+    !!tabi.d || mode?.calm || onDeck(player.pos, 5) || onNiji() || ghostNight.on
   );
   const idle0 = !mode && !menuOn && !on && busy <= 0 && !fading() && !winOpen();
   updateStart(idle0);
-  if (idle0 && !fresh.length) {
+  if (idle0 && !fresh.length && !tabi.d) {
     if (isLast() && time.hour > 19.8) endSummer(morning);
     else if (isMetro()) metropolis();
     else updateStory();
@@ -1844,6 +1874,7 @@ export function updatePlay(dt, now, camera, h, active) {
   pause -= dt;
   updateIke(dt, !!mode || fading());
   updateKumi(dt);
+  updateBasho(dt, now);
   updateBuki();
   updateHito(dt, scene);
   updateCircle(dt, !mode && !menuOn && busy <= 0 && !fading() && faintT <= 0);

@@ -1,5 +1,5 @@
 // 当たり判定と足場。箱は向きつき。部屋の中（x>900）も同じしくみ
-import { heightAt, riverDist, pondR, waterAt } from './terrain.js';
+import { heightAt, riverDist, pondR, waterAt, FAR, tabi, indoors } from './terrain.js';
 const CELL = 10,
   grid = new Map(),
   plats = new Map(),
@@ -66,7 +66,8 @@ export function surfaceAt(x, z, curY) {
   out.y = heightAt(x, z);
   out.kind = 'grass';
   const up = lift(x, z);
-  if (x > 900) {
+  if (x > FAR) out.kind = tabi.d?.kind?.(x - tabi.d.x, z, out.y) || 'grass';
+  else if (x > 900) {
     out.kind = 'stone';
     out.y += up;
   } else if (riverDist(x, z) < 16 && out.y < waterAt(200, z) - 0.2) out.kind = 'water';
@@ -166,7 +167,7 @@ export function resolve(pos, r, step = 0.05) {
 }
 export function blocked(x, y, z) {
   // カメラが建物に入らないように
-  if (x > 900) return false;
+  if (indoors(x)) return false;
   for (const o of near(grid, x, z)) {
     if (o.r !== undefined || o.top < 1.3 || o.maxY < 90 || o.thin) continue;
     if (y < heightAt(x, z) + o.top && within(o, x, z, 0.3)) return true;

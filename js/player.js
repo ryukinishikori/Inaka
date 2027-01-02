@@ -4,7 +4,7 @@ import * as THREE from './three.js';
 import { dyeBoy, dyeNet, footK, bikeK } from './osyare.js';
 import { model, MAT, TEX } from './assets.js';
 import { Rig, POSE } from './rig.js';
-import { heightAt, edgeDist, waterAt, LIMIT, PLACE } from './terrain.js';
+import { heightAt, edgeDist, waterAt, LIMIT, PLACE, FAR, tabi, indoors } from './terrain.js';
 import { surfaceAt, standAt, resolve, blocked, roadAim, STEP } from './physics.js';
 import { input, moveVector, driveVector } from './input.js';
 import { view } from './view.js';
@@ -268,6 +268,7 @@ function drive(dt, sx, th) {
   }
 }
 export function bound(p) {
+  if (p.x > FAR) tabi.d?.edge(p);
   if (p.x > 900) return;
   const d = edgeDist(p.x, p.z);
   if (d > LIMIT) {
@@ -279,7 +280,7 @@ export function bound(p) {
 export function updatePlayer(dt, camera, active) {
   const k = 2.6 / view.h,
     p = player.pos,
-    inn = p.x > 900;
+    inn = indoors(p.x);
   if (input.lookX || input.lookY) {
     cam.look = 1.2;
     cam.talk = null;

@@ -13,7 +13,7 @@ import { initTitle, updateTitle, endTitle } from './title.js';
 import { view, onLayout, goLandscape } from './view.js';
 import { buildSky, updateTime, clockText, time } from './daynight.js';
 import { initOmen, updateOmen } from './omen.js';
-import { heightAt } from './terrain.js';
+import { heightAt, indoors } from './terrain.js';
 import { surfaceAt, blocked } from './physics.js';
 import * as audio from './audio.js';
 import { buildMemories, updateMemories, SPOTS, setOnFound } from './memories.js';
@@ -394,7 +394,8 @@ function tick(dt, real, now) {
   }
 }
 function paintFrame(now = 0) {
-  look.inside = player.pos.x > 900;
+  look.inside = indoors(player.pos.x);
+  look.away = player.pos.x > 900;
   draw(scene, camera, now / 1000);
 }
 // 絵日記の 絵は、ぼくが ちゃんと 写る ところから
@@ -402,7 +403,7 @@ const lens = new THREE.PerspectiveCamera(46, 16 / 9, 0.3, 1000),
   BACK = { f_deck: 1, f_sunset: 1, f_stars: 1, f_fall: 1, f_view: 1, f_hanabi: 1, f_metro: 1 };
 function portrait(s) {
   const p = player.pos,
-    inn = p.x > 900,
+    inn = indoors(p.x),
     zoo = s.kind === 'zoo',
     back = BACK[s.id],
     D = inn ? 2.5 : back ? 3.4 : 2.45,
@@ -487,7 +488,7 @@ function frame(now) {
           v = boy.visible;
         portrait(shot);
         if (shot.kind === 'zoo') boy.visible = false;
-        look.inside = player.pos.x > 900;
+        look.inside = indoors(player.pos.x);
         draw(scene, lens, now / 1000);
         boy.visible = v;
       }

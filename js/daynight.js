@@ -5,7 +5,7 @@ import { cityNight } from './citytex.js';
 import { MAT, CAST, wind, nightWin } from './assets.js';
 import { sky } from './ground.js';
 import { look } from './post.js';
-import { PLACE, riverX, pondR, POND, waterAt, heightAt, clamp, smooth, rnd } from './terrain.js';
+import { PLACE, riverX, pondR, POND, waterAt, heightAt, clamp, smooth, rnd, tabi, indoors, FAR } from './terrain.js';
 
 export const DAY = 600; // 1日の長さ（秒）
 // 経過秒 → ゲーム内の時刻。朝8時から始まり、昼が長く、夜は短め
@@ -295,7 +295,9 @@ function windows(h, raid) {
 let more = null,
   lit = () => {};
 export const cityLights = L => lit(L); // 町づくりで ふえた 明かり
-const DARK = new THREE.Color(0x14110d);
+const DARK = new THREE.Color(0x14110d),
+  BACK = new THREE.Color(),
+  skyOf = (s, h, n) => (typeof s === 'function' ? s(h, n) : s);
 let lastN = 0;
 const dtReal = n => {
   const d = clamp(n - lastN, 0, 0.1);
@@ -435,7 +437,10 @@ export function updateTime(dt, now, player, camera, height) {
   sun.position.copy(sun.target.position).addScaledVector(dir, 120);
   sun.target.updateMatrixWorld();
 
-  const inn = player.x > 900; // 建物の中：外の光は使わず、部屋の灯りだけ
+  const inn = indoors(player.x), // 建物の中：外の光は使わず、部屋の灯りだけ
+    town = player.x < 900,
+    // 町の外の 場所が きめた 空（ほら穴・雲の上・宇宙）。なければ 町と 同じ 空
+    T = player.x > FAR ? skyOf(tabi.d?.sky, h, night) : null;
   if (inn) {
     const e = clamp(night * 1.2);
     hemi.color.set(0xfff6e8).lerp(cA.set(0xffe2b4), e);
@@ -450,6 +455,33 @@ export function updateTime(dt, now, player, camera, height) {
     scene.fog.density = 0;
     sky.amb.value = 0.8;
   }
+  if (T) {
+    if (T.hemi) {
+      hemi.color.set(T.hemi[0]);
+      hemi.groundColor.set(T.hemi[1]);
+      hemi.intensity = T.hemi[2];
+    }
+    if (T.sun) {
+      sun.color.set(T.sun[0]);
+      sun.intensity = T.sun[1];
+      if (T.sun[2]) {
+        dir.set(...T.sun[2]).normalize();
+        sun.position.copy(sun.target.position).addScaledVector(dir, 120);
+      }
+    }
+    if (T.top !== undefined) {
+      u.top.value.set(T.top);
+      u.low.value.set(T.low);
+      sky.top.value.copy(u.top.value);
+      sky.low.value.copy(u.low.value);
+    }
+    if (T.fog) {
+      scene.fog.color.set(T.fog[0]);
+      scene.fog.density = T.fog[1];
+    }
+    if (T.milky !== undefined) u.milky.value = T.milky;
+    if (T.amb !== undefined) sky.amb.value = T.amb;
+  }
   if (inn && gk > 0.001) {
     hemi.intensity *= 1 - gk * 0.42;
     hemi.color.lerp(cA.set(0x8fa4d8), gk);
@@ -457,9 +489,11 @@ export function updateTime(dt, now, player, camera, height) {
     sun.intensity *= 1 - gk * 0.6;
     sun.color.lerp(cA.set(0x7a90d8), gk);
   }
-  dome.visible = stars.visible = !inn;
-  scene.background = inn ? DARK : null;
-  const lamp = inn ? 1 : Math.max(smooth(17.8, 19, h) * (1 - smooth(28, 29, h)), K > 0.5 ? (K - 0.5) * 1.8 : 0);
+  dome.visible = stars.visible = !inn && T?.back === undefined;
+  scene.background = inn ? DARK : T?.back !== undefined ? BACK.set(T.back) : null;
+  const lamp = inn
+    ? 1
+    : (T?.lamp ?? Math.max(smooth(17.8, 19, h) * (1 - smooth(28, 29, h)), K > 0.5 ? (K - 0.5) * 1.8 : 0));
   MAT.shoji.emissiveIntensity = lamp * 1.1;
   MAT.glass.emissiveIntensity = lamp * 0.75;
   MAT.glowbox.emissiveIntensity = lamp * 2.2;
@@ -476,20 +510,20 @@ export function updateTime(dt, now, player, camera, height) {
   if (more) {
     more.material.uniforms.amt.value = lamp;
     more.material.uniforms.h.value = height;
-    more.visible = lamp > 0.01 && !inn;
+    more.visible = lamp > 0.01 && town;
   }
   windows(h, K > 0.3);
   cityNight(lamp * (K > 0.3 ? 1 : 0.25 + 0.75 * Math.min(1, homeLit(h) * 1.2)), sky.amb.value);
   glow.material.uniforms.amt.value = lamp;
-  glow.visible = pools.visible = lamp > 0.01 && !inn;
+  glow.visible = pools.visible = lamp > 0.01 && town;
   pools.material.color.setScalar(lamp * 0.11);
   flies.material.uniforms.amt.value = night * (1 - firefly.off) * (1 + firefly.k * 0.5);
   flies.material.uniforms.odd.value = firefly.k;
-  flies.visible = night > 0.02 && !inn;
+  flies.visible = night > 0.02 && town;
   glow.material.uniforms.h.value = flies.material.uniforms.h.value = height;
-  const sn = Math.max(night * (1 - K), ms.night ? K : 0);
+  const sn = T?.stars ?? Math.max(night * (1 - K), ms.night ? K : 0);
   stars.material.opacity = sn * 0.9;
-  stars.visible = sn > 0.02 && player.x < 900;
+  stars.visible = sn > 0.02 && !inn && T?.back === undefined;
   look.sat = 1 - 0.3 * sn;
   look.haze = 1 - 0.35 * time.evening;
   dome.position.copy(camera.position);

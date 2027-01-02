@@ -873,6 +873,48 @@ svg {
   color: var(--kin);
   white-space: nowrap;
 }
+/* 町の外の 場所に ついた ときの 名まえ */
+#chimei {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 27%;
+  text-align: center;
+  color: #fff;
+  font-family: var(--min);
+  text-shadow:
+    0 2px 14px #0009,
+    0 0 3px #000b;
+  pointer-events: none;
+  opacity: 0;
+}
+#chimei b {
+  display: block;
+  font-size: clamp(26px, 10vmin, 52px);
+  letter-spacing: 0.24em;
+  text-indent: 0.24em;
+}
+#chimei span {
+  font: 700 clamp(12px, 3.6vmin, 17px) var(--ui);
+  letter-spacing: 0.08em;
+}
+#chimei.in {
+  animation: chimei 4.2s both;
+}
+@keyframes chimei {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  18%,
+  72% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
 /* 集中線（とどめの 大うつし） */
 #shu {
   position: absolute;

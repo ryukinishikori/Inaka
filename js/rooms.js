@@ -5,7 +5,7 @@ import { player, warpTo, cam } from './player.js';
 import { addBox } from './physics.js';
 import { solidRoom } from './solid.js';
 import { props } from './world.js';
-import { PLACE, POND, heightAt } from './terrain.js';
+import { PLACE, POND, heightAt, tabi } from './terrain.js';
 import { sfx } from './audio.js';
 import { later } from './timer.js';
 const { home: HO, super: SU, conbini: CO, hall: HA, school: SC, gym: GY, station: ST, cars: CA, kumi: KU } = PLACE,
@@ -102,25 +102,36 @@ function oneSide(m, X, hw, hd, top) {
 const PLACE_RY = () => -0.14258583497139982;
 let busyN = 0; // 画面が 暗く なって いる あいだ 1 いじょう
 export const fading = () => busyN > 0;
-export function fade(f, dark = true) {
+// wait=読みこみなど。おわるまで 暗い まま 待つ
+export function fade(f, dark = true, wait = null) {
   const e = $('fade');
   busyN++;
-  later(0.64, () => busyN--);
   e.classList.toggle('dark', dark);
   e.classList.add('on');
-  later(0.42, () => {
+  const end = ok => {
     try {
-      f();
+      f(ok);
     } finally {
       later(0.13, () => e.classList.remove('on'));
+      later(0.22, () => busyN--);
     }
-  });
+  };
+  later(0.42, () =>
+    wait
+      ? wait.then(
+          () => end(true),
+          () => end(false)
+        )
+      : end(true)
+  );
 }
 export function setRoom(k) {
   if (room.key) ROOMS[room.key].g.visible = false;
+  const r = k && ROOMS[k];
   room.key = k;
-  player.roof = (k && ROOMS[k].d.h) || 99; // カメラは 天じょうより 下に
-  if (k) ROOMS[k].g.visible = true;
+  tabi.d = (r && (r.far || ROOMS[r.base]?.far)) || null; // 町の外の 場所（js/basho.js）か、その中の 建物
+  player.roof = r?.d?.h || 99; // カメラは 天じょうより 下に
+  if (r) r.g.visible = true;
 }
 export function goIn(k, spot) {
   sfx(k === 'home' || k === 'class' || k === 'gym' ? 'door' : 'chime');
@@ -139,19 +150,17 @@ export function goOut(side) {
   const r = ROOMS[room.key];
   sfx('door');
   fade(() => {
-    setRoom(null);
+    setRoom(r.base || null);
     const o = side && r.side ? r.side : r.out;
     warpTo(o[0], o[1], o[2]);
   });
 }
 export const doorAt = p => {
-  if (room.key) {
-    const r = ROOMS[room.key];
-    return Math.hypot(p.x - r.in[0], p.z - r.in[1]) < 1.15 ? room.key : null;
-  }
+  const r = ROOMS[room.key];
+  if (r && !r.far) return Math.hypot(p.x - r.in[0], p.z - r.in[1]) < 1.15 ? room.key : null;
   for (const k in ROOMS) {
     const o = ROOMS[k].out;
-    if (o && ROOMS[k].d && Math.hypot(p.x - o[0], p.z - o[1]) < o[3]) return k;
+    if (o && ROOMS[k].d && (ROOMS[k].base || null) === room.key && Math.hypot(p.x - o[0], p.z - o[1]) < o[3]) return k;
   }
   return null;
 };
