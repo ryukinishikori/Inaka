@@ -1893,6 +1893,41 @@ svg {
     0 0 14px #000a;
   min-height: 1.3em;
 }
+#gmPop[data-ren]::after {
+  content: attr(data-ren);
+  display: block;
+  font-size: 0.5em;
+  letter-spacing: 0.1em;
+  color: #ffe26a;
+  text-shadow: 0 1px 4px #000a;
+}
+.kami {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: inherit;
+}
+.kami i {
+  position: absolute;
+  top: -14px;
+  width: 8px;
+  height: 12px;
+  opacity: 0;
+  animation: kami 2.2s linear both;
+}
+@keyframes kami {
+  0% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--x), 360px) rotate(var(--r)) rotateX(var(--r));
+  }
+}
 #gmPop.ok {
   color: #ffe98a;
 }

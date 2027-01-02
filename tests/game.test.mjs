@@ -837,6 +837,65 @@ const games = [0, 1, 2].map(part => ({
   ]
 }));
 
+const miru = {
+  name: '見物人',
+  save: { ...KNOW, 'natsu-q': 0 },
+  tests: [
+    [
+      'ゲームが はじまると 村の 人が あつまり、できると よろこぶ。はじめての 金メダルで 胴上げ、おわると もとの 場所へ',
+      async w => {
+        const r = await w.ev(async () => {
+          const g = __game,
+            P = g.play,
+            { POSE } = await import('./js/rig.js');
+          g.time.set(11);
+          warp(-92, -60, 0);
+          run(0.5);
+          P.startGame('pk');
+          const was = new Map(g.npcs.map(n => [n.id, n.pos.clone()]));
+          tapCard();
+          run(4);
+          const G = P.inGame(),
+            L = G.gal.L.map(o => o.n),
+            p = g.player.pos,
+            d = L.map(n => n.pos.distanceTo(p)),
+            face = L.every(n => Math.abs(Math.sin(n.face - Math.atan2(p.x - n.pos.x, p.z - n.pos.z))) < 0.3);
+          for (let i = 0; i < 3; i++) G.pop('ゴール！', 'ok');
+          run(0.5);
+          const joy = L.filter(n => n.act === POSE.cheer).length,
+            ren = document.getElementById('gmPop').dataset.ren;
+          G.finish(99);
+          let top = 0;
+          for (let i = 0; i < 60 && G.st !== 'result'; i++) {
+            run(0.1);
+            top = Math.max(top, g.player.lift);
+          }
+          const kami = document.querySelectorAll('.kami i').length;
+          P.cancelMode();
+          const back = L.every(n => n.pos.distanceTo(was.get(n.id)) < 0.01 && !n.ctrl);
+          return {
+            n: L.length,
+            d: [Math.min(...d), Math.max(...d)],
+            face,
+            joy,
+            ren,
+            top,
+            kami,
+            back,
+            lift: g.player.lift,
+            pose: g.player.pose
+          };
+        });
+        assert.ok(r.n >= 3 && r.d[0] > 1.5 && r.d[1] < 12, JSON.stringify(r));
+        assert.ok(r.face && r.joy >= 3, JSON.stringify(r));
+        assert.equal(r.ren, '3れんぞく');
+        assert.ok(r.top > 1.8 && r.kami > 40, JSON.stringify(r));
+        assert.ok(r.back && !r.lift && !r.pose, JSON.stringify(r));
+      }
+    ]
+  ]
+};
+
 // 指の うごき：ほんとうに 画面を なぞって 遊ぶ（よこ向き・たて向き）
 const touch = {
   name: '指の うごき',
@@ -1554,14 +1613,7 @@ const kimo = {
           // 林を 出たら、もとどおり
           warp(KIMO.x - 60, KIMO.z, 1.5);
           run(2);
-          return {
-            day,
-            out,
-            on: kimo.on,
-            miss,
-            n: WHAT.length,
-            dark: document.getElementById('dark').hidden
-          };
+          return { day, out, on: kimo.on, miss, n: WHAT.length, dark: document.getElementById('dark').hidden };
         });
         assert.deepEqual(r.day, [false, null]);
         assert.deepEqual(r.out, []);
@@ -1653,6 +1705,7 @@ export const GROUPS = [
   kaiwa,
   ikimono,
   kimo,
+  miru,
   ...events,
   touch,
   village,

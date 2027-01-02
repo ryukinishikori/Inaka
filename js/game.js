@@ -4,11 +4,12 @@ import { model } from './assets.js';
 import { player, cam, warpTo } from './player.js';
 import { surfaceAt } from './physics.js';
 import { sfx } from './audio.js';
-import { earn } from './store.js';
+import { earn, pace } from './store.js';
 import { who } from './villagers.js';
 import { ICON } from './ui.js';
 import { ges } from './gesture.js';
 import { padOn, padOff, padTick, pull } from './touch.js';
+import { Gallery, pachi, kami } from './kenbutsu.js';
 
 const $ = id => document.getElementById(id),
   clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)),
@@ -141,6 +142,8 @@ export class Game {
     this.def.setup?.(this);
     player.lock = true;
     if (this.def.pad) padOn(this, this.def.pad);
+    this.gal = new Gallery(this);
+    this.ren = 0; // つづけて できた 数
   }
   finish(v) {
     if (this.over) return;
@@ -159,6 +162,12 @@ export class Game {
     this.env.hint('');
     this.pop(v === null ? 'ざんねん！' : 'おわり！');
     sfx('whistle2');
+    const m = medalOf(this.def, this.score);
+    this.gal?.end(m);
+    if (m > 1) pace.slow(0.4, 0.5);
+    // はじめての 金メダルは、みんなで 胴上げ
+    this.dou = m === 3 && this.env.rec(this.def.id).m < 3 && this.gal?.canToss() ? 1 : 0;
+    this.du = 0;
   }
   result() {
     const d = this.def,
@@ -180,6 +189,7 @@ export class Game {
       () => this.env.quit()
     );
     $('cardIn').querySelector('h3').textContent = d.name;
+    if (m) kami($('cardIn'), [0, 16, 28, 54][m]);
     if (d.after) d.after(this, m);
   }
 
@@ -194,6 +204,16 @@ export class Game {
       p.classList.add('in');
     }
     this.pt = t && !/yo|keep/.test(c) ? 1.4 : 0; // しばらくしたら 消す
+    if (c !== 'ok') delete p.dataset.ren;
+    if (!t || this.st !== 'run') return;
+    this.gal?.react(c);
+    if (c === 'ng') this.ren = 0;
+    if (c === 'ok') {
+      this.ren++;
+      pachi(this.ren);
+      if (this.ren > 2) p.dataset.ren = `${this.ren}れんぞく`;
+      else delete p.dataset.ren;
+    }
   }
   add(n, t, c) {
     this.score += n;
@@ -480,8 +500,9 @@ export class Game {
     } else if (this.st === 'end') {
       this.ct -= dt;
       d.idle?.(this, dt, now);
-      if (this.ct <= 0) this.result();
+      if (this.ct <= 0 && (!this.dou || this.gal.toss((this.du += dt), dt))) this.result();
     }
+    if (['count', 'run', 'end'].includes(this.st)) this.gal?.update(dt, now);
     for (const o of this.objs)
       if (o.userData.pin) {
         o.userData.pin.position.y = 2.6 + Math.sin(now * 4) * 0.2;
@@ -489,6 +510,7 @@ export class Game {
       }
   }
   view(camera, dt) {
+    this.eye = camera;
     this.facing = camera.quaternion;
     // 固定カメラ
     if (!this.cam || this.st === 'card' || this.st === 'off') {

@@ -793,6 +793,7 @@ export function updateCrowd(dt, camera, film) {
         }
         if (!place(w, cut)) continue;
       }
+      if (!w.L && !w.cross && !w.hit && !place(w, cut)) continue; // わたって いる とちゅうで 消えた 人は、道へ もどす
       if (w.hit) w.hit(w, dt);
       else if (w.stay > 0) turnTo(w, dt);
       else step(w, dt, scare > 0);
