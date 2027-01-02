@@ -33,7 +33,7 @@ import { life, heal, eat, earn, saveLife, MAXHP, LS, pace, dayOf, DAYS } from '.
 import * as events from './events.js';
 import * as diary from './diary.js';
 import { ITEMS, bag, give, take, have, keep, consume, quick, openBag, initBag, saveBag, IMG, MAX } from './bag.js';
-import { caught, register, migrate, isReg, size, rare, openZukan, of, tall } from './zukan.js';
+import { caught, register, migrate, isReg, regN, size, rare, openZukan, of, tall } from './zukan.js';
 import { every, later, stop } from './timer.js';
 import { initHints, updateHints, tip, setGoal } from './hints.js';
 import { winOpen } from './win.js';
@@ -50,6 +50,9 @@ import { ORDER, KIND } from './kinds.js';
 import { initChaos, updateChaos, resetChaos, bowSpots, weatherShow, wake as awake, onNiji, niji } from './chaos.js';
 import { initSumu, updateSumu, nearestSumu } from './sumu.js';
 import { paper } from './shinbun.js';
+import { initIke, updateIke, ikeSpots } from './ike.js';
+import { initCircle, updateCircle } from './circle.js';
+import { initMokei, updateMokei, mokeiSpots } from './mokei.js';
 import { initGhost, updateGhost, redSpot, night as ghostNight } from './ghost.js';
 import { initKimo, updateKimo, kimoSpots, kimo } from './kimo.js';
 import { voteAt } from './vote.js';
@@ -1061,7 +1064,9 @@ function spots() {
         ride();
         hint('');
       }
-    }
+    },
+    ...ikeSpots(),
+    ...mokeiSpots()
   ];
 }
 const high = s => {
@@ -1415,6 +1420,18 @@ export function initPlay(s, camera) {
     free: () => !mode && !menuOn && !player.lock
   });
   initSumu(s, log.fun);
+  const odd = {
+    mode: openMode,
+    end: () => setMode(null),
+    fade,
+    fun,
+    toast,
+    menu,
+    stat: () => ({ bug: regN('bug') + regN('fish'), page: diary.count()[0] })
+  };
+  initIke(s, eye, odd);
+  initCircle(s, eye, odd);
+  initMokei(s, eye, odd);
   initItazura(s, { toast, fun, later, hurt, buzz, got: gotHito, end: () => mode?.talk && setMode(null) });
   initHanasu({
     mode: () => mode,
@@ -1782,6 +1799,9 @@ export function updatePlay(dt, now, camera, h, active) {
   updateCity(dt, now, camera, !mode && !menuOn && !on && busy <= 0 && !fading() && !winOpen());
   updateHeist(dt, now, !mode && !menuOn && !fading() && faintT <= 0);
   updateSumu(dt, $('app').classList.contains('film'));
+  updateIke(dt, !!mode || fading());
+  updateCircle(dt, !mode && !menuOn && busy <= 0 && !fading() && faintT <= 0);
+  updateMokei(dt);
   updateItazura(dt, now, !mode && !on && !menuOn && !fading() && faintT <= 0);
   updateGhost(dt, now, !mode && !menuOn && busy <= 0 && !fading() && faintT <= 0);
   updateKimo(dt, now, !mode && !menuOn && busy <= 0 && !fading() && faintT <= 0);

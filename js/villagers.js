@@ -84,6 +84,11 @@ function updateSays(dt, camera) {
     b.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
   }
 }
+// 映像の カメラで、ふきだしの 場所を なおす
+export const laySays = camera => {
+  camera.updateMatrixWorld();
+  updateSays(0, camera);
+};
 export const hush = () =>
   bubbles.forEach(b => {
     b.n = null;

@@ -132,6 +132,16 @@ export function buildShade(draw) {
   for (let i = 0; i < o.length; i++) o[i] = d[i * 4];
   maps.ao.needsUpdate = true;
 }
+// 地面に あける 穴（x, z, はば/2, おくゆき/2）。池の 底の 階段
+export const hole = { value: new THREE.Vector4(0, 0, 0, 0) };
+export const dry = { value: new THREE.Vector4(0, 0, 1, 0) }; // 水の ぬけた 池（x, z, 半径, 1=どろ）
+// 田んぼの ミステリーサークル：稲を たおす もよう（x, z, 半径）
+export const crop = {
+  at: { value: new THREE.Vector3(0, 0, 0) },
+  map: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) }
+};
+crop.map.value.needsUpdate = true;
+export const CROP = `uniform sampler2D tCrop; uniform vec3 uCrop; float cropAt(vec2 p){ if(uCrop.z<=0.) return 0.; vec2 q=(p-uCrop.xy)/(uCrop.z*2.)+.5; if(q.x<0.||q.x>1.||q.y<0.||q.y>1.) return 0.; return texture2D(tCrop,q).r; }\n`;
 const CLOUD = `float cloudShade(vec2 p){ p=p*.011+vec2(uT*.018,uT*.007); float n=sin(p.x*1.3+sin(p.y*.9)*1.4)*sin(p.y*1.1+sin(p.x*.8+1.7)*1.3)+.35*sin(p.x*3.1+p.y*2.3)*sin(p.y*3.7-p.x*1.9); return smoothstep(.28,.75,n); }\n`; // 雲の影
 export function terrainMaterial() {
   const m = unique(new THREE.MeshLambertMaterial());
@@ -150,18 +160,20 @@ export function terrainMaterial() {
       tAo: { value: maps.ao },
       tS: { value: TEX.stone },
       uT: time,
+      uHole: hole,
+      uDry: dry,
       amb: sky.amb
     });
     s.vertexShader =
       'attribute vec2 ex; varying vec2 xv; varying vec3 wp; varying vec3 wn;\n' +
       s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nwp=position; wn=normal; xv=ex;');
     s.fragmentShader =
-      `varying vec2 xv; varying vec3 wp; varying vec3 wn; uniform sampler2D tMask,tG,tGn,tD,tDn,tV,tVn,tF,tC,tCn,tAo,tS; uniform float uT,amb; vec3 gN; float stp=0.;\n${CLOUD}` +
+      `varying vec2 xv; varying vec3 wp; varying vec3 wn; uniform sampler2D tMask,tG,tGn,tD,tDn,tV,tVn,tF,tC,tCn,tAo,tS; uniform float uT,amb; uniform vec4 uHole,uDry; vec3 gN; float stp=0.;\n${CLOUD}` +
       s.fragmentShader
         .replace(
           '#include <map_fragment>',
           `
-        vec2 u=wp.xz; vec3 big=texture2D(tG,u*.021).rgb, mid=texture2D(tD,u*.09).rgb;
+        vec2 u=wp.xz; if(uHole.z>0.&&abs(u.x-uHole.x)<uHole.z&&abs(u.y-uHole.y)<uHole.w) discard; vec3 big=texture2D(tG,u*.021).rgb, mid=texture2D(tD,u*.09).rgb;
         float e=(mid.r-.33)*1.6;                                    // 境目をぎざぎざに
         vec4 mk=texture2D(tMask,(u+(vec2(mid.g,big.g)-.3)*2.2)${MUV});
         { vec2 o=abs(u${MUV}-.5); mk*=1.-smoothstep(.475,.492,max(o.x,o.y)); }                  // 地図の外まで 川原の色がのびないように
@@ -171,7 +183,7 @@ export function terrainMaterial() {
         vec3 f=mix(texture2D(tF,u*.5).rgb,g*.7,.38);
         float farS=smoothstep(226.,250.,r4+mid.r*14.); vec2 cu=u*.0227; f=mix(f,mix(texture2D(tC,cu).rgb,texture2D(tC,cu.yx*.53+.37).rgb,.35)*vec3(.95,.92,.8)*(.62+big.g*1.6),farS);
         vec3 d=texture2D(tD,u*.33).rgb*(.75+mid.r*.6), v=texture2D(tV,u*.66).rgb;
-        vec3 c=mix(g,f,wood); c=mix(c,d,path); c=mix(c,v,grav); { vec3 q=normalize(wn); float st=smoothstep(.80,.60,q.y+mid.r*.12-.04)*(1.-farS); vec2 su=abs(q.x)>abs(q.z)?wp.zy:wp.xy; vec3 rk=mix(texture2D(tS,su*.17).rgb,texture2D(tS,su*.06).rgb,.4)*vec3(.62,.6,.52)*(.6+big.g*1.3); stp=st; c=mix(c,rk,st*.95); } c*=mix(1.,.5,smoothstep(-.55,-1.1,xv.x)); c*=1.-.62*texture2D(tAo,u${MUV}).r; c*=1.-.42*cloudShade(u)*smoothstep(.3,.9,amb);
+        vec3 c=mix(g,f,wood); c=mix(c,d,path); c=mix(c,v,grav); { vec3 q=normalize(wn); float st=smoothstep(.80,.60,q.y+mid.r*.12-.04)*(1.-farS); vec2 su=abs(q.x)>abs(q.z)?wp.zy:wp.xy; vec3 rk=mix(texture2D(tS,su*.17).rgb,texture2D(tS,su*.06).rgb,.4)*vec3(.62,.6,.52)*(.6+big.g*1.3); stp=st; c=mix(c,rk,st*.95); } if(uDry.w>0.){ float w=uDry.w*(1.-smoothstep(uDry.z*.9,uDry.z,distance(u,uDry.xy)))*smoothstep(-.35,-1.,xv.x+e*.25); float pd=smoothstep(.3,.2,big.g+mid.g*.35); float l=dot(d,vec3(.3,.5,.2)); c=mix(c,mix(l*vec3(.62,.5,.38),vec3(.07,.085,.085)+l*.12,pd*.8)*1.1,w); } else c*=mix(1.,.5,smoothstep(-.55,-1.1,xv.x)); c*=1.-.62*texture2D(tAo,u${MUV}).r; c*=1.-.42*cloudShade(u)*smoothstep(.3,.9,amb);
         diffuseColor.rgb=c;
         vec3 n1=texture2D(tGn,u*.5).xyz*2.-1., n2=texture2D(tDn,u*.33).xyz*2.-1., n3=texture2D(tVn,u*.66).xyz*2.-1.;
         gN=mix(mix(mix(n1,n2,path),n3,grav),(texture2D(tCn,cu).xyz*2.-1.)*1.5,farS)*(1.-stp*.85);`
@@ -205,11 +217,13 @@ function field(tex, S, cell, geo, body, frag, sway, size) {
       tMask: { value: maps.mask },
       tAo: { value: maps.ao },
       amb: sky.amb,
+      uCrop: crop.at,
+      tCrop: crop.map,
       uC
     });
     s.vertexShader =
       `attribute vec2 cell; attribute vec4 seed; uniform float amb; uniform sampler2D tH,tMask,tAo; uniform vec3 uC; varying vec3 tintV;\n` +
-      s.vertexShader.replace('#include <common>', '#include <common>\n' + CLOUD).replace(
+      s.vertexShader.replace('#include <common>', '#include <common>\n' + CLOUD + CROP).replace(
         '#include <begin_vertex>',
         `
         vec2 c=uC.xz+mod(cell-uC.xz+${(S / 2).toFixed(1)},${S.toFixed(1)})-${(S / 2).toFixed(1)}; vec2 muv=c${MUV}; vec2 hp=texture2D(tH,muv).rg; vec4 mk=texture2D(tMask,muv);
@@ -299,7 +313,7 @@ export function buildFields(scene) {
     RW,
     c2,
     cross(),
-    `sc=step(.6,hp.y)*(.82+.2*seed.z); tintV=mix(vec3(.52,.78,.38),vec3(.72,.88,.44),seed.w)*mix(.35,1.08,position.y);`,
+    `sc=step(.6,hp.y)*(.82+.2*seed.z)*(1.-.86*step(.5,cropAt(c))); tintV=mix(vec3(.52,.78,.38),vec3(.72,.88,.44),seed.w)*mix(.35,1.08,position.y);`,
     '',
     '.08',
     512

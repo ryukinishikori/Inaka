@@ -1,11 +1,11 @@
 // 建物の中。部屋は、はるか東（x=3000〜）に置いてあり、ドアで行き来する
 import * as THREE from './three.js';
-import { DATA, model } from './assets.js';
+import { DATA, model, hasModel } from './assets.js';
 import { player, warpTo, cam } from './player.js';
 import { addBox } from './physics.js';
 import { solidRoom } from './solid.js';
 import { props } from './world.js';
-import { PLACE, heightAt } from './terrain.js';
+import { PLACE, POND, heightAt } from './terrain.js';
 import { sfx } from './audio.js';
 import { later } from './timer.js';
 const { home: HO, super: SU, conbini: CO, hall: HA, school: SC, gym: GY, station: ST, cars: CA } = PLACE,
@@ -19,7 +19,8 @@ export const ROOMS = {
   class: { name: '教室', out: [SC.x, SC.z + 8.3, 0, 2.6], enter: '校舎に はいる' },
   gym: { name: '体育館', out: [GY.x, GY.z + 16.8, 0, 2.8], enter: '体育館に はいる' },
   station: { name: '日向駅 待合室', out: [0, 0, N(), 2], enter: '駅舎に はいる' },
-  cars: { name: 'ヒナタモータース', out: [CA.x + 8, CA.z + 9, 0, 3], enter: '車屋に はいる' }
+  cars: { name: 'ヒナタモータース', out: [CA.x + 8, CA.z + 9, 0, 3], enter: '車屋に はいる' },
+  sento: { name: 'かっぱの湯', out: [POND.x + 2.2, POND.z, 1.57, 0], enter: '' } // 池の 底の 階段から（js/ike.js）
 };
 function N() {
   return Math.PI;
@@ -37,7 +38,14 @@ export function buildRooms(scene) {
   ROOMS.station.out = [sx, sz, Math.PI + PLACE_RY(), 1.9];
   const [px, pz] = props.platform.L(-9.5, 1.4);
   ROOMS.station.side = [px, pz, PLACE_RY()];
-  Object.entries(ROOMS).forEach(([k, r], i) => {
+  Object.keys(ROOMS).forEach(k => addRoom(scene, k));
+}
+// 部屋を 1つ 用意する（あとから 読む 部屋は、読みおわってから）
+export function addRoom(scene, k) {
+  const r = ROOMS[k],
+    i = Object.keys(ROOMS).indexOf(k);
+  if (r.g || !hasModel('room_' + k)) return;
+  {
     const d = (r.d = DATA.rooms[k]);
     r.x = X0 + i * STEP;
     r.g = model('room_' + k, scene);
@@ -58,7 +66,7 @@ export function buildRooms(scene) {
       addBox(r.x + s * (W / 2 + 0.5), 0, 1, D + 2, 99);
       addBox(r.x, s * (D / 2 + 0.5), W + 2, 1, 99);
     }
-  });
+  }
 }
 // 壁ぎわの 面は、内がわだけを残す（外から のぞくカメラの じゃまを しない）
 function oneSide(m, X, hw, hd, top) {
@@ -142,7 +150,7 @@ export const doorAt = p => {
   }
   for (const k in ROOMS) {
     const o = ROOMS[k].out;
-    if (Math.hypot(p.x - o[0], p.z - o[1]) < o[3]) return k;
+    if (o && Math.hypot(p.x - o[0], p.z - o[1]) < o[3]) return k;
   }
   return null;
 };

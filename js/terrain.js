@@ -90,8 +90,9 @@ const NE = [
   [221, -168, 13]
 ]; // 川むこうの、ひらけた所
 export const railY = x => -0.0043 * (x - RAIL.x) - 0.45;
+export const pond = { low: 0 }; // 栓を ぬくと 池の 水が この ぶん 下がる（js/ike.js）
 export const waterAt = (x, z = 60) =>
-  z < -400 ? 0 : x > 60 || z < -40 ? -0.03 * z - 2.5 + FALL.h * smooth(FALL.z, FALL.z - 2, z) : pondY;
+  z < -400 ? 0 : x > 60 || z < -40 ? -0.03 * z - 2.5 + FALL.h * smooth(FALL.z, FALL.z - 2, z) : pondY - pond.low;
 const pondY = base(POND.x, POND.z) - 0.55;
 const corridors = [ROADS[0].pts.slice(0, 3), ROADS[2].pts.slice(-5), ROADS[5].pts.slice(0, 4), ROADS[7].pts.slice(-4)]; // 山のあいだへ のびる道
 let DEM = null;

@@ -14,6 +14,7 @@ let safe = last, // さいごに おちついて 立って いた ところ
   on = false;
 // 立って いられる ところだけ おぼえる（ゲームの 中・戦い・空中・運転中の 場所は、もどると おかしくなる）
 function here() {
+  if (room.key === 'sento') return; // 地下から もどる ときは、池の そばから
   const p = player.pos,
     b = props.bike.position,
     c = mine.c?.g.position;

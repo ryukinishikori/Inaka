@@ -4876,3 +4876,7 @@ rt {
 .tuchi .fly td:nth-child(2) {
   font-weight: 700;
 }
+/* 映像の 中でも ふきだしを 見せる（円盤の 中・巨大な 指） */
+.film.talky #says {
+  opacity: 1 !important;
+}

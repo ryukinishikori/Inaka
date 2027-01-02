@@ -16,7 +16,9 @@ import {
   mist,
   buildTrees,
   updateTrees,
-  treeList
+  treeList,
+  crop,
+  CROP
 } from './ground.js';
 import {
   prepare,
@@ -768,13 +770,17 @@ function fields() {
     // 風の波と色むら
     s.uniforms.uT = uT;
     s.uniforms.tD = { value: TEX.dirt };
+    s.uniforms.uCrop = crop.at;
+    s.uniforms.tCrop = crop.map;
     s.vertexShader =
       'varying vec3 wq;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nwq=position;');
     s.fragmentShader =
       'varying vec3 wq; uniform float uT; uniform sampler2D tD;\n' +
+      CROP +
       s.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
+      if(cropAt(wq.xz)>.5) discard;
       float big=texture2D(tD,wq.xz*.013).r, wv=texture2D(tD,wq.xz*.02+vec2(uT*.035,uT*.012)).r;
       diffuseColor.rgb*=mix(vec3(.86,.98,.78),vec3(1.25,1.18,.74),clamp(big*1.3-.1,0.,1.))*(.72+wv*.85); diffuseColor.rgb*=mix(.55,1.,smoothstep(6.,20.,distance(cameraPosition.xz,wq.xz)));`
       );
@@ -820,7 +826,7 @@ function water() {
     p.push(POND.x, y, POND.z, ...P(i + 1), ...P(i));
     for (let k = 0; k < 3; k++) e.push(0.3, 0.2);
   }
-  scene.add(waterMesh(p, e, waterMaterial(0.02, 0x1c3a34, 0.3)));
+  scene.add((props.pondW = waterMesh(p, e, waterMaterial(0.02, 0x1c3a34, 0.3))));
   const px = POND.x + 13,
     pz = POND.z + 1,
     Y = y + 0.55;

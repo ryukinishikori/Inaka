@@ -248,7 +248,7 @@ function person(n) {
 // あそびはじめてから 読む もの：虫の 立体（読みおわるまで 虫は 出ない）と、さいごの 襲来
 export const loadLate = () =>
   Promise.all(
-    [() => glb('mushi'), () => glb('models12'), () => person('raibo')].map(f =>
+    [() => glb('mushi'), () => glb('models12'), () => person('raibo'), () => glb('models13')].map(f =>
       f().catch(() => {
         /* 読めなくても、ほかの ことは 遊べる */
       })

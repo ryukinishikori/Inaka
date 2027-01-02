@@ -57,6 +57,9 @@ export const life = {
       ([k, v]) => /^[a-z]{2,10}$/.test(k) && Number.isFinite(v)
     )
   ), // 負けて 町に 住みついた 相手（負けた 日）
+  ike: num(s.ike, 0, 0, 1e6), // 池の 栓を ぬいた 日
+  saware: num(s.saware, 0, 0, 1e6), // 円盤に 吸い上げられた 回数
+  yubi: num(s.yubi, 0, 0, 1e6), // 模型を つついた 回数
   futtobi: num(s.futtobi, 0, 0, 99999), // 村人を ふっとばした 回数（通知表に のる）
   aku: Object.fromEntries(
     Object.entries(s.aku && typeof s.aku === 'object' && !Array.isArray(s.aku) ? s.aku : {}).filter(
