@@ -4799,3 +4799,80 @@ rt {
   line-height: 1.35;
   letter-spacing: 0;
 }
+/* 日向新聞 */
+#cardIn:has(.np) {
+  width: min(520px, 96%);
+  padding: 10px 16px 10px;
+  border-top: 0;
+  border-radius: 2px;
+  background: #ece8dc linear-gradient(90deg, #0000 49.7%, #0000000d 50%, #0000 50.3%);
+  color: #1d1b18;
+}
+.np {
+  font-family: var(--min);
+  text-align: left;
+}
+.np header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-bottom: 3px double #1d1b18;
+  padding-bottom: 3px;
+}
+.np header b {
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+.np i {
+  font-style: normal;
+  font-size: 11px;
+}
+#cardIn .np h3 {
+  margin: 7px 0 5px;
+  padding: 3px 8px;
+  background: #1d1b18;
+  color: #f2eee2;
+  font: 800 24px/1.35 var(--min);
+}
+.npb {
+  border-left: 1px solid #1d1b18;
+  padding-left: 10px;
+}
+#cardIn .np p {
+  margin: 0 0 5px;
+  font-size: 13px;
+  line-height: 1.65;
+}
+#cardIn .np .q {
+  font-weight: 700;
+}
+.np footer {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0;
+  margin: 6px 0 8px;
+  border-top: 1px solid #1d1b18;
+  padding-top: 5px;
+}
+.np footer div {
+  font-size: 11.5px;
+  line-height: 1.5;
+  padding: 0 8px;
+  border-right: 1px solid #1d1b1866;
+}
+.np footer div:first-child {
+  padding-left: 0;
+}
+.np footer div:last-child {
+  padding-right: 0;
+  border: 0;
+}
+.np footer b {
+  display: block;
+  font-size: 13px;
+}
+.tuchi .fly td:nth-child(2) {
+  font-weight: 700;
+}

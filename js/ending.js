@@ -189,6 +189,15 @@ const WORDS = {
   shakai: '町を ここまで 大きくした 小学生は、先生の 知るかぎり きみだけです。',
   hero: '村を まもって くれて ありがとう。でも、あぶない ことは ほどほどに。'
 };
+// 「村人を ふっとばした 回数」への ひとこと
+const FLY = n =>
+  n === 0
+    ? ''
+    : n < 10
+      ? '……ふっとばした 回数の らんは、ことしから できました。なぜでしょう。'
+      : n < 50
+        ? `……先生も、うち 1回に 入って います。`
+        : `……${n}回は、県の 新記録です。おうちの 方と お話が あります。`;
 // 通知表：[教科, なにを, いくつ, ぜんぶで いくつ]
 function report() {
   const [pg, all] = count(),
@@ -207,12 +216,13 @@ function report() {
       ['shakai', '社会', '町づくり', life.city.done.length, PLAN.length, 'こ'],
       ['hero', '道徳', '村を まもった', life.wins, 12, 'かい']
     ],
+    fly = life.futtobi,
     best = L.reduce((a, b) => (b[3] / b[4] > a[3] / a[4] ? b : a)),
     row = ([, t, x, n, m, u]) => {
       const k = n / m;
       return `<tr><th>${t}</th><td>${x}</td><td>${n}${u}</td><td><b>${k >= 0.6 ? '◎' : k >= 0.25 ? '○' : '△'}</b></td></tr>`;
     };
-  return `<small>${summer(life.day) > 1 ? `${summer(life.day)}回めの ` : ''}夏休み おしまい</small><h3>通知表</h3><table class="tuchi">${L.map(row).join('')}</table><p class="sen">先生から：${WORDS[best[0]]}</p><em>${townName()}　人口 ${people().toLocaleString()}人</em>`;
+  return `<small>${summer(life.day) > 1 ? `${summer(life.day)}回めの ` : ''}夏休み おしまい</small><h3>通知表</h3><table class="tuchi">${L.map(row).join('')}<tr class="fly"><th>その他</th><td>村人を ふっとばした 回数</td><td>${fly}かい</td><td><b>${fly === 0 ? '◎' : fly < 10 ? '△' : fly < 50 ? '✕' : '？'}</b></td></tr></table><p class="sen">先生から：${WORDS[best[0]]}${FLY(fly)}</p><em>${townName()}　人口 ${people().toLocaleString()}人</em>`;
 }
 export const isLast = () => dayOf(life.day) === DAYS && life.ended < summer(life.day);
 // morning = つぎの 朝に する

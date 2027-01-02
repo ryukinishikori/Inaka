@@ -49,6 +49,7 @@ import { wheel, resetInput } from './input.js';
 import { ORDER, KIND } from './kinds.js';
 import { initChaos, updateChaos, resetChaos, bowSpots, weatherShow, wake as awake, onNiji, niji } from './chaos.js';
 import { initSumu, updateSumu, nearestSumu } from './sumu.js';
+import { paper } from './shinbun.js';
 import { initGhost, updateGhost, redSpot, night as ghostNight } from './ghost.js';
 import { initKimo, updateKimo, kimoSpots, kimo } from './kimo.js';
 import { voteAt } from './vote.js';
@@ -643,6 +644,20 @@ export function morning(text) {
     text || (d === DAYS ? '夜は、みんなと 花火を 見よう。' : d === DAYS - 1 ? 'あと 2日。' : ''),
     4
   );
+  news(2.6);
+}
+// 朝の 新聞。ほかの 画面が 出て いる ときは、しまうまで まつ
+function news(s = 0) {
+  const h = paper();
+  if (!h) return false;
+  const day = life.day;
+  const show = () => {
+    if (life.day !== day || events.busy()) return;
+    if (menuOn || mode || fading()) return later(1, show);
+    infoCard(h, '……なるほど');
+  };
+  s ? later(s, show) : show();
+  return true;
 }
 function tv() {
   player.lock = true;
