@@ -1,5 +1,6 @@
 // もちもの・図鑑・メニューで いっしょに使う「窓」
 import { sfx } from './audio.js';
+import { openBook, closeBook, flip } from './hon.js';
 const $ = id => document.getElementById(id);
 let cur = null,
   held = false,
@@ -23,7 +24,8 @@ export const btn = (text, f, cls = '') => {
   b.addEventListener('click', f);
   return b;
 };
-// def: { title, cls, tab, tabs: [{ k, t, n(), draw(el) }], sub() }
+const box = () => document.querySelector('#win .wbox');
+// def: { book：本の 名まえ（ひらく 演出）, from：おした ボタン, title, cls, tab, tabs: [{ k, t, n(), draw(el) }], sub() }
 export function openWin(def) {
   const first = !cur;
   cur = def;
@@ -33,7 +35,7 @@ export function openWin(def) {
   drawWin();
   $('winBody').scrollTop = 0;
   if (first) {
-    sfx('page');
+    def.book ? openBook(def.book, box(), $(def.from)) : sfx('page');
     notify(true);
   }
 }
@@ -41,8 +43,8 @@ export function closeWin() {
   if (!cur) return;
   const c = cur;
   cur = null;
+  c.book ? closeBook(c.book, box(), $(c.from)) : sfx('page');
   $('win').hidden = true;
-  sfx('page');
   notify(false);
   c.close?.();
 }
@@ -57,8 +59,9 @@ export function drawWin() {
       const b = btn(
         '',
         () => {
+          if (d.book && d.tab !== t.k) flip(box(), d.tabs.findIndex(q => q.k === d.tab) < d.tabs.indexOf(t) ? 1 : -1);
+          else sfx('page');
           d.tab = t.k;
-          sfx('page');
           drawWin();
           $('winBody').scrollTop = 0;
         },

@@ -14,6 +14,7 @@ import { IMG } from './bag.js';
 import { later } from './timer.js';
 import { life, dayOf } from './store.js';
 
+import { openBook, closeBook, flip } from './hon.js';
 const $ = id => document.getElementById(id),
   KEY = 'natsu-diary';
 let P = {};
@@ -206,7 +207,7 @@ export function initDiary(play) {
   play.setOnLog(check);
   $('closeBtn').addEventListener('click', () => show(false));
   $('pgBack').addEventListener('click', () => {
-    sfx('page');
+    flip(note(), -1);
     $('pg').hidden = true;
   });
   for (const [id, d] of [
@@ -216,7 +217,7 @@ export function initDiary(play) {
     $(id).addEventListener('click', () => {
       const L = all().filter(e => P.pg[e.id]),
         i = L.indexOf(open);
-      sfx('page');
+      flip(note(), d);
       view(L[(i + d + L.length) % L.length]);
     });
   $('tabs').replaceChildren(
@@ -226,8 +227,8 @@ export function initDiary(play) {
       b.innerHTML = '<span></span><small></small>';
       b.firstChild.textContent = c.t;
       b.addEventListener('click', () => {
+        if (tab !== c.k) flip(note(), CH.findIndex(q => q.k === tab) < CH.indexOf(c) ? 1 : -1);
         tab = c.k;
-        sfx('page');
         render();
         $('page').scrollTop = 0;
       });
@@ -381,7 +382,7 @@ function render() {
         } else h.innerHTML = MARU;
         b.append(h);
         b.addEventListener('click', () => {
-          sfx('page');
+          flip(note());
           view(e);
         });
       }
@@ -407,7 +408,9 @@ function view(e) {
   $('pgr').scrollLeft = 0;
   $('pgMaru').innerHTML = MARU;
 }
+const note = () => document.querySelector('#book .note');
 export function show(v) {
+  if (!v && !$('book').hidden) closeBook('nikki', note(), $('bookBtn'));
   $('book').hidden = !v;
   $('pg').hidden = true;
   if (v) {
@@ -415,7 +418,7 @@ export function show(v) {
     store();
     count();
     render();
-    sfx('page');
+    openBook('nikki', note(), $('bookBtn'));
   }
   onSnap(v);
 }

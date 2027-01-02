@@ -1175,6 +1175,167 @@ svg {
   color: #2f5546;
 }
 
+/* 本：ひらく・とじる・めくる（js/hon.js） */
+.hon {
+  position: absolute;
+  z-index: 7;
+  pointer-events: none;
+  perspective: 1500px;
+}
+.hon-b {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+.hon-r,
+.hon-l {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 50%;
+}
+.hon-r {
+  background: linear-gradient(90deg, #cfc19a, var(--paper) 12%);
+  border-radius: 0 10px 10px 0;
+  box-shadow: 0 12px 34px #0008;
+}
+.hon-l {
+  transform-origin: 0 50%;
+  transform-style: preserve-3d;
+}
+.hon-l > *,
+.leaf > * {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  background:
+    repeating-linear-gradient(0deg, #0000 0 23px, #5a8a7426 23px 24px),
+    linear-gradient(90deg, #d8cba6, #fbf5e2 16%, #fdf9ec);
+  border-radius: 0 8px 8px 0;
+}
+.hon-l > .bk,
+.leaf > .bk {
+  transform: rotateY(180deg);
+}
+.hon .cov > .fr {
+  background: url(assets/cover_nikki.webp) center/100% 100%;
+}
+.hon .cov > .bk {
+  background: linear-gradient(270deg, #2f5546, #3d6b58 20%);
+}
+.hon.zukan .cov > .fr {
+  background-image: url(assets/cover_zukan.webp);
+}
+.hon.zukan .cov > .bk {
+  background: linear-gradient(270deg, #1b4462, #2f6a94 20%);
+}
+.hon.open .hon-b {
+  animation: hon-fly 0.98s both;
+}
+.hon.open .hon-l {
+  animation: hon-turn 0.42s cubic-bezier(0.45, 0.05, 0.4, 1) calc(0.33s + var(--i) * 0.085s) both;
+}
+.hon.shut .hon-b {
+  animation: hon-away 0.46s both;
+}
+.hon.shut .hon-l {
+  animation: hon-turn 0.24s ease-in calc((3 - var(--i)) * 0.03s) reverse both;
+}
+/* とじた 本は 右半分だけ なので、まん中に 見える ように ずらして おく */
+@keyframes hon-fly {
+  0% {
+    transform: translate(var(--fx), var(--fy)) scale(0.08) rotate(24deg);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  32% {
+    transform: translate(-25%, 0) scale(0.94) rotate(-2deg);
+    animation-timing-function: ease-in-out;
+  }
+  76% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 0;
+  }
+}
+@keyframes hon-away {
+  0% {
+    transform: none;
+  }
+  45% {
+    transform: translate(-25%, 0) scale(0.9);
+    animation-timing-function: ease-in;
+  }
+  100% {
+    transform: translate(var(--fx), var(--fy)) scale(0.06) rotate(20deg);
+    opacity: 0.6;
+  }
+}
+@keyframes hon-turn {
+  from {
+    transform: rotateY(0);
+  }
+  to {
+    transform: rotateY(-180deg);
+  }
+}
+.hon-in {
+  animation: hon-in 0.24s 0.72s both;
+}
+@keyframes hon-in {
+  from {
+    opacity: 0;
+  }
+}
+/* ひらいた 本の のど（まん中の かげ） */
+#book .note,
+.zukw .wbox {
+  perspective: 1500px;
+}
+#book .note::after,
+.zukw .wbox::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, #0000 46%, #5a4a2016 48.6%, #5a4a2048 50%, #5a4a2016 51.4%, #0000 54%);
+  z-index: 2;
+}
+.zukw .wbox {
+  position: relative;
+}
+/* 1まい めくる 紙 */
+.leaf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 50%;
+  z-index: 3;
+  pointer-events: none;
+  transform-origin: 0 50%;
+  transform-style: preserve-3d;
+  animation: hon-turn 0.44s cubic-bezier(0.4, 0.1, 0.4, 1) both;
+}
+.leaf.pv {
+  animation-direction: reverse;
+}
+.leaf > * {
+  animation: leaf 0.5s both;
+}
+@keyframes leaf {
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 /* 表紙 */
 #title {
   position: absolute;

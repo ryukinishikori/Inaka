@@ -88,6 +88,8 @@ export function openZukan(tab = 'bug', k = null) {
   openWin({
     title: '生きもの図鑑',
     cls: 'zukw',
+    book: 'zukan',
+    from: 'zukBtn',
     tab,
     sub: () => {
       const n = regN('bug') + regN('fish'),
