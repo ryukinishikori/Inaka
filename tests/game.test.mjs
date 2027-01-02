@@ -895,7 +895,8 @@ const miru = {
           }
           const kami = document.querySelectorAll('.kami i').length;
           P.cancelMode();
-          const back = L.every(n => n.pos.distanceTo(was.get(n.id)) < 0.01 && !n.ctrl);
+          // 歩いて いた 人は、あつまるまでに 1〜2歩 すすんで いる
+          const back = L.every(n => n.pos.distanceTo(was.get(n.id)) < 0.5 && !n.ctrl);
           return {
             n: L.length,
             d: [Math.min(...d), Math.max(...d)],
