@@ -1116,6 +1116,39 @@ const SFX = {
     hiss('highpass', 5200, 0.7, 0.12, 0.3, null, 0.02, 0.01);
   },
   slash: () => hiss('bandpass', 2200, 1.4, 0.3, 0.16, 6500, 0, 0.02),
+  // 小さな 犬：キャン！
+  kyan: () => {
+    const t = now(),
+      o = tone('sawtooth', 820, t, 0.11, 0.07, filter1(2600, master), 0.004);
+    o.frequency.linearRampToValueAtTime(1350, t + 0.03);
+    o.frequency.linearRampToValueAtTime(700, t + 0.1);
+  },
+  // ハリセン：パァン！
+  harisen: () => {
+    hiss('bandpass', 900, 0.9, 0.3, 0.12, 2400, 0, 0.03);
+    hiss('bandpass', 2100, 0.7, 1.1, 0.07, 900, 0.1);
+    hiss('highpass', 4200, 0.7, 0.35, 0.14, null, 0.1, 0.002);
+  },
+  // チェーンソー：ブイイン
+  chainsaw: () => {
+    const t = now();
+    for (const [f, v] of [
+      [92, 0.11],
+      [139, 0.07]
+    ]) {
+      const o = tone('sawtooth', f, t, 0.42, v, filter1(1700, master), 0.02);
+      o.frequency.linearRampToValueAtTime(f * 2.1, t + 0.16);
+      o.frequency.linearRampToValueAtTime(f * 1.5, t + 0.4);
+    }
+    hiss('bandpass', 3000, 2.2, 0.16, 0.34, 4200, 0, 0.03);
+  },
+  // 炎の 竜
+  ryuken: () => {
+    hiss('lowpass', 500, 1, 0.9, 0.5, 2600, 0, 0.06);
+    const o = tone('sawtooth', 130, now(), 0.6, 0.08, filter1(900, master), 0.04);
+    o.frequency.linearRampToValueAtTime(64, now() + 0.55);
+    hiss('bandpass', 2200, 1.4, 0.3, 0.16, 6500, 0, 0.02);
+  },
   gun: (k = 1) => {
     const o = tone('square', 1300 * k, now(), 0.12, 0.05, master, 0.001);
     o.frequency.exponentialRampToValueAtTime(320 * k, now() + 0.11);

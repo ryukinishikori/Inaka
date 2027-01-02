@@ -52,6 +52,9 @@ import { initChaos, updateChaos, resetChaos, bowSpots, weatherShow, wake as awak
 import { initSumu, updateSumu, nearestSumu } from './sumu.js';
 import { paper } from './shinbun.js';
 import { initIke, updateIke, ikeSpots, IKE_AT } from './ike.js';
+import { initKumi, updateKumi, kumiSpots, KUMI_AT } from './kumi.js';
+import { updateBuki } from './buki.js';
+import { updateHito } from './hito.js';
 import { initCircle, updateCircle, hasCircle, CIRCLE } from './circle.js';
 import { initMokei, updateMokei, mokeiSpots, MOKEI_AT } from './mokei.js';
 import { initGhost, updateGhost, redSpot, night as ghostNight } from './ghost.js';
@@ -120,6 +123,9 @@ export const FUN = {
   ike: 'ため池の 栓を ぬいた',
   sento: '池の 底の 銭湯へ 行った',
   ashiyu: 'かっぱの湯に 足を つけた',
+  kumi: '町はずれの 事務所に 入った',
+  buki: '組長から 武器を 買った',
+  ikatsui: 'いちばん いかつい 武器を 手に 入れた',
   ufo: '田んぼから 吸い上げられた',
   mokei: '町の 模型を つついた',
   niji: '虹の 上を 歩いた',
@@ -820,6 +826,7 @@ function spots() {
     redSpot,
     ...kimoSpots,
     ...ikeSpots(), // 池では、つりより 先に
+    ...kumiSpots(),
     /* 学校 */ G('run50', GR.x - 27, GR.z + 8, 2.6),
     G('pk', props.goalE - 12, GR.z, 2.6),
     G('daruma', SC.x + 16, SC.z - 8.6, 2.4),
@@ -1238,6 +1245,9 @@ const DOOR = {
     ike: () => IKE_AT,
     sento: () => IKE_AT,
     ashiyu: () => IKE_AT,
+    kumi: () => KUMI_AT,
+    buki: () => KUMI_AT,
+    ikatsui: () => KUMI_AT,
     ufo: () => (hasCircle() ? [CIRCLE.x, CIRCLE.z] : null),
     mokei: () => MOKEI_AT,
     wish: () => props.wish,
@@ -1459,6 +1469,7 @@ export function initPlay(s, camera) {
     stat: () => ({ bug: regN('bug') + regN('fish'), page: diary.count()[0] })
   };
   initIke(s, eye, odd);
+  initKumi(s, odd);
   initCircle(s, eye, odd);
   initMokei(s, eye, odd);
   initItazura(s, { toast, fun, later, hurt, buzz, got: gotHito, end: () => mode?.talk && setMode(null) });
@@ -1832,6 +1843,9 @@ export function updatePlay(dt, now, camera, h, active) {
   updateSumu(dt, $('app').classList.contains('film'));
   pause -= dt;
   updateIke(dt, !!mode || fading());
+  updateKumi(dt);
+  updateBuki();
+  updateHito(dt, scene);
   updateCircle(dt, !mode && !menuOn && busy <= 0 && !fading() && faintT <= 0);
   updateMokei(dt);
   updateItazura(dt, now, !mode && !on && !menuOn && !fading() && faintT <= 0);

@@ -28,6 +28,8 @@ import { openTown, devTown, townName } from './city.js';
 import { partyNow } from './party.js';
 import { moveIn } from './sumu.js';
 import { IKE_AT } from './ike.js';
+import { KUMI_AT } from './kumi.js';
+import { ORDER as BUKIS } from './buki.js';
 import { CIRCLE } from './circle.js';
 import { MOKEI_AT } from './mokei.js';
 let A = {};
@@ -468,6 +470,15 @@ function dev(root) {
         }
       ],
       ['つぎの 心霊現象', () => kimo.next()],
+      ['日向組（武器屋）へ', () => warp(...KUMI_AT, -Math.PI / 2)],
+      [
+        '武器を ぜんぶ もらう',
+        () => {
+          life.buki.have = BUKIS.slice(1);
+          saveLife();
+          say('武器 ぜんぶ', 'もちもの → 武器 で もちかえる。');
+        }
+      ],
       ['かき氷へ', () => warp(23.4, -16.3, Math.PI)],
       ['スイカ割りへ', () => warp(-118, -86, Math.PI)],
       ['村長選挙へ', () => warp(voteAt[0], voteAt[1] + 1.5, Math.PI)],

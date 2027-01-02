@@ -8,7 +8,7 @@ import { props } from './world.js';
 import { PLACE, POND, heightAt } from './terrain.js';
 import { sfx } from './audio.js';
 import { later } from './timer.js';
-const { home: HO, super: SU, conbini: CO, hall: HA, school: SC, gym: GY, station: ST, cars: CA } = PLACE,
+const { home: HO, super: SU, conbini: CO, hall: HA, school: SC, gym: GY, station: ST, cars: CA, kumi: KU } = PLACE,
   $ = id => document.getElementById(id);
 // out: 外のドアの前 [x, z, 出たときの向き, 広さ]
 export const ROOMS = {
@@ -20,7 +20,8 @@ export const ROOMS = {
   gym: { name: '体育館', out: [GY.x, GY.z + 16.8, 0, 2.8], enter: '体育館に はいる' },
   station: { name: '日向駅 待合室', out: [0, 0, N(), 2], enter: '駅舎に はいる' },
   cars: { name: 'ヒナタモータース', out: [CA.x + 8, CA.z + 9, 0, 3], enter: '車屋に はいる' },
-  sento: { name: 'かっぱの湯', out: [POND.x + 2.2, POND.z, 1.57, 0], enter: '' } // 池の 底の 階段から（js/ike.js）
+  sento: { name: 'かっぱの湯', out: [POND.x + 2.2, POND.z, 1.57, 0], enter: '' }, // 池の 底の 階段から（js/ike.js）
+  kumi: { name: '日向組 事務所', out: [KU.x + 3, KU.z, Math.PI / 2, 1.6], enter: '事務所に はいる' } // js/kumi.js
 };
 function N() {
   return Math.PI;
@@ -150,7 +151,7 @@ export const doorAt = p => {
   }
   for (const k in ROOMS) {
     const o = ROOMS[k].out;
-    if (o && Math.hypot(p.x - o[0], p.z - o[1]) < o[3]) return k;
+    if (o && ROOMS[k].d && Math.hypot(p.x - o[0], p.z - o[1]) < o[3]) return k;
   }
   return null;
 };

@@ -5,6 +5,7 @@ import { FISH } from './asobi.js';
 import { openWin, drawWin, closeWin, el, btn } from './win.js';
 import { sfx } from './audio.js';
 import { drawLook } from './osyare.js';
+import { BUKI, ORDER, owns, arm, equip } from './buki.js';
 export const IMG = k => `assets/zoo/${k}.webp`,
   MAX = 9,
   ROOM = 24;
@@ -145,6 +146,7 @@ export function openBag(tab = 'item', mode = null) {
       { k: 'item', t: 'たべもの', n: () => Object.values(bag.n).reduce((a, b) => a + b, 0), draw: items },
       { k: 'bug', t: '虫かご', n: () => `${bag.bugs.length}/${ROOM}`, draw: e => live(e, 'bug') },
       { k: 'fish', t: 'クーラー', n: () => `${bag.fish.length}/${ROOM}`, draw: e => live(e, 'fish') },
+      { k: 'buki', t: '武器', draw: wepons },
       { k: 'tool', t: 'どうぐ', draw: tools },
       { k: 'look', t: 'おしゃれ', draw: drawLook }
     ].filter(t => !mode || t.k === mode)
@@ -281,6 +283,33 @@ function live(root, kind) {
           : 'スーパーで 売れる。うちの 台所で 焼くことも できる。'
       )
     );
+}
+// 武器：もっている ものから えらぶ
+function wepons(root) {
+  const g = el('div', 'tools');
+  root.append(g);
+  for (const k of ORDER.filter(owns)) {
+    const q = BUKI[k],
+      now = arm() === q,
+      r = el('div', 'tool wep' + (now ? ' on' : '')),
+      t = el('div');
+    t.append(el('h3', '', q.n), el('p', '', q.d));
+    r.append(
+      t,
+      btn(
+        now ? 'もっている' : 'もつ',
+        () => {
+          if (now) return;
+          equip(k);
+          sfx('ok');
+          drawWin();
+        },
+        now ? 'off' : 'go'
+      )
+    );
+    g.append(r);
+  }
+  if (!life.buki.have.length) g.append(el('p', 'none', 'ほかの 武器は、町はずれの「日向組」で 買える。'));
 }
 function tools(root) {
   const g = el('div', 'tools');

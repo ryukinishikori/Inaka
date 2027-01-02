@@ -52,7 +52,8 @@ const P = PLACE,
     ['日向の滝', 176, FALL.z, 1],
     ['赤い橋', 180, -89, 1],
     ['南の 田んぼ', -14, 176, 1],
-    ['あやしい 林', KIMO.x, KIMO.z]
+    ['あやしい 林', KIMO.x, KIMO.z],
+    ['日向組（金物）', P.kumi.x, P.kumi.z]
   ];
 export const places = NAME;
 let pins = LS.get('natsu-pins', [])

@@ -63,6 +63,10 @@ export const life = {
       ([k, v]) => /^[a-zA-Z0-9]{2,12}$/.test(k) && Number.isFinite(v)
     )
   ), // きょう 遊んだ ミニゲームの 回数（くり返すと おこづかいが へる）
+  buki: (b => ({
+    have: [...new Set(list(b.have).filter(k => typeof k === 'string' && /^[a-z]{2,10}$/.test(k)))],
+    now: typeof b.now === 'string' ? b.now : 'bat'
+  }))(s.buki && typeof s.buki === 'object' ? s.buki : {}), // 組長の 店で 買った 武器
   ike: num(s.ike, 0, 0, 1e6), // 池の 栓を ぬいた 日
   saware: num(s.saware, 0, 0, 1e6), // 円盤に 吸い上げられた 回数
   yubi: num(s.yubi, 0, 0, 1e6), // 模型を つついた 回数

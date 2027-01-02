@@ -2036,6 +2036,80 @@ const itazura2 = {
       }
     ],
     [
+      '日向組で 武器を 買うと、手に もちかわり、はなれた 敵にも わざが とぶ。お金が たりないと 買えない',
+      async w => {
+        const r = await w.ev(async () => {
+          const A = await import('./js/assets.js'),
+            R = await import('./js/rooms.js'),
+            S = await import('./js/store.js'),
+            K = await import('./js/kumi.js'),
+            B = await import('./js/buki.js'),
+            C = await import('./js/combat.js'),
+            g = __game,
+            go = () => document.getElementById('go').textContent,
+            wait = async f => {
+              for (let i = 0; i < 200 && !f(); i++) {
+                run(0.1);
+                await new Promise(r => setTimeout(r, 50));
+              }
+            };
+          await wait(() => A.hasModel('kumi') && A.PEOPLE.kumicho);
+          const [x, , f] = R.ROOMS.kumi.out;
+          warp(x + 0.4, R.ROOMS.kumi.out[1], f + Math.PI);
+          run(0.5);
+          const a = go();
+          g.play.go();
+          await wait(() => R.room.key === 'kumi');
+          run(1);
+          S.life.yen = 5000;
+          const d = R.inRoom('kumi', 'desk');
+          g.player.pos.set(d.x, 0, d.z);
+          run(0.4);
+          const b = go();
+          g.play.go();
+          run(0.1);
+          const L = [...document.querySelectorAll('#card .list button')],
+            can = L.filter(q => !q.disabled).length,
+            n = L.length;
+          L[0].click();
+          run(4);
+          const c = [S.life.buki.now, S.life.yen, S.life.buki.have.length];
+          R.goOut();
+          await wait(() => !R.room.key);
+          run(1);
+          S.life.buki.have = B.ORDER.slice(1);
+          const E = g.events,
+            bad = [];
+          S.life.hp = 100;
+          E.god(true);
+          E.start('giant');
+          run(7.5, 1 / 12);
+          E.rush();
+          run(2, 1 / 15);
+          for (const k of B.ORDER.slice(1)) {
+            B.equip(k);
+            let hp = 0;
+            const sum = () => C.W.foes.reduce((s, q) => s + Math.max(0, q.hp), 0);
+            for (let i = 0; i < 12 && !hp; i++) {
+              const o = sum(),
+                l = C.W.foes.filter(q => q.st !== 'dead').length;
+              E.button()?.go();
+              run(0.5, 1 / 20);
+              if (sum() < o || C.W.foes.filter(q => q.st !== 'dead').length < l) hp = 1;
+            }
+            if (!hp) bad.push(k + ' が あたらない');
+            if (!g.player.bones.wep) bad.push(k + ' を もっていない');
+          }
+          E.dev('stop');
+          E.god(false);
+          B.equip('bat');
+          run(2);
+          return [a, b, n, can, ...c, bad];
+        });
+        assert.deepEqual(r, ['事務所に はいる', '武器を 見る', 10, 1, 'bokuto', 2000, 1, []]);
+      }
+    ],
+    [
       'ミステリーサークルの まん中に 立つと 吸い上げられ、もとの 場所に 帰る。はじめだけ 500円',
       async w => {
         const r = await w.ev(async () => {

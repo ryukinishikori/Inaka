@@ -971,7 +971,8 @@ export const PLACE = {
   grave: { x: W(250, 40)[0], z: W(250, 40)[1], w: 26, d: 15 },
   shrine: { x: W(365, 52)[0], z: -228, h: 16, r0: 19, r1: 42 },
   gas: { x: 18.5, z: 5.2 },
-  plaza: { x: W(480, 462)[0] + 14, z: W(530, 465)[1], w: 28, d: 17 }
+  plaza: { x: W(480, 462)[0] + 14, z: W(530, 465)[1], w: 28, d: 17 },
+  kumi: { x: -225.5, z: -3, w: 21, d: 25 } // 町はずれの「日向組」。門は 東むき
 };
 // 平らにする所：[x, z, 半幅, 半奥行き, 向き]
 /* ---------- 展望台の丘と、滝 ---------- */
@@ -1024,6 +1025,16 @@ ROADS.push(
     w: 1.9,
     kind: 'dirt',
     lone: 1 // 村の 人は 歩かない
+  },
+  {
+    name: '日向組へ',
+    pts: [
+      [-208.9, -3],
+      [-215.4, -3]
+    ],
+    w: 3,
+    kind: 'dirt',
+    lone: 1
   }
 );
 export const PADS = [
@@ -1043,6 +1054,7 @@ export const PADS = [
   [PLACE.gas.x, PLACE.gas.z, 12, 9.4],
   [PLACE.grave.x, PLACE.grave.z, 15, 9],
   [PLACE.plaza.x, PLACE.plaza.z, 15, 9],
+  [PLACE.kumi.x + 0.5, PLACE.kumi.z, 12.5, 14],
   ...BRIDGE.ends.map(([x, z]) => [x, z, 4, 4, BRIDGE.ry, BRIDGE.y - 0.08])
 ];
 // 横断歩道：[x, z, 道の向き(ry)]

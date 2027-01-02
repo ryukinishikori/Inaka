@@ -87,6 +87,14 @@ export function buildPlayer(scene) {
   B = player.bones = { rf: hand, net, rod, bat, gun, body };
   scene.add(body);
 }
+// 手に もつ 武器を かえる（m が ない ときは いつもの バット）
+export function setWep(m) {
+  if (B.wep) B.rf.remove(B.wep);
+  B.wep = m || null;
+  if (!m) return;
+  m.visible = false;
+  B.rf.add(m);
+}
 export function warpTo(x, z, face = 0, y) {
   const p = player.pos;
   p.set(x, y ?? surfaceAt(x, z, 90).y, z);
@@ -839,12 +847,30 @@ function animate(dt) {
         dt
       );
   }
+  // 走りながら 武器を ふる（上半身だけ）
+  const W = player.slash;
+  if (W) {
+    if ((W.t += dt) > W.T || A || !F) player.slash = null;
+    else {
+      const q = SW[W.s](W.t / W.T);
+      for (const k of ['lt', 'ls', 'rt', 'rs', 'y', 'py']) delete q[k];
+      g.set(q, 34, dt);
+    }
+  }
   const gun = A?.s === 'gun' || player.gunT > 0;
   if (player.gunT > 0) player.gunT -= dt;
   B.net.visible = net && !player.bike && !player.pose && !F && !player.car;
   B.rod.visible = player.hold === 'rod';
   B.rod.rotation.x = 1.35;
-  B.bat.visible = (F && !gun) || player.hold === 'bat';
+  const wep = B.wep,
+    out = (F && !gun) || player.hold === 'wep';
+  B.bat.visible = (out && !wep) || player.hold === 'bat';
+  if (wep) {
+    wep.visible = out && !(player.nage > 0);
+    if (player.nage > 0) player.nage -= dt;
+    wep.rotation.x = player.hold === 'wep' ? 1.45 : player.fly ? 0.3 : A || W ? 0.25 : (wep.userData.rest ?? 0.35);
+    wep.rotation.z = player.hold === 'wep' || A || W || player.fly ? 0 : wep.userData.lean || 0;
+  }
   B.gun.visible = F && gun;
   B.gun.rotation.x = 1.57 - (g.c.ru + g.c.rf) - g.c.tx;
   B.bat.rotation.x = player.fly ? 0.3 : A ? 0.25 : -0.5;

@@ -570,6 +570,7 @@ export function shoot(style, from, target, dmg = 0, o = {}) {
     s.T = T * 1.25;
     s.cv = V(rr(-1, 1), rr(0.5, 1.3), rr(-1, 1)).multiplyScalar(Math.min(12, d * 0.5));
   }
+  if (A.make) scene.add((s.m = A.make(s)));
   if (style === 'taru' || style === 'ofuda') {
     s.m = model(style);
     s.m.scale.setScalar(s.big * (style === 'taru' ? 1 : 1.8));
@@ -609,11 +610,12 @@ function updateShots(dt) {
     if (al && !s.m) {
       spark(p.x, p.y, p.z, 0, 0, 0, 0x58b4ff, 0.14, 0.2, 0);
     }
-    if (s.m) {
+    if (A.fly) A.fly(s, k, o);
+    else if (s.m) {
       s.m.position.copy(p);
       s.m.rotation.set(s.t * 9, s.t * 4, 0);
     }
-    if (al) {
+    if (al || A.fly) {
       /* みかたの 弾は ひかえめに */
     } else if (s.style === 'rocket' || s.style === 'missile') {
       for (let j = 0; j < 2; j++) {
@@ -669,7 +671,12 @@ function updateShots(dt) {
         0
       );
     }
-    if (!s.m && !['volt', 'laser', 'rail', 'light', 'water', 'smoke', 'salt', 'pulse'].includes(s.style) && n < 90) {
+    if (
+      !s.m &&
+      !A.fly &&
+      !['volt', 'laser', 'rail', 'light', 'water', 'smoke', 'salt', 'pulse'].includes(s.style) &&
+      n < 90
+    ) {
       const L = T1.copy(p).sub(o),
         l = L.length() || 0.01;
       Q.setFromUnitVectors(T0.set(0, 0, 1), L.divideScalar(l));
@@ -696,7 +703,8 @@ function impact(s, p) {
   if (al) {
     for (let i = 0; i < 4; i++) spark(p.x, p.y, p.z, rr(-4, 4), rr(-1, 5), rr(-4, 4), 0x80c8ff, rr(0.15, 0.3), 0.13, 6);
     if (A.aoe && Math.random() < 0.25) sfx('boom', 0.12);
-  } else if (A.aoe) {
+  } else if (A.hit) A.hit(s, p);
+  else if (A.aoe) {
     if (['rocket', 'missile', 'nade', 'taru'].includes(s.style)) {
       boomFx(p.x, p.y, p.z, 0.55 * z, A.c);
       if (Math.random() < 0.5) sfx('boom', 0.22 * z);

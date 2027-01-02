@@ -28,6 +28,7 @@ import {
   wave,
   strikeAt,
   line,
+  volt,
   arc,
   explode,
   boomFx,
@@ -57,6 +58,7 @@ import {
   foeName
 } from './battle.js';
 import { quick } from './bag.js';
+import { arm } from './buki.js';
 import { opt, lv, buzz } from './options.js';
 import { omen } from './omen.js';
 import { once, knows } from './learn.js';
@@ -1751,7 +1753,7 @@ function dash(f) {
     },
     done: () => {
       const m = f.mid();
-      if (f.st !== 'dead') f.hurt(26 * mul(), { by: 'me', x: p0.x, z: p0.z, up: 7, push: 5 });
+      if (f.st !== 'dead') f.hurt(26 * mul() * (arm().k || 1), { by: 'me', x: p0.x, z: p0.z, up: 7, push: 5 });
       sfx('bighit');
       pace.hit(0.06);
       boomFx(m.x, m.y, m.z, 0.6, 0xffe0a0);
@@ -1769,6 +1771,8 @@ function dash(f) {
     }
   };
 }
+// 武器が 長いほど、遠くから なぐれる
+const reach = () => 4.2 + (arm().R || 0) * 0.7;
 function attack() {
   if (film || !here || player.stun > 0 || player.dodge > 0) return;
   if (ride) {
@@ -1795,13 +1799,14 @@ function attack() {
       return;
     }
   }
-  const f = nearFoe(p, 4.2, f => f.y + f.h + f.lift - p.y < 3.4);
+  const f = nearFoe(p, reach(), f => f.y + f.h + f.lift - p.y < 3.4),
+    U = arm();
   if (f) {
     // バット：1・2・3（まわりに 多いと 回転）
     if (clock - stepT > 0.9) step = 0;
     const many = W.foes.filter(q => q.st !== 'dead' && q.dist(p) < 3.6 + q.r).length > 2,
       s = step === 2 ? (many ? 'spin' : 'c') : step ? 'b' : 'a',
-      T = { a: 0.28, b: 0.28, c: 0.46, spin: 0.5 }[s];
+      T = { a: 0.28, b: 0.28, c: 0.46, spin: 0.5 }[s] * (U.slow || 1);
     step = (step + 1) % 3;
     stepT = clock + T;
     acd = T * 0.92;
@@ -1809,18 +1814,19 @@ function attack() {
       a = Math.atan2(f.x - p.x, f.z - p.z);
     player.face = a;
     player.atk = { s, t: 0, T };
-    const go = clamp((d - f.r - 1) * 11, 0, 30);
+    const go = clamp((d - f.r - 1 - (U.R || 0) * 0.6) * 11, 0, 30);
     player.kb = [Math.sin(a) * go, Math.cos(a) * go];
-    sfx('swish');
-    after(T * (s === 'c' ? 0.5 : 0.38), () => hitArea(s));
-    if (s === 'spin') after(T * 0.75, () => hitArea('spin'));
+    sfx(...(U.se || ['swish']));
+    const t0 = T * (s === 'c' ? 0.5 : 0.38);
+    for (let i = 0; i < (U.hits || 1); i++) after(t0 + i * 0.08, () => hitArea(s, U));
+    if (s === 'spin') after(T * 0.75, () => hitArea('spin', U));
     return;
   }
   const e = sight(),
     t = ev.crisis && bossAim();
   if (!e && !t) {
     const q = mob?.pick?.(p.x, p.z, cam.yaw + Math.PI);
-    if (q) hordeShot(q);
+    if (q) hordeShot(q, U);
     else acd = 0.2;
     return;
   }
@@ -1829,6 +1835,7 @@ function attack() {
     a = Math.atan2(q.x - p.x, q.z - p.z),
     st_ = K.me.style === 'hook' ? 'rocket' : K.me.style;
   if (player.speed < 1 || Math.abs(wrap(a - player.face)) > 1.7) player.face = a;
+  if (U.far) return waza(U, b ? bossAim : e, b ? null : e);
   player.aimA = a;
   player.gunT = 0.32;
   acd = N[5];
@@ -1863,11 +1870,77 @@ function attack() {
   for (let i = 0; i < 4; i++)
     spark(h.x, h.y, h.z, rr(-1, 1) + Math.sin(a) * 3, rr(0, 2), rr(-1, 1) + Math.cos(a) * 3, STY[st_].c, 0.16, 0.2);
 }
-function hordeShot(q) {
+// 買った 武器を ふって、わざを とばす
+let swN = 0;
+function waza(U, target, e, done) {
+  const p = player.pos,
+    from = V(p.x, p.y, p.z);
+  if (U.slow > 1.2) player.face = e || !target ? player.face : Math.atan2(target().x - p.x, target().z - p.z);
+  player.slash = { s: swN++ % 2 ? 'b' : 'a', t: 0, T: 0.3 * (U.slow || 1) };
+  acd = N[5] * (U.slow || 1);
+  sfx(...U.se);
+  after(0.09, () => {
+    if (e?.st === 'dead') return;
+    const h = V(p.x + Math.sin(player.face) * 0.9, p.y + 1, p.z + Math.cos(player.face) * 0.9),
+      D = N[4] * U.fk * mul();
+    arc(p.x, p.y + 1, p.z, player.face, 1.5 + U.R * 0.5, U.c, swN % 2 ? 0.3 : -0.3);
+    if (U.nage) player.nage = 0.34;
+    shoot(U.far, h, target, 0, {
+      big: e ? 1.25 : 1.6,
+      done: at => {
+        if (done) return done();
+        if (!e) return bossHurt(D, true);
+        const o = { by: 'me', gun: 1, x: from.x, z: from.z, push: 3 * (U.push || 1), up: U.push > 2 ? 8 : 0 };
+        if (e.st !== 'dead') e.hurt(D, o);
+        // まわりと、うしろの 敵も
+        const a = Math.atan2(e.x - from.x, e.z - from.z);
+        for (const f of W.foes) {
+          if (f === e || f.st === 'dead') continue;
+          const near = U.aoe && Math.hypot(f.x - at.x, f.z - at.z) < U.aoe + f.r,
+            d = f.dist(from),
+            line_ =
+              U.pierce &&
+              d < 30 &&
+              Math.abs(Math.sin(wrap(Math.atan2(f.x - from.x, f.z - from.z) - a)) * d) < 1.6 + f.r;
+          if (near || (line_ && Math.abs(wrap(Math.atan2(f.x - from.x, f.z - from.z) - a)) < 1)) f.hurt(D * 0.7, o);
+        }
+      }
+    });
+  });
+}
+function hordeShot(q, U) {
   const p = player.pos,
     g = mob.at(q),
     s = K.me.style;
   player.face = player.aimA = Math.atan2(g.x - p.x, g.z - p.z);
+  if (U?.far) {
+    waza(
+      U,
+      () => (q.st === 'come' ? mob.at(q) : g),
+      null,
+      () => {
+        // 広い わざは、となりの 敵も まきこむ
+        const c = q.st === 'come' ? mob.at(q) : g,
+          L = [q];
+        if (U.aoe)
+          for (const o of mob.alive()) {
+            if (L.length > U.aoe) break;
+            if (o === q || o.st !== 'come') continue;
+            const m = mob.at(o);
+            if (Math.hypot(m.x - c.x, m.z - c.z) < U.aoe * 1.6) L.push(o);
+          }
+        for (const o of L) {
+          if (o.st !== 'come' || !mob) continue;
+          mob.hit(o);
+          combo();
+          power_(0.004);
+          ev.vill = Math.min(100, ev.vill + 0.12);
+        }
+      }
+    );
+    acd *= 1.3;
+    return;
+  }
   player.gunT = 0.32;
   acd = N[5] * 1.3;
   const h = player.bones.rf.getWorldPosition(V(0, 0, 0));
@@ -1884,28 +1957,30 @@ function hordeShot(q) {
     }
   });
 }
-function hitArea(s) {
+function hitArea(s, U = arm()) {
   if (!player.atk && s !== 'spin' && s !== 'c') {
     /* つぎの動きに うつっても 当てる */
   }
   const p = player.pos,
-    R = s === 'spin' ? 3.5 : s === 'c' ? 3 : 2.7;
+    R = (s === 'spin' ? 3.5 : s === 'c' ? 3 : 2.7) + (U.R || 0),
+    last = s === 'c' || s === 'spin';
   let n = 0;
   for (const f of W.foes) {
     if (f.st === 'dead' || f.dist(p) > R + f.r || f.y + f.h + f.lift - p.y > 3.4) continue;
     if (s !== 'spin' && Math.abs(wrap(Math.atan2(f.x - p.x, f.z - p.z) - player.face)) > 1.25) continue;
     n++;
-    f.hurt({ a: 15, b: 15, c: 34, spin: 17 }[s] * mul(), {
+    f.hurt({ a: 15, b: 15, c: 34, spin: 17 }[s] * mul() * (U.k || 1), {
       by: 'me',
       x: p.x,
       z: p.z,
-      up: s === 'c' ? 9 : 0,
-      push: s === 'c' ? 11 : s === 'spin' ? 8 : 3,
+      up: s === 'c' ? 9 : U.push > 3 ? 7 : 0,
+      push: (s === 'c' ? 11 : s === 'spin' ? 8 : 3) * (U.push || 1),
       crit: s === 'c' && Math.random() < 0.3
     });
     const m = f.mid();
     for (let i = 0; i < 7; i++)
-      spark(m.x, m.y, m.z, rr(-6, 6), rr(-1, 7), rr(-6, 6), i % 2 ? 0xffffff : 0xffd060, rr(0.15, 0.4), 0.2, 7);
+      spark(m.x, m.y, m.z, rr(-6, 6), rr(-1, 7), rr(-6, 6), i % 2 ? 0xffffff : U.c || 0xffd060, rr(0.15, 0.4), 0.2, 7);
+    if (U.bolt) volt(V(p.x, p.y + 1.4, p.z), m, 0.08);
   }
   arc(
     p.x,
@@ -1913,9 +1988,31 @@ function hitArea(s) {
     p.z,
     player.face,
     R * 0.85,
-    buff > 0 ? 0x80e8ff : 0xfff0c0,
+    buff > 0 ? 0x80e8ff : U.c || 0xfff0c0,
     s === 'b' ? -0.3 : 0.3
   );
+  if (U.R > 1) arc(p.x, p.y + 1.3, p.z, player.face, R * 0.55, U.c, s === 'b' ? -0.4 : 0.4);
+  if (U.fire)
+    for (let i = 0; i < 26; i++) {
+      const a = player.face + rr(-1.2, 1.2),
+        r = rr(0.5, 1) * R;
+      spark(
+        p.x + Math.sin(a) * r,
+        p.y + rr(0.4, 1.6),
+        p.z + Math.cos(a) * r,
+        Math.sin(a) * 3,
+        rr(1, 5),
+        Math.cos(a) * 3,
+        [0xff5018, 0xff9030, 0xffe080][i % 3],
+        rr(0.25, 0.6),
+        rr(0.3, 0.6),
+        -2
+      );
+    }
+  if (U.quake && last) {
+    boomFx(p.x + Math.sin(player.face) * R * 0.5, p.y + 0.3, p.z + Math.cos(player.face) * R * 0.5, 1.3 * U.quake, U.c);
+    quake(0.4 * U.quake);
+  }
   if (s === 'spin') arc(p.x, p.y + 1, p.z, player.face + Math.PI, R * 0.85, 0xfff0c0);
   if (n) {
     sfx(s === 'c' ? 'bighit' : 'hit');
@@ -2682,7 +2779,7 @@ export function button() {
       ? 'たたけ！'
       : player.air && p.y - gy(p.x, p.z) > 0.8 && pickAir()
         ? 'つっこむ'
-        : nearFoe(p, 4.2, f => f.y + f.h + f.lift - p.y < 3.4)
+        : nearFoe(p, reach(), f => f.y + f.h + f.lift - p.y < 3.4)
           ? 'なぐる'
           : 'うつ';
   return {

@@ -286,17 +286,25 @@ function person(n) {
     }
   ];
 }
+// あとから 読む 人（日向組・海の家・おとうさん）
+export const LATE = ['kumicho', 'waka', 'sita', 'papa', 'nagi'];
 // あそびはじめてから 読む もの：虫の 立体（読みおわるまで 虫は 出ない）と、さいごの 襲来
 export const loadLate = () =>
   Promise.all(
-    [[get('mushi'), putModel], [get('models12'), putModel], person('raibo'), [get('models13'), putModel]].map(
-      ([load, use]) =>
-        load()
-          .catch(() => load('?r=2'))
-          .then(use)
-          .catch(() => {
-            /* 読めなくても、ほかの ことは 遊べる */
-          })
+    [
+      [get('mushi'), putModel],
+      [get('models12'), putModel],
+      person('raibo'),
+      [get('models13'), putModel],
+      [get('models14'), putModel],
+      ...LATE.map(person)
+    ].map(([load, use]) =>
+      load()
+        .catch(() => load('?r=2'))
+        .then(use)
+        .catch(() => {
+          /* 読めなくても、ほかの ことは 遊べる */
+        })
     )
   );
 export const hasModel = n => !!GEO[n];

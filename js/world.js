@@ -455,7 +455,8 @@ const LOTS = [
   ['asphalt', -52, 29, 30, 13],
   ['sand', PZ.x, PZ.z, PZ.w, PZ.d],
   ['sand', GV.x, GV.z, GV.w, GV.d],
-  ['asphalt', 30, -22, 40, 12]
+  ['asphalt', 30, -22, 40, 12],
+  ['sand', PLACE.kumi.x, PLACE.kumi.z, 20.6, 24.6]
 ];
 const inLot = (x, z, e) =>
   LOTS.some(([, a, b, w, d, r = 0]) => {
@@ -2193,6 +2194,7 @@ function nature() {
     bush = [];
   keepOut.push(
     [-214, -150, 5.5],
+    [PLACE.kumi.x, PLACE.kumi.z, 17],
     [14, 186, 2],
     [PK.x + 9, PK.z, 5],
     [PK.x - 18, PK.z - 6, 4],
