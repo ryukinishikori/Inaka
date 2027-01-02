@@ -1287,10 +1287,11 @@ const village = {
       }
     ],
     [
-      '戦う 場所は 8しゅるい みんな ちがう。車には 席と 運転手が ある',
+      '戦う 場所は 8しゅるい みんな ちがう（雷母は 校庭）。車には 席と 運転手が ある',
       async w => {
         const r = await w.ev(async () => {
-          const F = Object.values(__game.events.debug.FIELD),
+          const { raibo, ...O } = __game.events.debug.FIELD,
+            F = Object.values(O),
             A = await import('./js/assets.js'),
             { SEAT } = await import('./js/player.js');
           let near = 1e9;

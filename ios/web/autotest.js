@@ -103,8 +103,9 @@
   await shot('raid');
   g.events.dev('stop');
   await wait(1500);
-  g.life.yen = 4321;
   g.life.day = 3;
+  await wait(1500); // 日が かわると 町の 収入が 入るので、そのあとで お金を きめる
+  g.life.yen = 4321;
   g.time.set(14);
   g.player.pos.set(-12, g.S(-12, 27), 27);
   saveLife();
