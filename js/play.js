@@ -492,7 +492,15 @@ function grill() {
     }
   ];
 }
-export const PRICE = { keitora: 1200, keicar: 1800, van: 2600, sedan: 3500, tractor: 4000, sports: 8000, bus: 12000 };
+export const PRICE = {
+  keitora: 28000,
+  keicar: 45000,
+  van: 78000,
+  sedan: 120000,
+  tractor: 150000,
+  sports: 480000,
+  bus: 780000
+};
 const carShop = () =>
   menu(
     'ヒナタモータース',
@@ -783,8 +791,8 @@ const G = (id, x, z, r = 2, k = null, y) => ({
     y,
     k,
     ok: at(x, z, r, k),
-    label: GAMES[id].name,
-    go: () => startGame(id)
+    label: () => (GAMES[id].sold?.() ? 'きょうは 売り切れ' : GAMES[id].name),
+    go: () => (GAMES[id].sold?.() ? GAMES[id].none() : startGame(id))
   }),
   D = (x, z, r, label, go, k = null, icon) => ({ x, z, k, icon, ok: at(x, z, r, k), label, go });
 function spots() {

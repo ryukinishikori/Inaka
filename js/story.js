@@ -1,4 +1,4 @@
-// ものがたり：襲来を 1つ こえるたびに、お母さんの いかりが 1つ ふえる。8つ こえると、さいごの「雷母」が 来る
+// ものがたり：襲来を 1つ こえるたびに、夕方の うちの 場面が 1つ。8つ こえると、さいごの 1つ（だれが 来るかは、来るまで ひみつ）
 import * as THREE from './three.js';
 import { player } from './player.js';
 import { lend } from './cast.js';
@@ -12,60 +12,52 @@ import { time, mood } from './daynight.js';
 import { spark } from './fx.js';
 import { sfx, jingle } from './audio.js';
 
-const FLAME =
-  '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.6 1.8c.9 3.4-.6 5-2.4 6.9C8.300 10.700 6 13 6 16.200 6 19.900 8.700 22.400 12 22.400s6-2.500 6-6.200c0-2.700-1.300-4.700-2.600-6.300-.2 1.400-.7 2.300-1.700 2.900.6-3.900.5-8.100-1.100-11z"/></svg>';
 const $ = id => document.getElementById(id),
   V = (x, y, z) => new THREE.Vector3(x, y, z),
   rr = (a, b) => a + Math.random() * (b - a),
   LAST = ORDER.length, // 9 = 雷母
   PRIZE = 20000;
 // [はじめの ひとこと, お母さん, ぼく, お母さんの ポーズ, ぼくの ポーズ]
+// お母さんは いつも どおり。さいごに 何が 来るかは、ここでは 匂わせない
 const TALE = [
-  ['巨人は、山へ 帰っていった。', 'おかえり。……ところで、宿題は？', 'あとで やる。', 'idle', 'idle'],
+  ['巨人は、山へ 帰っていった。', 'おかえり。手、あらってきなさい。', '……お母さん、さっき 巨人がね。', 'idle', 'idle'],
+  ['宇宙人は、空へ 帰っていった。', '円盤？　せんたく物に 影が できて こまったわ。', '……そこ？', 'idle', 'idle'],
+  ['怪獣は、山に もどった。', 'ヘドロの くつは、外で ぬいでね。', 'はーい。', 'idle', 'bow'],
   [
-    '宇宙人は、空へ 帰っていった。',
-    '宇宙人が 来ても、宿題は なくならないのよ。',
-    '電波が わるくて、よく 聞こえない。',
+    'おばけの 行列は、朝日に きえた。',
+    'お客さん、おおかったわね。麦茶 20ぱい 出したわ。',
+    '……飲んだの？',
     'idle',
     'idle'
   ],
-  ['怪獣は、山に もどった。', 'プリントが 怪獣に ふまれた？　……ぜんぶ？', '……ほんとだよ。', 'fold', 'bow'],
-  ['おばけの 行列は、朝日に きえた。', 'おばけより こわいもの、知ってる？', '知らない。', 'fold', 'idle'],
-  ['大ダコは、たこ焼きに なった。', '自由研究の タコ、食べちゃったの？', 'おいしかった。', 'fold', 'cheer'],
+  [
+    '大ダコは、たこ焼きに なった。',
+    'ばんごはん、たこめしと たこさしと たこの からあげ。',
+    'やったー！',
+    'idle',
+    'cheer'
+  ],
   [
     '天の川は、空に もどった。',
-    'たんざくに「宿題が なくなりますように」って 書いたの、だれ？',
-    '……ひこぼし。',
-    'fold',
+    'ふたりとも、なかよくすれば いいのにねえ。',
+    'お父さん、いつ 帰ってくるの？',
+    'idle',
     'sky'
   ],
   [
     'スイカは、みんなの おなかに 入った。',
-    'スイカの たねを かぞえる ひまが あるなら、計算ドリル。',
-    '…………。',
-    'fold',
-    'bow'
+    'となりの 銀河に 出張中よ。スイカ、送っといたわ。',
+    'となりの…… 銀河？',
+    'idle',
+    'idle'
   ],
-  [
-    '竜は、雲に もどった。',
-    'ふふ。……ふふふふ。あしたが、たのしみね。',
-    '（お母さんの かみの毛が、さか立って いる……）',
-    'fold',
-    'ears'
-  ]
+  ['竜は、雲に もどった。', 'これで ぜんぶね。よく がんばりました。', 'やっと 平和な 夏休みだ！', 'idle', 'cheer']
 ];
 let A;
 // いま なん章まで おわったか（順番に こえた 数）
 export const chapter = () => {
   const n = ORDER.findIndex(k => !A.done(k));
   return n < 0 ? LAST : n;
-};
-// いかりの 炎：n こ ついた 絵
-const meter = (n, pop) => {
-  const b = $('ikari');
-  b.hidden = !n;
-  if (n)
-    b.innerHTML = `<small>お母さんの いかり</small><div>${Array.from({ length: TALE.length }, (_, i) => `<i class="${i < n ? 'on' : ''}${pop && i === n - 1 ? ' new' : ''}">${FLAME}</i>`).join('')}</div>`;
 };
 const X = PLACE.home.x + 1.4,
   Z = PLACE.home.z + 7.6,
@@ -84,7 +76,7 @@ function set(pose) {
 }
 const mom = () => V(X, at(X, Z) + 1.3, Z),
   boy = () => V(player.pos.x, player.pos.y + 1.02, player.pos.z);
-// お母さんの まわりの 静電気。章が すすむほど 強い
+// お母さんの まわりの 静電気（おわりの 場面だけ）
 function buzz(n, dt) {
   if (Math.random() > dt * n * 5) return;
   const m = mom();
@@ -111,12 +103,9 @@ function scene(n) {
     after: h,
     set() {
       m = set(mp);
-      meter(n - 1);
     },
     clean() {
       m?.back();
-      meter(0);
-      mood.flash = 0;
     },
     done: () => A.end(),
     shots: [
@@ -124,7 +113,6 @@ function scene(n) {
         sec: 3.6,
         fov: 46,
         text: a,
-        tick: dt => buzz(n, dt),
         from: k => V(X + 6.5 - k, at(X, Z) + 2.3, Z + 10.5 - k * 1.4),
         to: () => V(X, at(X, Z) + 1.5, Z + 0.8)
       },
@@ -132,17 +120,11 @@ function scene(n) {
         sec: 4.6,
         fov: 34,
         text: `おかあさん「${b}」`,
-        tick: dt => buzz(n * 1.5, dt),
         start() {
           sfx('blip', 1.18);
-          meter(n, 1);
-          if (n > 2) {
-            sfx('thunder');
-            mood.flash = 0.3 + n * 0.08;
-          }
           who.mom.talkT = 2.5;
         },
-        from: k => V(X + 0.95 - k * 0.2, at(X, Z) + 1.42, Z + 2.5 - k * (0.3 + n * 0.06)),
+        from: k => V(X + 0.95 - k * 0.2, at(X, Z) + 1.42, Z + 2.5 - k * 0.36),
         to: mom
       },
       {

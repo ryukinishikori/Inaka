@@ -59,7 +59,9 @@ const MIND = {
   ];
 const T7 = () => {
   const q = events.plan?.().find(e => !e.done);
-  return q ? `（きょうの ${q.t}、${q.K.name}が 来るって ほんとかな）` : '（きょうは もう なにも 来ないと いいな）';
+  return q && q.k !== 'raibo'
+    ? `（きょうの ${q.t}、${q.K.name}が 来るって ほんとかな）`
+    : '（きょうは もう なにも 来ないと いいな）';
 };
 const line = (n, i) => {
   const L = MIND[n.id] || ETC;
@@ -75,14 +77,14 @@ let on = false,
 /* ---------- お宝：光の 柱が 立つ。ほると お金に なる ---------- */
 const FIND = [
   ['昭和の 500円札', 500],
-  ['じいちゃんの へそくり', 1800],
-  ['小判', 3000],
+  ['じいちゃんの へそくり', 900],
+  ['小判', 1500],
   ['なくした 自転車の カギと 小ぜに', 180],
-  ['アンモナイト（たぶん）', 1200],
-  ['宇宙人の 落とし物', 1500],
-  ['土器の かけら', 900],
-  ['10年前の タイムカプセル', 700],
-  ['金の カエル', 2600],
+  ['アンモナイト（たぶん）', 600],
+  ['宇宙人の 落とし物', 700],
+  ['土器の かけら', 400],
+  ['10年前の タイムカプセル', 350],
+  ['金の カエル', 1300],
   ['ビンの ふた 99こ', 99]
 ];
 let pool = [],
@@ -113,7 +115,7 @@ function build() {
   });
   const X = new THREE.BoxGeometry(1.5, 0.04, 0.3),
     xm = new THREE.MeshBasicMaterial({ color: 0xffe27a, fog: false });
-  pool = Array.from({ length: 6 }, () => {
+  pool = Array.from({ length: 3 }, () => {
     const o = new THREE.Group(),
       a = new THREE.Mesh(pillarG, pillarM),
       b = new THREE.Mesh(X, xm),
@@ -130,9 +132,9 @@ function build() {
 function hideTreasure() {
   const p = player.pos;
   spots.length = 0;
-  for (let i = 0, k = 0; i < 400 && k < 6; i++) {
+  for (let i = 0, k = 0; i < 400 && k < 3; i++) {
     const a = rr(0, 6.28),
-      r = 14 + k * 17 + rr(0, 14),
+      r = 16 + k * 26 + rr(0, 16),
       x = p.x + Math.sin(a) * r,
       z = p.z + Math.cos(a) * r,
       h = heightAt(x, z),

@@ -81,7 +81,7 @@ const TEASE = {
   tanabata: '天の川が やけに 近い夜',
   suika: '空に スイカが 見えた日',
   ryu: '雲が 竜に 見えた日',
-  raibo: '宿題を やらなかった日'
+  raibo: 'やっと 平和に なった日'
 };
 let CH = [],
   open = null,

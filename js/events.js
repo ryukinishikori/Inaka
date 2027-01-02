@@ -593,7 +593,7 @@ export function start(kind) {
     });
   sfx('omen');
   const no = ORDER.indexOf(kind) + 1;
-  toast(api.done(kind) ? '' : kind === 'raibo' ? '最終章　雷母' : `第${no}章　${K.name}`, K.omen, 4);
+  toast(api.done(kind) ? '' : kind === 'raibo' ? '最終章' : `第${no}章　${K.name}`, K.omen, 4);
   for (const n of npcs) {
     n.path = [];
     n.then = null;

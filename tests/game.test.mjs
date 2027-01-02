@@ -372,6 +372,36 @@ const money = {
       }
     ],
     [
+      'かき氷は 1日 1ぱい。同じ ミニゲームを くり返すと おこづかいが へる',
+      async w => {
+        const r = await w.ev(async () => {
+          const g = __game,
+            P = g.play,
+            { GAMES } = await import('./js/games.js'),
+            one = id => {
+              P.cancelMode();
+              run(0.3);
+              P.startGame(id);
+              tapCard();
+              run(4);
+              P.inGame().finish(99);
+              const y = g.life.yen;
+              for (let i = 0; i < 60 && P.inGame()?.st !== 'result'; i++) run(0.4);
+              const b = [...document.querySelectorAll('#cardIn .cbtn button')].map(e => e.textContent);
+              P.cancelMode();
+              return [g.life.yen - y, b.length];
+            };
+          const kaki = [GAMES.kaki.sold(), one('kaki')[1], GAMES.kaki.sold()];
+          g.life.day++;
+          kaki.push(GAMES.kaki.sold());
+          const pk = [one('pk'), one('pk'), one('pk'), one('pk')].map(q => q[0]);
+          return { kaki, pk };
+        });
+        assert.deepEqual(r.kaki, [false, 1, true, false]);
+        assert.ok(r.pk[0] > r.pk[1] && r.pk[1] > r.pk[2] && r.pk[2] > r.pk[3] && r.pk[3] > 0, r.pk.join(' '));
+      }
+    ],
+    [
       '強盗で つかまると 罰金',
       async w => {
         const [from, to] = await w.ev(async () => {
@@ -1455,7 +1485,7 @@ const half = Number(process.env.RAIDS) || (process.env.CI ? 2 : KINDS.length), /
     tests: kinds.slice(i * 2, i * 2 + 2).flatMap(raid)
   }));
 
-// ものがたり：巨人から 順に 来て、1つ こえるたびに お母さんの 場面。8つ こえると 雷母、おわりの 場面
+// ものがたり：巨人から 順に 来て、1つ こえるたびに 夕方の 場面。8つ こえると 雷母、おわりの 場面
 const story = {
   name: 'ものがたり',
   save: { ...KNOW, 'natsu-q': 0 },
@@ -1477,11 +1507,11 @@ const story = {
           run(0.3);
           await wait(900); // 画面が 暗く なって から 場面が かわる
           run(4.5);
-          out.push(cap(), g.who.mom.pos.x < 900, document.querySelectorAll('#ikari .on').length);
+          out.push(cap(), g.who.mom.pos.x < 900);
           run(9);
           await wait(900);
           run(1);
-          out.push(cap(), g.who.mom.pos.x > 900, g.life.tale, document.getElementById('ikari').hidden, g.player.lock);
+          out.push(cap(), g.who.mom.pos.x > 900, g.life.tale, g.player.lock);
           return out;
         });
         assert.deepEqual(r, [
@@ -1489,13 +1519,11 @@ const story = {
           '',
           0,
           'alien',
-          'おかあさん「おかえり。……ところで、宿題は？」',
+          'おかあさん「おかえり。手、あらってきなさい。」',
           true,
-          1,
           '',
           true,
           1,
-          true,
           false
         ]);
       }

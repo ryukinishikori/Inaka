@@ -57,6 +57,12 @@ export const life = {
       ([k, v]) => /^[a-z]{2,10}$/.test(k) && Number.isFinite(v)
     )
   ), // 負けて 町に 住みついた 相手（負けた 日）
+  kaki: num(s.kaki, 0, 0, 1e6), // かき氷を 食べた 日（1日 1ぱいで 売り切れ）
+  plays: Object.fromEntries(
+    Object.entries(s.plays && typeof s.plays === 'object' && !Array.isArray(s.plays) ? s.plays : {}).filter(
+      ([k, v]) => /^[a-zA-Z0-9]{2,12}$/.test(k) && Number.isFinite(v)
+    )
+  ), // きょう 遊んだ ミニゲームの 回数（くり返すと おこづかいが へる）
   ike: num(s.ike, 0, 0, 1e6), // 池の 栓を ぬいた 日
   saware: num(s.saware, 0, 0, 1e6), // 円盤に 吸い上げられた 回数
   yubi: num(s.yubi, 0, 0, 1e6), // 模型を つついた 回数
@@ -129,6 +135,12 @@ export const wrong = (k, who) => {
   if (k === 'hosi' || k === 'pin') life.futtobi++;
   life.warui++;
   saveLife();
+};
+// 同じ ゲームを 1日に なんども やると、おこづかいは 1ばい→半分→1/4→1わり
+export const again = id => {
+  if (life.plays.day !== life.day) life.plays = { day: life.day };
+  const n = (life.plays[id] = (life.plays[id] || 0) + 1);
+  return [1, 0.5, 0.25][n - 1] ?? 0.1;
 };
 // 起きて 遊んでいる 時間を かぞえる
 export const work = dt => {

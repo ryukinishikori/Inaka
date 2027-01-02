@@ -4,7 +4,7 @@ import { model } from './assets.js';
 import { player, cam, warpTo } from './player.js';
 import { surfaceAt } from './physics.js';
 import { sfx } from './audio.js';
-import { earn, pace } from './store.js';
+import { earn, pace, again } from './store.js';
 import { who } from './villagers.js';
 import { ICON } from './ui.js';
 import { ges } from './gesture.js';
@@ -70,7 +70,9 @@ export class Game {
       : this.st === 'card'
         ? 'はじめる'
         : this.st === 'result'
-          ? 'もういちど'
+          ? d.sold?.()
+            ? 'おわる'
+            : 'もういちど'
           : '';
   }
 
@@ -91,6 +93,7 @@ export class Game {
       [b, fb, ''],
       [a, fa, 'go']
     ]) {
+      if (!t) continue;
       const q = document.createElement('button');
       q.textContent = t;
       q.className = k;
@@ -148,6 +151,7 @@ export class Game {
   finish(v) {
     if (this.over) return;
     this.over = true;
+    this.def.done?.(this);
     if (v !== null && v !== undefined) this.score = v;
     else if (v === null) this.score = null;
     this.st = 'end';
@@ -175,7 +179,7 @@ export class Game {
       m = medalOf(d, v),
       old = this.env.rec(d.id),
       best = v !== null && (!old.n || (d.low ? v < old.b : v > old.b)),
-      yen = Math.round(((PAY[m] + (best && old.n ? 200 : 0)) * (this.env.boost?.() || 1)) / 10) * 10;
+      yen = Math.round((PAY[m] * again(d.id) + (best && old.n ? 200 : 0)) * (this.env.boost?.() || 1) * 0.1) * 10;
     this.st = 'result';
     show('gm', false);
     const got = this.env.save(d.id, v, m) || [];
@@ -183,7 +187,7 @@ export class Game {
     sfx(m ? 'medal' : 'lose');
     this.card(
       `<div class="res"><div class="medal m${m}"><b>${m ? MED[m] : '−'}</b></div><div><h3></h3><strong>${v === null ? 'きろく なし' : fmt(d, v)}</strong><p>${best ? '<u>ベスト！</u>　' : ''}＋${yen}円</p></div></div>${got.length ? `<div class="got">ごほうび：${got.join('、')}</div>` : ''}`,
-      'もういちど',
+      d.sold?.() ? '' : 'もういちど',
       'おわる',
       () => this.begin(),
       () => this.env.quit()
