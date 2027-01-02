@@ -423,7 +423,7 @@ function beach(p) {
     ]
   });
   for (const [k, body, x, z, f, c] of [
-    ['suna1', 'yuta', 11.4, 12.6, 2.2, [0.8, 1.1, 1.3]],
+    ['suna1', 'boy', 11.4, 12.6, 2.2, [0.8, 1.1, 1.3]],
     ['suna2', 'girl', 13.9, 11, -1.6, [1.2, 1.1, 0.7]]
   ])
     p.who({
@@ -1372,10 +1372,6 @@ game(
     },
     done(g) {
       g.score = Math.round(g.score);
-    },
-    after(g, m) {
-      A.fun('megasan');
-      void m;
     },
     clean() {
       O.walk = 0;

@@ -666,6 +666,13 @@ const SFX = {
     hiss('lowpass', 240, 1, 0.8, 0.3);
   },
   // とんで いく：ヒューーッ
+  // 大きな 虫の 羽音
+  buun: () => {
+    for (const f of [84, 127]) {
+      const o = tone('sawtooth', f, now(), 0.62, 0.05, filter1(900, master), 0.06);
+      o.frequency.linearRampToValueAtTime(f * (1.05 + Math.random() * 0.12), now() + 0.6);
+    }
+  },
   // カモメ：ミャア、ミャア
   kamome: () => {
     const n = 2 + ((Math.random() * 3) | 0),

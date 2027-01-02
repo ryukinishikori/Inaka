@@ -14,6 +14,8 @@ import { later } from './timer.js';
 import { sfx } from './audio.js';
 import { hito } from './hito.js';
 import { board, mesh } from './parts.js';
+import { stage } from './cast.js';
+import { hush } from './villagers.js';
 
 const $ = id => document.getElementById(id),
   clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)),
@@ -267,7 +269,7 @@ class Place {
     mesh(new THREE.BoxGeometry(w, h, 0.03), 0xa89878, g, 0, y, 0.025);
     if (leg)
       for (const s of [-1, 1])
-        mesh(new THREE.BoxGeometry(0.07, y + h / 2, 0.06), 0x8a7458, g, s * w * 0.36, (y + h / 2) / 2, 0);
+        mesh(new THREE.BoxGeometry(Math.max(0.07, w * 0.04), y + h / 2, Math.max(0.06, w * 0.02)), 0x8a7458, g, s * w * 0.36, (y + h / 2) / 2, 0);
     this.g.add(g);
     return g;
   }
@@ -324,6 +326,35 @@ export function clouds(P, L, R = 800) {
 export const game = (far, id, name, rule, medal, d) => {
   GAMES[id] = { id, chap: BASHO[far]?.name || '町の外', far, name, rule, medal, alone: true, ...d };
 };
+// 短い 映像。d = { sec, start(), tick(秒, dt, カメラ), end() }。ボタンで とばせる
+export function film(d) {
+  let t = 0,
+    back = null;
+  A.mode({
+    film: true,
+    calm: true,
+    label: () => '',
+    enter() {
+      hush();
+      back = stage(time.hour);
+      $('app').classList.add('talky');
+      d.start?.();
+    },
+    exit() {
+      back?.(time.hour);
+      $('app').classList.remove('talky');
+      hush();
+      d.end?.();
+    },
+    act: () => A.end(),
+    update(dt) {
+      t += dt;
+      A.eye.fov = 50;
+      d.tick(t, dt, A.eye);
+      if (t > d.sec) A.end();
+    }
+  });
+}
 // 食べものの 店。L=[[名まえ, ねだん, おなか, 体力, 食べた あとの ひとこと]…]
 export const eatShop = (title, text, L) => {
   const show = () =>
@@ -436,10 +467,11 @@ function make(d) {
   if (d.gate) d.P.spot(...(d.door || d.start).slice(0, 2), d.exitR || 2.6, d.exit || '日向町へ かえる', goBack);
 }
 // 場所の 名まえを 大きく 出す
-export function chimei(name, sub = '') {
+export function chimei(name, sub = '', red = false) {
   const e = $('chimei');
   e.firstChild.textContent = name;
   e.lastChild.textContent = sub;
+  e.classList.toggle('red', red);
   e.classList.remove('in');
   void e.offsetWidth;
   e.classList.add('in');

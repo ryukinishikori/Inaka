@@ -154,7 +154,7 @@ export function talkMode(n) {
       break;
     }
     n.look?.(p.x, p.z);
-    cam.big = n.own ? n.tall : 0;
+    cam.big = n.own || n.tall > 3 ? n.tall : 0;
     talkCam(q, 1e9);
     cam.side = Math.sin(cam.yaw - Math.atan2(q.x - p.x, q.z - p.z) - Math.PI) < 0 ? -1 : 1;
     // 大きな 相手：家に じゃまされない がわから 見る

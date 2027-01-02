@@ -153,8 +153,11 @@ export const FUN = {
   train: '電車で となり町へ行った',
   grave: 'お墓まいりをした',
   hama: '日向浜へ 行った',
+  kyojin: '巨人の村へ 行った',
+  tenohira: '巨人の てのひらに のった',
+  kyokan: '巨人の サイダーを 飲んだ',
+  kabutobi: 'カブトムシで とんだ',
   okan: '大ダコの お母さんに 会った',
-  megasan: 'メガロドンの さんぽを した',
   todai: '灯台に のぼった',
   ...Object.fromEntries(ORDER.map(k => [k, 1]))
 };
