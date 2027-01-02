@@ -71,6 +71,11 @@ async function open(save = {}) {
           __game.tick(step, step, T * 1000);
         }
       };
+      window.warp = (x, z, f = 0) => {
+        __game.player.pos.set(x, __game.S(x, z), z);
+        __game.player.face = f;
+        __game.cam.yaw = f + Math.PI;
+      };
       window.card = () => (document.getElementById('card').hidden ? '' : document.getElementById('cardIn').textContent);
       window.tapCard = (s = '.go') =>
         (document.querySelector('#cardIn ' + s) || document.querySelector('#cardIn .cbtn button')).click();

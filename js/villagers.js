@@ -51,6 +51,12 @@ export function say(n, text, sec = 2.6, big = false) {
   n.talkT = big ? 0 : 1.6;
   if (!big) sfx('blip', n.pitch || 1, Math.hypot(n.pos.x - player.pos.x, n.pos.z - player.pos.z));
 }
+// いま 出て いる ふきだしを けす／「つづきが ある」しるしを つける
+export const quiet = n => {
+    const b = bubbles.find(q => q.n === n);
+    if (b) b.t = Math.min(b.t, 0.01);
+  },
+  next = n => bubbles.find(q => q.n === n)?.el.classList.add('next');
 function updateSays(dt, camera) {
   for (const b of bubbles) {
     if (!b.n) continue;
@@ -180,7 +186,10 @@ export class Npc {
       if (this.out) return;
       if (this.stops.length) return;
     }
-    if (this.path.length && !this.held) {
+    // はなして いる あいだは 立ちどまって、ぼくの ほうを むく
+    if (this.talking) {
+      if (this.seat === null) this.look(pl.x, pl.z);
+    } else if (this.path.length && !this.held) {
       const [x, z] = this.path[0],
         dx = x - p.x,
         dz = z - p.z,

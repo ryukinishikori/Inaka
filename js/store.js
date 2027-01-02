@@ -42,6 +42,16 @@ export const life = {
       [1, 2, 3].includes(q[1])
     )
   ), // お願いごと：1=うけた 3=みつけた 2=かなえた
+  tanomi:
+    s.tanomi && typeof s.tanomi.to === 'string' && typeof s.tanomi.thing === 'string' && Number.isFinite(s.tanomi.yen)
+      ? {
+          to: s.tanomi.to,
+          thing: s.tanomi.thing,
+          yen: num(s.tanomi.yen, 200, 0, 1000),
+          day: num(s.tanomi.day, 0, 0, 9999)
+        }
+      : null, // とどけものの 頼みごと（その日 かぎり）
+  warui: num(s.warui, 0, 0, 9999), // いたずらを した 回数（おかあさんの 耳に 入る）
   metro: num(s.metro, 0, 0, 1), // 大都会 完成の 映像を 見た
   city: (c => ({
     done: list(c.done).filter(k => typeof k === 'string'),

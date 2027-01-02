@@ -217,10 +217,7 @@ export function mindOff() {
   for (const o of pool) o.visible = false;
   for (const t of tags) t.hidden = true;
 }
-export function mindTalk(n) {
-  n.look(player.pos.x, player.pos.z);
-  say(n, pick(REPLY), 2.8);
-}
+export const mindLine = () => pick(REPLY);
 const put = (x, y, z) => {
   pv.set(x, y, z).applyMatrix4(eye.matrixWorldInverse);
   if (pv.z > -0.4) return null;

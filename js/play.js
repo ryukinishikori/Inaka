@@ -1,7 +1,7 @@
 // できること ぜんぶ：ミニゲームの場所、買いもの、家での くらし、ボタンの はたらき
 import * as THREE from './three.js';
 import { model } from './assets.js';
-import { player, cam, talkCam, jump, dodge as roll, warpTo, goHome, DRIVE } from './player.js';
+import { player, cam, jump, dodge as roll, warpTo, goHome, DRIVE } from './player.js';
 import { time, weather } from './daynight.js';
 import { props } from './world.js';
 import { PLACE, heightAt } from './terrain.js';
@@ -37,8 +37,11 @@ import { caught, register, migrate, isReg, size, rare, openZukan } from './zukan
 import { every, later, stop } from './timer.js';
 import { initHints, updateHints, tip, setGoal } from './hints.js';
 import { winOpen } from './win.js';
-import { initCrowd, updateCrowd } from './crowd.js';
-import { initKurashi, updateKurashi, talkAsk, askList, closed, openAt, wants } from './kurashi.js';
+import { initCrowd, updateCrowd, nearestFolk } from './crowd.js';
+import { initKurashi, updateKurashi, askList as asksNow, closed, openAt, wants } from './kurashi.js';
+import { initHanasu, talkMode, tanomiNow } from './hanasu.js';
+import { initItazura, updateItazura, pokeWho, poke, carNear, steal } from './itazura.js';
+import { ASK } from './talk.js';
 import { initMap, updateMap } from './mapui.js';
 import { initLookout, scope, gaze, arrive, arriveFall, onDeck, deckAt, fallSeat } from './lookout.js';
 import { button, ICON } from './ui.js';
@@ -46,8 +49,8 @@ import { wheel, resetInput } from './input.js';
 import { ORDER, KIND } from './kinds.js';
 import { initChaos, updateChaos, resetChaos, bowSpots, weatherShow, wake as awake, onNiji, niji } from './chaos.js';
 import { initGhost, updateGhost, redSpot, night as ghostNight, obakeDoor } from './ghost.js';
-import { voteAt, odd } from './vote.js';
-import { mindTalk, digSpots, treasures } from './mind.js';
+import { voteAt } from './vote.js';
+import { digSpots, treasures } from './mind.js';
 import {
   initCity,
   updateCity,
@@ -1390,6 +1393,25 @@ export function initPlay(s, camera) {
     goal: setGoal,
     free: () => !mode && !menuOn && !player.lock
   });
+  initItazura(s, { toast, fun, later, hurt, end: () => mode?.talk && setMode(null) });
+  initHanasu({
+    mode: () => mode,
+    // bye＝わかれの ことば
+    end: bye => {
+      const n = mode?.talk && mode.n;
+      if (!n) return;
+      setMode(null);
+      if (bye) say(n, bye, 1.4);
+    },
+    ask: n => ASK[n.id],
+    best,
+    hint,
+    gauge,
+    toast,
+    fun,
+    later,
+    goal: setGoal
+  });
   initParty(s, camera, X);
   initEnding(camera, X);
   initStart(X);
@@ -1524,6 +1546,8 @@ export function hit() {
   if (!room.key) swingNet();
 }
 // 黄色い ボタン：話す・入る・乗る・あそぶ など、いま ここで できる ことが ある ときだけ 出る
+let pokeOn = null,
+  thief = null;
 let can = null,
   ring = { l: '', t: 0 };
 export function go() {
@@ -1532,10 +1556,19 @@ export function go() {
 }
 // パソコンの E キー：黄色い ボタンが あれば それ、なければ 右下の ボタン
 export const act = () => (can && !mode ? go() : hit());
+// いままでで いちばん めずらしい えもの（じまん話に）
+function best() {
+  let b = null;
+  for (const [L, K] of [
+    [log.bugs, KIND],
+    [log.fish, FISH]
+  ])
+    for (const k in L) if (K[k] && k !== 'boot' && (!b || K[k].r > b.r)) b = K[k];
+  return b && { name: b.name, r: Math.min(3, b.r - 1) };
+}
 function talkTo() {
   fun('talk');
-  talkCam(npc.pos);
-  awake.t > 0 ? mindTalk(npc) : odd(npc) || talkAsk(npc) || npc.talk();
+  setMode(talkMode(npc));
 }
 function pumpUp() {
   player.air2 = true;
@@ -1553,6 +1586,11 @@ function canDo(on) {
     return f && { l: '車に のる', go: f };
   }
   if (npc) return { l: 'はなす', go: talkTo };
+  if (thief)
+    return {
+      l: thief.kind === 'bus' ? 'バスを かりる（むだんで）' : '車を かりる（むだんで）',
+      go: () => steal(thief)
+    };
   if (door && (room.key || !player.fight)) return { l: doorName(on), go: useDoor };
   return cur && { l: typeof cur.label === 'function' ? cur.label() : cur.label, go: () => cur.go() };
 }
@@ -1631,6 +1669,7 @@ export function sub() {
   else if (busy <= 0 && jump()) sfx('hop');
 }
 export function dodge() {
+  if (!player.fight && !mode && pokeOn) return poke(pokeOn);
   if (!player.fight || mode) return;
   if (roll()) {
     sfx('dash');
@@ -1695,7 +1734,8 @@ export function updatePlay(dt, now, camera, h, active) {
     else if (isMetro()) metropolis();
   }
   updateCity(dt, now, camera, !mode && !menuOn && !on && busy <= 0 && !fading() && !winOpen());
-  updateHeist(dt, now);
+  updateHeist(dt, now, !mode && !menuOn && !fading() && faintT <= 0);
+  updateItazura(dt, now, !mode && !on && !menuOn && !fading() && faintT <= 0);
   updateGhost(dt, now, !mode && !menuOn && busy <= 0 && !fading() && faintT <= 0);
   updateChaos(dt, now, !mode && !menuOn && busy <= 0 && !fading() && faintT <= 0);
   updateBugs(dt, p, player.speed, () => {});
@@ -1722,7 +1762,7 @@ export function updatePlay(dt, now, camera, h, active) {
       camera.updateProjectionMatrix();
     }
   }
-  $('stick').style.visibility = g && !g.free ? 'hidden' : '';
+  $('stick').style.visibility = (g && !g.free) || mode?.talk ? 'hidden' : '';
   player.fixed = (g && !g.free) || events.canRush() || (mode && $('app').classList.contains('film'));
   if (faintT > 0) faintT -= dt * 0.1;
   life.food = Math.max(0, life.food - dt * 0.09);
@@ -1765,12 +1805,17 @@ export function updatePlay(dt, now, camera, h, active) {
     const n = nearestNpc(p, 1.7);
     if (n && wants(n)) npc = n;
   }
+  // 名まえの ない 人とも 話せる
+  if (!npc && idle && !on && !cur && !door && !(busy > 0)) npc = nearestFolk(p, 1.9);
   if (door && !cur && room.key === null && !evb && p.x < 900) {
     const o = ROOMS[door].out,
       d = Math.hypot(p.x - o[0], p.z - o[1]);
     doorT = d < 0.9 && player.speed > 1 ? doorT + dt : 0;
   }
   if (room.key && evb) evb = null;
+  // ポカッ：人の すぐ そばに いる ときだけ
+  pokeOn = idle && !on && !player.fight && !(busy > 0) && !menuOn && !fading() ? pokeWho(p) : null;
+  thief = idle && !on && !room.key && !npc && !cur && !door && !player.air ? carNear(p) : null;
   can = canDo(on);
   showGo(dt);
   const A = $('act'),
@@ -1806,7 +1851,9 @@ export function updatePlay(dt, now, camera, h, active) {
   if (s) button($('sub'), s);
   showDrive();
   const F = player.fight && !mode && !player.car;
-  $('b3').hidden = $('b4').hidden = !F;
+  $('b4').hidden = !F;
+  $('b3').hidden = !F && !pokeOn;
+  if (pokeOn && !F) button($('b3'), 'ポカッ');
   if (F) {
     button($('b3'), 'よける');
     button($('b4'), '必殺');
@@ -1822,7 +1869,9 @@ export function updatePlay(dt, now, camera, h, active) {
     }
   } else $('b5').hidden = true;
 }
-export { askList, SPOTS, quick, openBag, openZukan, initHints, save as saveLog, goHome, room, goIn, goOut };
+// 目標の 紙：お願いごと と とどけもの
+export const askList = () => [...tanomiNow(), ...asksNow()];
+export { SPOTS, quick, openBag, openZukan, initHints, save as saveLog, goHome, room, goIn, goOut };
 void rr;
 void spark;
 void model;

@@ -1190,16 +1190,18 @@ const village = {
           // ユウタ：「ＰＫで メダル とれたら」
           const n = g.npcs.find(n => n.id === 'yuta'),
             want = K.wants(n);
-          K.talkAsk(n);
+          const offer = K.talkAsk(n),
+            s0 = K.asks.state('yuta');
+          K.accept(n);
           const s1 = K.asks.state('yuta'),
             yen = g.life.yen;
           g.play.log.game.pk = { m: 1 };
           const ok = K.wants(n);
           K.talkAsk(n);
-          return [moved, moved / a.length, [want, s1, ok, K.asks.state('yuta'), g.life.yen - yen]];
+          return [moved, moved / a.length, [want, offer, s0, s1, ok, K.asks.state('yuta'), g.life.yen - yen]];
         });
         assert.ok(r[1] > 0.4, `8時と 18時で うごいた 人 ${r[0]}`);
-        assert.deepEqual(r[2], ['new', 1, 'ok', 2, 500]);
+        assert.deepEqual(r[2], ['new', 'new', 0, 1, 'ok', 2, 500]);
       }
     ],
     [
@@ -1354,8 +1356,157 @@ const half = Number(process.env.RAIDS) || (process.env.CI ? 2 : 8), // GitHub �
     tests: kinds.slice(i * 2, i * 2 + 2).flatMap(raid)
   }));
 
+const kaiwa = {
+  name: '村人との やりとり',
+  save: { ...KNOW, 'natsu-q': 0 },
+  tests: [
+    [
+      '話しかけると、立ちどまって むかい合い、頼みごとには「いいよ」「またこんど」で こたえられる',
+      async w => {
+        const r = await w.ev(async () => {
+          const g = __game,
+            K = await import('./js/kurashi.js'),
+            n = g.npcs.find(n => n.id === 'yuta'),
+            wrap = a => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+          g.time.set(10);
+          run(1);
+          warp(n.pos.x + 1.6, n.pos.z + 0.4, -1.3);
+          run(0.3);
+          n.path = [[n.pos.x + 9, n.pos.z]]; // 歩いて いる とちゅうでも 止まる
+          n.speed = 1.2;
+          g.play.go();
+          run(1.5);
+          const p = g.player.pos,
+            a = Math.atan2(p.x - n.pos.x, p.z - n.pos.z),
+            out = [
+              n.talking,
+              wrap(a - n.face) < 0.3,
+              wrap(a + Math.PI - g.player.face) < 0.3,
+              Math.hypot(p.x - n.pos.x, p.z - n.pos.z) < 1.9,
+              n.v < 0.1
+            ];
+          for (let i = 0; i < 6 && document.querySelector('#kw').hidden; i++) {
+            g.play.hit();
+            run(0.5);
+          }
+          const B = [...document.querySelectorAll('#kw button')].map(b => b.textContent);
+          document.querySelector('#kw button').click();
+          run(0.5);
+          const st = K.asks.state('yuta');
+          for (let i = 0; i < 4; i++) {
+            g.play.hit();
+            run(0.4);
+          }
+          return [out, B, st, n.talking, g.player.lock, document.querySelector('#kw').hidden];
+        });
+        assert.deepEqual(r, [[true, true, true, true, true], ['いいよ！', 'またこんど'], 1, false, false, true]);
+      }
+    ],
+    [
+      'はじめの 日から、道や 畑に 村の 人が いて、話しかけられる',
+      async w => {
+        let n = 0;
+        for (let i = 0; i < 90 && n !== 3; i++)
+          n = await w.ev(async () => {
+            window.C ||= (await import('./js/crowd.js')).crowdDbg;
+            run(0.4, 1 / 20);
+            return C.state();
+          });
+        const r = await w.ev(() => {
+          run(0.5);
+          const S = C.S().filter(w => !w.gone && w.rank < 1),
+            W = C.W().filter(w => w.f !== null);
+          const o = S.find(w => w.k0 === 'hoe');
+          warp(o.x + 1, o.z + 1, -2.4);
+          run(0.3);
+          __game.play.go();
+          run(1);
+          const talk = o.stay > 100,
+            f = Math.atan2(__game.player.pos.x - o.x, __game.player.pos.z - o.z);
+          const ok = Math.abs(Math.atan2(Math.sin(f - o.f), Math.cos(f - o.f))) < 0.3;
+          __game.play.sub();
+          run(3);
+          return [S.length, W.length, talk, ok, o.k];
+        });
+        assert.ok(r[0] > 30, `立って いる 人 ${r[0]}`);
+        assert.ok(r[1] > 8, `歩いて いる 人 ${r[1]}`);
+        assert.deepEqual(r.slice(2), [true, true, 'hoe']);
+      }
+    ],
+    [
+      'ポカッと すると ころんで おこり、3回めは おまわりさん。こどもには あたらない',
+      async w => {
+        const r = await w.ev(async () => {
+          const g = __game,
+            H = await import('./js/heist.js'),
+            by = id => g.npcs.find(n => n.id === id);
+          const hit = n => {
+            warp(n.pos.x + 1.2, n.pos.z + 0.3, -1.4);
+            n.path = [];
+            run(0.1);
+            g.play.dodge();
+            run(0.9, 1 / 30);
+          };
+          const o = by('neesan');
+          o.out = false;
+          hit(o);
+          const lie = o.roll < -1,
+            hp = g.life.hp;
+          run(2, 1 / 30);
+          const up = o.roll === 0 && !o.ctrl && o.ika === 1;
+          o.ika = 2;
+          hit(o);
+          run(3.5, 1 / 30);
+          const cops = !!H.chasing();
+          const k = by('yuta');
+          hit(k);
+          return [lie, up, cops, !k.ika && !k.roll, g.life.hp <= hp];
+        });
+        assert.deepEqual(r, [true, true, true, true, true]);
+      }
+    ],
+    [
+      '車を むだんで かりると、走って 追いかけられ、つかまると 持ちぬしに かえる',
+      async w => {
+        const r = await w.ev(async () => {
+          const g = __game,
+            T = await import('./js/traffic.js'),
+            H = await import('./js/heist.js'),
+            I = (await import('./js/itazura.js')).itazuraDbg;
+          for (let i = 0; i < 60 && H.chasing(); i++) run(1, 1 / 20);
+          const free = !H.chasing() && !g.player.lock;
+          let c = null;
+          for (let i = 0; i < 300 && !c; i++) {
+            run(0.2);
+            c = T.cars.find(
+              c =>
+                !(c.wait > 0) &&
+                c.a !== undefined &&
+                T.cars.indexOf(c) >= 0 &&
+                g.DRIVE?.[c.kind] !== 0 &&
+                !['bus', 'delivery'].includes(c.kind) &&
+                Math.abs(c.x) < 150
+            );
+          }
+          warp(c.x + Math.cos(c.a) * 1.9, c.z - Math.sin(c.a) * 1.9, 0);
+          c.v = 0;
+          run(0.06);
+          const l = document.querySelector('#go').textContent;
+          g.play.go();
+          run(2, 1 / 30);
+          const on = !!g.player.car && !!H.chasing();
+          for (let i = 0; i < 30 && I.loot; i++) run(1, 1 / 30);
+          run(0.5);
+          return [free, l, on, !!g.player.car, !!I.loot, g.player.lock];
+        });
+        assert.deepEqual(r, [true, '車を かりる（むだんで）', true, false, false, false]);
+      }
+    ]
+  ]
+};
 export const GROUPS = [
   buttons,
+  kaiwa,
   ...events,
   touch,
   village,

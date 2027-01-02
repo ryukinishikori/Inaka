@@ -327,7 +327,9 @@ function stepCop(c, dt, now, g) {
       c.side -= dt;
       a += 1.3 * c.dir;
     }
-    const sp = (d > 34 ? 7.6 : d > 12 ? 6.1 : 5.5) * g.quick;
+    // 車で にげても、走って 追いかけて くる（パトカーを 買う お金が ない）
+    const sp = Math.max((d > 34 ? 7.6 : d > 12 ? 6.1 : 5.5) * g.quick, g.fast || 0);
+    if (sp > 9 && Math.random() < dt * 14) puff(q.x, q.y + 0.1, q.z, 0.5, 0.5, 0xcfc4a8);
     const ox = q.x,
       oz = q.z;
     q.x += Math.sin(a) * sp * dt;
@@ -349,7 +351,7 @@ function stepCop(c, dt, now, g) {
           q.z += ((q.z - o.pos.z) / e) * dt * 2;
         }
       }
-    if (d < 1.05 && Math.abs(p.y - q.y) < 1 && g.t > 1) g.caught(c);
+    if (d < (g.reach || 1.05) && Math.abs(p.y - q.y) < 1.2 && g.t > 1) g.caught(c);
   }
   if (c.want !== undefined)
     c.face += Math.atan2(Math.sin(c.want - c.face), Math.cos(c.want - c.face)) * (1 - Math.exp(-dt * 9));
@@ -833,15 +835,140 @@ function job(k) {
   return G;
 }
 
+/* ---------- いたずらの 追いかけっこ（ポカッ・車どろぼう） ---------- */
+let run = null;
+export const chasing = () => run;
+// why=おこられる わけ、n=人数、back=つかまった とき に する こと
+export function chase(why, n, back) {
+  if (run) {
+    run.t = Math.min(run.t, 4);
+    run.back = back || run.back;
+    return;
+  }
+  const p = player.pos,
+    a0 = cam.yaw; // ぼくの うしろ（画面の 手まえ）から 来る
+  run = { t: 0, dir: [0, 0], quick: 0.96, why, back, far: 0, end: 0, pato: 0.1, caught };
+  for (let i = 0; i < n; i++) {
+    const q = cop(i),
+      a = a0 + (i - (n - 1) / 2) * 0.35,
+      D = 17 + (i % 2) * 3;
+    Object.assign(q, {
+      wait: false,
+      lead: [0, 0.4, 0.25][i % 3],
+      on: true,
+      slip: 0,
+      jam: 0,
+      side: 0,
+      ox: rr(-3, 3),
+      oz: rr(-3, 3),
+      v: 0,
+      path: [],
+      stops: [],
+      roll: 0
+    });
+    q.pos.set(p.x + Math.sin(a) * D, 0, p.z + Math.cos(a) * D);
+    resolve(q.pos, 0.3);
+    q.pos.y = surfaceAt(q.pos.x, q.pos.z, 90).y;
+    q.face = a + Math.PI;
+    q.hold(null);
+  }
+  sfx('whistle2');
+  say(cops[0], `こらーっ！　${why}！`, 2.6);
+}
+function caught(c) {
+  const C = player.car;
+  if (!run || run.end || (C && Math.abs(C.v) > 3)) return;
+  run.end = 2.6;
+  run.by = c;
+  player.lock = true;
+  player.speed = 0;
+  const fine = Math.min(life.yen, 300);
+  earn(-fine);
+  saveLife();
+  sfx('whistle');
+  c.pose = 'fold';
+  say(c, pick(['つかまえた！　おうちの 人に 電話するぞ。', 'はい、そこまで！　はんせいぶん 3まい！']), 3);
+  toast('おこられた', fine ? `ばっきん ${yen(fine)}` : '', 3);
+}
+function stopRun() {
+  for (const q of cops) {
+    if (!q.on) continue;
+    q.on = false;
+    q.root.visible = false;
+    puff(q.pos.x, q.pos.y + 0.8, q.pos.z, 1.2, 0.5, 0xffffff);
+  }
+  run = null;
+}
+function stepRun(dt, now, free) {
+  const p = player.pos,
+    R = run;
+  if (events.busy() || room.key || (!free && !R.end)) {
+    // 家に にげこんだ・襲来が 来た：おわり
+    if (events.busy() || room.key) stopRun();
+    return;
+  }
+  if (R.end) {
+    R.end -= dt;
+    player.lock = true;
+    if (player.car) player.car.v = 0;
+    for (const q of cops)
+      if (q.on) {
+        q.look(p.x, p.z);
+        q.face = q.want;
+        q.v = 0;
+        q.apply(dt, now);
+      }
+    player.pose = player.car ? null : 'bow';
+    if (R.end <= 0) {
+      player.lock = false;
+      player.pose = null;
+      const f = R.back;
+      stopRun();
+      f?.();
+    }
+    return;
+  }
+  R.t += dt;
+  if (dt > 0) {
+    const k = 1 - Math.exp(-dt * 4);
+    R.dir[0] += (clamp((p.x - (R.px ?? p.x)) / dt / 6, -1, 1) - R.dir[0]) * k;
+    R.dir[1] += (clamp((p.z - (R.pz ?? p.z)) / dt / 6, -1, 1) - R.dir[1]) * k;
+    R.px = p.x;
+    R.pz = p.z;
+  }
+  const C = player.car;
+  R.fast = C ? Math.min(15, Math.abs(C.v) * 0.86 + 1.5) : 0;
+  R.reach = C ? C.D.len * 0.5 + 1 : 1.05;
+  let near = 99;
+  for (const q of cops)
+    if (q.on) {
+      stepCop(q, dt, now, R);
+      near = Math.min(near, Math.hypot(q.pos.x - p.x, q.pos.z - p.z));
+    }
+  if (R.end) return;
+  if ((R.pato -= dt) < 0) {
+    R.pato = rr(2.4, 4);
+    const q = pick(cops.filter(q => q.on));
+    if (q && near < 40) {
+      say(q, pick(['まてーっ！', 'にがすかー！', 'ぜえ、ぜえ……', 'とまりなさーい！', 'パトカーが ほしい！']), 1.3);
+      sfx('whistle2');
+    }
+  }
+  R.far = near > 30 ? R.far + dt : 0;
+  if (R.far > 3.5 || R.t > 45) {
+    stopRun();
+    toast('にげきった！', '', 2.2);
+  }
+}
+
 /* ---------- はじめ・まいフレーム ---------- */
 export function initHeist(s, camera, api) {
   scene = s;
   eye = camera;
   A = api;
 }
-export function updateHeist(dt, now) {
-  void dt;
-  void now;
+export function updateHeist(dt, now, free) {
+  if (run) stepRun(dt, now, free);
   if (isBuilt('bank') && !who.omawari && scene) {
     const [x, z, f] = KOBAN,
       n = new Npc('omawari', 'おまわりさん', {
@@ -876,5 +1003,4 @@ export const heistDbg = {
   }
 };
 void MAT;
-void puff;
 void props;

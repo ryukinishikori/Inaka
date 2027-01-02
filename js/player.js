@@ -410,17 +410,25 @@ export function updatePlayer(dt, camera, active) {
     const q = cam.talk;
     if ((cam.talkT -= dt) < 0 || amount > 0.1 || C || F || Math.hypot(q.x - p.x, q.z - p.z) > 4.5) cam.talk = null;
     else {
-      cam.yaw += wrap(Math.atan2(q.x - p.x, q.z - p.z) + Math.PI + 0.5 - cam.yaw) * (1 - Math.exp(-dt * 4));
-      cam.pitch = damp(cam.pitch, 0.1, 4, dt);
+      // ふたりが むかい合って いるのが 横から 見える ところ
+      cam.yaw +=
+        wrap(Math.atan2(q.x - p.x, q.z - p.z) + Math.PI + (cam.side || 1) * 0.92 - cam.yaw) * (1 - Math.exp(-dt * 4));
+      cam.pitch = damp(cam.pitch, 0.07, 4, dt);
     }
   }
   target.set(p.x, p.y + (C ? 1.3 + C.D.len * 0.12 : player.fight ? 1.5 : 1.25), p.z);
+  cam.mid = damp(cam.mid || 0, cam.talk ? 0.5 : 0, 5, dt);
+  if (cam.talk) cam.midAt = cam.talk;
+  if (cam.mid > 0.01 && cam.midAt && Math.hypot(cam.midAt.x - p.x, cam.midAt.z - p.z) < 6) {
+    target.x += (cam.midAt.x - p.x) * cam.mid;
+    target.z += (cam.midAt.z - p.z) * cam.mid;
+  }
   const cp = Math.cos(cam.pitch),
     dx = Math.sin(cam.yaw) * cp,
     dy = Math.sin(cam.pitch),
     dz = Math.cos(cam.yaw) * cp,
     D = cam.talk
-      ? 3.1
+      ? 2.9
       : C
         ? 4.4 + C.D.len * 0.8 + Math.abs(C.v) * 0.05
         : inn
@@ -472,6 +480,24 @@ export function updatePlayer(dt, camera, active) {
 }
 // たたかう姿勢：k=0→1 でふりぬく
 const SW = {
+  // ポカッ：うでを うしろに ひいて、まえへ
+  poka: k => {
+    const q = ease(clamp((k - 0.2) / 0.22, 0, 1)) - ease(clamp((k - 0.62) / 0.38, 0, 1)) * 0.8;
+    return {
+      ty: 0.55 - q * 1.15,
+      tx: 0.05 + q * 0.16,
+      ru: 0.35 - q * 1.85,
+      rf: -1.9 + q * 1.75,
+      ro: 0.2,
+      lu: -0.6 + q * 0.8,
+      lf: -1.5,
+      lt: -0.35,
+      ls: 0.4,
+      rt: 0.3,
+      rs: 0.25,
+      hy: -0.35 + q * 0.7
+    };
+  },
   a: k => {
     const q = ease(clamp((k - 0.18) / 0.34, 0, 1));
     return {

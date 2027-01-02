@@ -481,9 +481,6 @@ const DECREE = [
   '町役場、浮いてるらしいわよ。10センチ。'
 ];
 export const odd = n => {
-  if (life.mayor !== life.day) return false;
-  n.look(player.pos.x, player.pos.z);
-  say(n, pick(DECREE), 3.2);
-  return true;
+  return life.mayor === life.day && !n.crowd ? pick(DECREE) : null;
 };
 void model;

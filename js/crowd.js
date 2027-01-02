@@ -1,10 +1,10 @@
-// 大きくなった 町の 人ごみ：歩道を 歩く人、信号で 待つ人、店の まえの 列。
+// 村の 人たち（名まえの ない 人）：道を 歩く人、畑しごと、立ち話、草とり。町が 大きくなると、信号待ちや 店の 列も。
 // 1人ずつ 骨で 動かすと 重いので、歩く 形を 絵（テクスチャ）に やきつけて、まとめて かく
 import * as THREE from './three.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MAT, PEOPLE } from './assets.js';
+import { MAT, PEOPLE, model } from './assets.js';
 import { Rig, POSE } from './rig.js';
-import { ROADS, CROSS } from './map.js';
+import { ROADS, CROSS, FIELDS, HOUSES } from './map.js';
 import { roadDist, props } from './world.js';
 import { heightAt, PLACE } from './terrain.js';
 import { surfaceAt, wallAt } from './physics.js';
@@ -12,11 +12,13 @@ import { player, cam } from './player.js';
 import { time, weather } from './daynight.js';
 import { quality } from './ground.js';
 import { room } from './rooms.js';
-import { alert } from './villagers.js';
+import { alert, TOOL } from './villagers.js';
 import { rank, isBuilt } from './city.js';
 
-const BODY = ['machi1', 'machi2', 'machi3', 'machi4'],
-  MANY = [0, 18, 36, 58, 90], // 町の 大きさごとの 人数（歩く人）
+const CITY = ['machi1', 'machi2', 'machi3', 'machi4'],
+  FARM = ['ossan', 'obasan', 'baa'], // 村の 人
+  BODY = [...CITY, ...FARM],
+  MANY = [15, 24, 38, 58, 90], // 町の 大きさごとの 人数（歩く人）
   WF = 16, // 歩きの 1しゅうきを 何枚に わけるか
   rr = (a, b) => a + Math.random() * (b - a),
   pick = a => a[(Math.random() * a.length) | 0],
@@ -46,27 +48,73 @@ const stand = (f, t) => r => {
     for (let i = 0; i < 4; i++) r.walk(1, v, 99);
     if (arm) r.set(arm, 1e3, 1);
   };
-const MODES = [
-  ['walk', WF, gait(1.25)],
-  ['kasa', WF, gait(1.25, ARM)],
-  ['run', WF, gait(4)],
-  ['idle', 1, stand({}, 1)],
-  ['phone', 1, stand({ ru: -0.55, rf: -1.75, ri: 0.35, hx: 0.5, lf: -0.3 }, 2)],
-  ['fold', 1, r => stand(POSE.fold(1), 1)(r)],
-  ['bagR', 1, stand({ rf: -0.9, ru: -0.1, lt: 0.06, rt: -0.05, hy: 0.35 }, 3)],
-  ['talk1', 1, stand({ ru: -0.5, rf: -1.2, hz: 0.08 }, 1)],
-  ['talk2', 1, stand({ ru: -0.7, rf: -0.9, ro: 0.15, hx: 0.06 }, 1)],
-  ['wait', 1, stand(ARM, 1)]
-];
-const ROW = {};
-let ROWS = 0;
-for (const [k, n] of MODES) {
-  ROW[k] = ROWS;
-  ROWS += n;
-}
+const loop = (pose, sec, f) => (r, k, n) => {
+  for (let i = 0; i < 3; i++) r.set({ ...POSE[pose]((k / n) * sec), ...f }, 1e3, 1);
+};
+// 立ち話：手ぶりと うなずき
+const chat = (a, b) => (r, k, n) => {
+  const s = Math.sin((k / n) * 6.283),
+    q = Math.sin((k / n) * 12.57);
+  for (let i = 0; i < 3; i++)
+    r.set(
+      {
+        ...POSE.idle(0),
+        ru: -0.55 - 0.3 * s * a,
+        rf: -1.15 - 0.35 * q * a,
+        lu: -0.2 * b,
+        lf: -0.5 * b,
+        hx: 0.1 * q * b,
+        hz: 0.07 * s,
+        ty: 0.08 * s
+      },
+      1e3,
+      1
+    );
+};
+const CITY_M = [
+    ['walk', WF, gait(1.25)],
+    ['kasa', WF, gait(1.25, ARM)],
+    ['run', WF, gait(4)],
+    ['idle', 1, stand({}, 1)],
+    ['phone', 1, stand({ ru: -0.55, rf: -1.75, ri: 0.35, hx: 0.5, lf: -0.3 }, 2)],
+    ['fold', 1, r => stand(POSE.fold(1), 1)(r)],
+    ['bagR', 1, stand({ rf: -0.9, ru: -0.1, lt: 0.06, rt: -0.05, hy: 0.35 }, 3)],
+    ['talk1', 1, stand({ ru: -0.5, rf: -1.2, hz: 0.08 }, 1)],
+    ['talk2', 1, stand({ ru: -0.7, rf: -0.9, ro: 0.15, hx: 0.06 }, 1)],
+    ['wait', 1, stand(ARM, 1)],
+    ['chat1', 10, chat(1, 0)],
+    ['chat2', 10, chat(0.35, 1)]
+  ],
+  FARM_M = [
+    ['walk', WF, gait(1.05)],
+    ['run', 12, gait(4)],
+    ['idle', 1, stand({}, 1)],
+    ['fold', 1, r => stand(POSE.fold(1), 1)(r)],
+    ['chat1', 10, chat(1, 0)],
+    ['chat2', 10, chat(0.35, 1)],
+    ['hoe', 12, loop('hoe', 1 / 0.55)],
+    ['mow', 10, loop('mow', 6.283 / 1.3)],
+    ['weed', 8, loop('crouch', 3.1416)],
+    ['sky', 1, stand(POSE.sky(1), 1)]
+  ],
+  SEC = { chat1: 3.2, chat2: 3.2, hoe: 1.82, mow: 4.83, weed: 3.14, walk: 0, run: 0, kasa: 0 }; // 1まわりの 秒
+// 体ごとの 形の ならび：名まえ → [はじめの 段, 枚数]
+const sheet = L => {
+  const o = {};
+  let n = 0;
+  for (const [k, c] of L) {
+    o[k] = [n, c];
+    n += c;
+  }
+  return Object.assign(o, { total: n });
+};
+const SHEET = { c: sheet(CITY_M), f: sheet(FARM_M) };
 const STRIDE = { walk: 0, run: 0 }; // 1しゅうきで 進む 長さ（足が すべらない）
 
+const HAND = Object.fromEntries(FARM.map(k => [k, []]));
 function* bake(id) {
+  const MODES = FARM.includes(id) ? FARM_M : CITY_M,
+    ROWS = SHEET[FARM.includes(id) ? 'f' : 'c'].total;
   const r = new Rig(id, { shadow: false }),
     m = r.mesh,
     g = m.geometry,
@@ -96,6 +144,7 @@ function* bake(id) {
       f(r, k, cnt);
       r.apply();
       r.root.updateMatrixWorld(true);
+      if (HAND[id]) HAND[id][row] = r.handR.matrixWorld.clone(); // 手に 持つ 道具の ための 右手の 場所
       m.skeleton.update();
       b.multiplyMatrices(m.matrixWorld, m.bindMatrixInverse);
       for (let j = 0; j < nb; j++) {
@@ -143,9 +192,10 @@ function* bake(id) {
   const L = (r.L1 + r.L2) * 0.985,
     run = (4 - 2.2) / 2.2;
   STRIDE.walk ||= (L * (0.34 + 0.5 * 1.25)) / 0.6;
-  STRIDE.run ||= (L * 1.04) / (0.6 - run * 0.34);
+  STRIDE.run ||= (L * 0.96) / (0.6 - run * 0.36);
   const tex = new THREE.DataTexture(data, n, ROWS * 2, THREE.RGBAFormat, THREE.HalfFloatType);
   tex.needsUpdate = true;
+  tex.onUpdate = () => (tex.image.data = null); // GPUに わたしたら、こちらの ぶんは すてる
   return build(g, tex, n, r.top, id);
 }
 function build(g, tex, n, top, id) {
@@ -188,8 +238,8 @@ vec3 vat3(float row){ return texelFetch(vat, ivec2(int(aV + .5), int(row + .5)),
       );
   };
   const mat = new THREE.MeshLambertMaterial({ map: MAT['p_' + id].map });
-  mat.color.setScalar(1.22);
-  mat.emissive.setScalar(0.1);
+  mat.color.setScalar(FARM.includes(id) ? 1.05 : 1.22);
+  mat.emissive.setScalar(FARM.includes(id) ? 0.04 : 0.1);
   mat.emissiveMap = mat.map;
   mat.onBeforeCompile = s => patch(s, true);
   mat.customProgramCacheKey = () => 'crowd';
@@ -202,13 +252,13 @@ vec3 vat3(float row){ return texelFetch(vat, ivec2(int(aV + .5), int(row + .5)),
   o.frustumCulled = false;
   o.count = 0;
   scene.add(o);
-  return { o, aF, aT, max, top };
+  return { o, aF, aT, max, top, sheet: SHEET[FARM.includes(id) ? 'f' : 'c'] };
 }
 function load() {
   state = 1;
   const T = new THREE.TextureLoader();
   Promise.all(
-    BODY.map(async n => {
+    CITY.map(async n => {
       const [g, t] = await Promise.all([
         new GLTFLoader().loadAsync(`assets/people/${n}.glb`),
         T.loadAsync(`assets/tex/p_${n}.webp`)
@@ -235,7 +285,8 @@ function load() {
 }
 
 /* ---------- 歩く ところ ---------- */
-const ZONE = (x, z) => x > -62 && x < 138 && z > -72 && z < 72;
+const ZONE = (x, z) => x > -62 && x < 138 && z > -72 && z < 72, // 町の まん中
+  ALL = (x, z) => x > -235 && x < 245 && z > -200 && z < 205;
 function lanes() {
   LANE = [];
   X = CROSS.filter(([x, z]) => ZONE(x, z)).map(([x, z, ry]) => ({
@@ -248,14 +299,15 @@ function lanes() {
     q: []
   }));
   ROADS.forEach((r, id) => {
-    if (!['main', 'st'].includes(r.kind)) return;
     const main = r.kind === 'main',
-      o = main ? r.w / 2 + 1 : r.w / 2 - 0.55,
+      dirt = r.kind === 'dirt',
+      o = main ? r.w / 2 + 1 : dirt ? 0.5 : r.w / 2 - 0.55,
       L = r.line;
-    for (const s of [-1, 1]) {
+    for (const s of dirt ? [1] : [-1, 1]) {
       let run = [];
       const end = () => {
-        if (run.length > 3 && run[run.length - 1][2] > 14) LANE.push({ p: run, len: run[run.length - 1][2], main });
+        if (run.length > 3 && run[run.length - 1][2] > 14)
+          LANE.push({ p: run, len: run[run.length - 1][2], main, dirt });
         run = [];
       };
       for (let i = 0; i < L.length; i++) {
@@ -264,7 +316,7 @@ function lanes() {
           d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
           x = L[i][0] + (-(b[1] - a[1]) / d) * o * s,
           z = L[i][1] + ((b[0] - a[0]) / d) * o * s;
-        if (!ZONE(x, z) || roadDist(x, z, id, ['main']) < 0.2) {
+        if (!ALL(x, z) || roadDist(x, z, id, ['main']) < 0.2) {
           end();
           continue;
         }
@@ -280,7 +332,7 @@ function lanes() {
   });
   // にぎやかな 大通りほど、人が 多い
   SUM = 0;
-  for (const L of LANE) L.w = SUM += L.len * (L.main ? 3 : 1);
+  for (const L of LANE) L.w = SUM += L.len * (L.dirt ? 0.5 : L.main ? 3 : 1.3);
 }
 const lane = () => {
   const k = Math.random() * SUM;
@@ -300,9 +352,14 @@ const at = (L, d) => {
     l = Math.hypot(dx, dz) || 1;
   return [p[a][0] + dx * k, p[a][1] + dz * k, dx / l, dz / l];
 };
-function person() {
-  return {
-    b: (Math.random() * BODY.length) | 0,
+// 村の うちは 村の 人が 多く、町が 大きくなると 町の 人が ふえる
+const VOICE = [1.3, 0.9, 1.2, 0.85, 0.78, 1.15, 1.05];
+function person(farm) {
+  const city = farm ? false : Math.random() < 0.45 + rank() * 0.14,
+    b = city ? (Math.random() * CITY.length) | 0 : CITY.length + ((Math.random() * FARM.length) | 0);
+  const w = {
+    b,
+    pitch: VOICE[b] * rr(0.94, 1.06),
     t: new THREE.Color(pick(SHIRT)),
     v: rr(1.05, 1.5),
     ph: Math.random(),
@@ -315,8 +372,31 @@ function person() {
     u: 0,
     k: 'walk',
     kasa: (Math.random() * 7) | 0,
-    far: 1e9
+    far: 1e9,
+    tip: 0, // たおれて いる 角度
+    hop: 0, // 地面からの 高さ
+    stay: 0, // 立ちどまる 残りの 秒
+    label: '村の 人',
+    crowd: true,
+    talkT: 0,
+    look(x, z) {
+      w.to = Math.atan2(x - w.x, z - w.z);
+    }
   };
+  // ふきだし・会話が つかう 場所
+  w.pos = {
+    get x() {
+      return w.x;
+    },
+    get y() {
+      return w.y;
+    },
+    get z() {
+      return w.z;
+    }
+  };
+  w.tall = 1.95;
+  return w;
 }
 // 見えない ところに 出てくる
 function place(w, cut) {
@@ -324,7 +404,7 @@ function place(w, cut) {
     sx = -Math.sin(cam.yaw),
     sz = -Math.cos(cam.yaw);
   // はじめから 信号で 待っている 人
-  if (cut && Math.random() < 0.3) {
+  if (cut && w.b < 4 && Math.random() < 0.3) {
     const c = pick(X);
     if (c && c.q.length < 9 && Math.hypot(c.x - p.x, c.z - p.z) < 70) {
       const s = Math.random() < 0.5 ? -1 : 1;
@@ -342,7 +422,7 @@ function place(w, cut) {
       return true;
     }
   }
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 40; i++) {
     const L = lane(),
       d = Math.random() * L.len,
       [x, z] = at(L, d),
@@ -445,7 +525,7 @@ function step(w, dt, flee) {
     }
     v = Math.min(d / Math.max(dt, 0.001), v * (flee ? 3.2 : 1.6));
     // 横断歩道の そばを とおると、ときどき わたる
-    if (!(w.skip > 0) && !flee)
+    if (!(w.skip > 0) && !flee && w.b < 4)
       for (const c of X) {
         const s = (w.x - c.x) * c.nx + (w.z - c.z) * c.nz,
           q = Math.abs((w.x - c.x) * c.nz - (w.z - c.z) * c.nx);
@@ -473,11 +553,14 @@ function step(w, dt, flee) {
 /* ---------- 立っている人：列・おしゃべり・バス待ち ---------- */
 function groups() {
   S = [];
-  const add = (x, z, f, k, r = 1) => {
-      const w = person();
-      Object.assign(w, { x, z, f, k, rank: r });
+  const add = (x, z, f, k, r = 1, o) => {
+      const w = person(o?.farm);
+      Object.assign(w, { x, z, f, f0: f, k, k0: k, rank: r, still: true, ...o });
       S.push(w);
+      return w;
     },
+    // 畑・庭で はたらく 人（雨と 夜は いない）
+    work = (x, z, f, k, o) => add(x, z, f, k, 0, { farm: true, day: 1, ...o }),
     line = (x, z, dx, dz, n, f, r) => {
       for (let i = 0; i < n; i++)
         add(
@@ -491,20 +574,49 @@ function groups() {
     duo = (x, z, a, r) => {
       const c = Math.sin(a) * 0.45,
         s = Math.cos(a) * 0.45;
-      add(x - c, z - s, a, pick(['talk1', 'talk2']), r);
-      add(x + c, z + s, a + Math.PI, pick(['talk1', 'bagR', 'fold']), r);
+      add(x - c * 1.3, z - s * 1.3, a, 'chat1', r);
+      add(x + c * 1.3, z + s * 1.3, a + Math.PI, 'chat2', r);
     },
     { park: PK, hall: HA, conbini: CO, super: SU } = PLACE;
-  line(33.6, -17.9, -0.95, 0.03, 6, 1.57, 1); // 食堂の 列
-  line(-12.9, 27.4, -0.1, 0.95, 4, Math.PI * 0.9, 1); // バス停
+  // 村の 暮らし：畑を たがやす・草とり・あぜの 草かり
+  let k = 0;
+  for (const f of FIELDS) {
+    if (f.k === 'grass' || f.x < -210 || f.x > 230) continue;
+    const q = (a, b) => [f.x + a * f.c + b * f.s, f.z - a * f.s + b * f.c];
+    k++;
+    if (f.k === 'veg') {
+      let [x, z] = q(f.w * rr(-0.3, 0.3), f.d * 0.5 - 1.6);
+      work(x, z, rr(-3, 3), 'hoe');
+      [x, z] = q(f.w * rr(-0.35, 0.35), -f.d * 0.5 + 2);
+      work(x, z, rr(-3, 3), 'weed');
+    } else if (k % 2 && f.k !== 'sun') {
+      const [x, z] = q(f.w * rr(-0.3, 0.3), f.d * 0.5 - 0.5);
+      work(x, z, f.ry + Math.PI * (k % 4 > 1 ? 1 : 0), 'mow');
+    }
+  }
+  // 家の まえ：はき そうじ・草とり・おとなりさんと 立ち話
+  HOUSES.forEach((h, i) => {
+    const x = h.x + (i % 2 ? 1 : -1) * h.w * 0.28,
+      z = h.z + h.d / 2 + 2.6;
+    if (roadDist(x, z) < 0.3 || roadDist(x, z) > 20) return;
+    if (i % 5 === 1) work(x, z, rr(-0.6, 0.6), 'mow', { rain: 0 });
+    else if (i % 5 === 3) work(x, z, rr(-3, 3), 'weed');
+    else if (i % 10 === 5) duo(x, z, rr(0, 3), 0);
+    else if (i % 10 === 0) add(x, z, rr(-0.5, 0.5), pick(['fold', 'idle']), 0, { farm: true, day: 1 });
+  });
+  duo(PK.x - 8, PK.z + 2, 1.9, 0);
+  duo(SU.x - 14, SU.z + 14.3, 1.2, 0);
+  duo(-62, 12.4, 0.3, 0); // 商店街の はずれ
+  duo(0.6, -17.5, 0.5, 0);
+  line(33.6, -17.9, -0.95, 0.03, 3, 1.57, 0); // 食堂の 列
+  line(-12.9, 27.4, -0.1, 0.95, 2, Math.PI * 0.9, 0); // バス停
+  line(30.7, -17.8, -0.95, 0.03, 3, 1.57, 1);
+  line(-13.1, 29.3, -0.1, 0.95, 2, Math.PI * 0.9, 1);
   line(23.4, -17.2, 0.1, 0.9, 3, Math.PI, 2); // くじの 列
   duo(CO.x + 8, CO.z + 7.6, 0.8, 1);
-  duo(PK.x - 8, PK.z + 2, 1.9, 2);
   duo(PK.x + 13, PK.z + 3, 0.4, 2);
   duo(HA.x + 12, HA.z + 11.4, 2.6, 2);
-  duo(SU.x - 14, SU.z + 14.3, 1.2, 2);
   duo(53, -4.6, 1.5, 3);
-  duo(0.6, -17.5, 0.5, 3);
   if (isBuilt('dept')) line(37.6, 20.7, -0.95, 0, 7, 1.57, 2);
   if (isBuilt('wheel')) {
     line(200, 47.6, -0.95, 0, 7, 1.57, 2);
@@ -512,7 +624,7 @@ function groups() {
   const P = props.platform;
   for (let i = 0; i < 7; i++) {
     const [x, z] = P.L(-7 + i * 1.9 + rr(-0.3, 0.3), 0.9);
-    add(x, z, -0.14 + rr(-0.2, 0.2), pick(['phone', 'phone', 'idle', 'bagR']), i % 3 ? 2 : 1);
+    add(x, z, -0.14 + rr(-0.2, 0.2), pick(['phone', 'phone', 'idle', 'bagR']), i % 3 ? 2 : 0);
     S[S.length - 1].y0 = P.y;
   }
   S = S.filter(w => w.y0 !== undefined || !wallAt(w.x, heightAt(w.x, w.z) + 1, w.z));
@@ -528,6 +640,26 @@ function umbrellas() {
   KASA.count = 0;
   scene.add(KASA);
 }
+// くわ・草かり機
+const TOOLS = { hoe: ['kuwa', null], mow: ['kusakari', null] };
+function tools() {
+  for (const k in TOOLS) {
+    const T = TOOLS[k],
+      g = model(T[0]),
+      L = [];
+    g.updateMatrixWorld(true);
+    g.traverse(m => {
+      if (!m.isMesh) return;
+      const o = new THREE.InstancedMesh(m.geometry, m.material, 24);
+      o.castShadow = true;
+      o.frustumCulled = false;
+      o.count = 0;
+      scene.add(o);
+      L.push([o, m.matrixWorld.clone()]);
+    });
+    T[1] = { L, n: 0, fix: new THREE.Matrix4().makeRotationX(TOOL[T[0]]) };
+  }
+}
 const KC = [0xe4ecf0, 0xe4ecf0, 0x2c3a5c, 0x23262c, 0xa83848, 0x2f6b55, 0xd8b048].map(c => new THREE.Color(c));
 
 /* ---------- まい回 ---------- */
@@ -537,23 +669,30 @@ export function initCrowd(s) {
 const crossers = [];
 // 車が 止まる ための、いま わたっている 横断歩道
 export const walking = () => crossers;
-let was = -1,
+let clock = 0,
+  was = -1,
   lastX = 0,
   lastZ = 0,
   scare = 0;
 const m4 = new THREE.Matrix4(),
+  hm = new THREE.Matrix4(),
+  hm2 = new THREE.Matrix4(),
   q4 = new THREE.Quaternion(),
+  qt = new THREE.Quaternion(),
+  XX = new THREE.Vector3(1, 0, 0),
   UP = new THREE.Vector3(0, 1, 0),
   v3 = new THREE.Vector3(),
   s3 = new THREE.Vector3();
 export function updateCrowd(dt, camera, film) {
   const r = rank();
-  if (!r || state < 0) return;
+  if (state < 0) return;
+  clock += dt;
   if (!state) load();
   if (state === 2) {
     if (baker.next().done) {
       state = 3;
       umbrellas();
+      tools();
     }
     return;
   }
@@ -598,16 +737,30 @@ export function updateCrowd(dt, camera, film) {
       i = N[w.b];
     if (i >= b.max) return;
     N[w.b]++;
-    m4.compose(v3.set(w.x, w.y, w.z), q4.setFromAxisAngle(UP, w.f), s3.setScalar(w.s));
+    q4.setFromAxisAngle(UP, w.f);
+    if (w.tip) q4.multiply(qt.setFromAxisAngle(XX, w.tip));
+    m4.compose(v3.set(w.x, w.y + w.hop, w.z), q4, s3.setScalar(w.s));
     b.o.setMatrixAt(i, m4);
-    const row = ROW[k];
-    if (k === 'walk' || k === 'run' || k === 'kasa') {
-      const q = (((w.ph % 1) + 1) % 1) * WF,
-        a = Math.floor(q) % WF;
-      b.aF.setXYZ(i, row + a, row + ((a + 1) % WF), q - Math.floor(q));
+    const [row, cnt] = b.sheet[k] || b.sheet[k === 'kasa' ? 'walk' : 'idle'];
+    if (cnt > 1) {
+      const u = SEC[k] ? clock / SEC[k] + w.v * 7 : w.ph,
+        q = (((u % 1) + 1) % 1) * cnt,
+        a = Math.floor(q) % cnt;
+      b.aF.setXYZ(i, row + a, row + ((a + 1) % cnt), q - Math.floor(q));
     } else b.aF.setXYZ(i, row, row, 0);
     b.aT.setXYZ(i, w.t.r, w.t.g, w.t.b);
-    if (wet && nk < 110 && k !== 'run') {
+    const T = TOOLS[k]?.[1];
+    if (T && T.n < 24 && d < 45) {
+      const H = HAND[BODY[w.b]],
+        A = H[b.aF.getX(i)].elements,
+        B = H[b.aF.getY(i)].elements,
+        z = b.aF.getZ(i);
+      for (let e = 0; e < 16; e++) hm2.elements[e] = A[e] + (B[e] - A[e]) * z;
+      hm.multiplyMatrices(m4, hm2).multiply(T.fix);
+      for (const [o, e] of T.L) o.setMatrixAt(T.n, hm2.multiplyMatrices(hm, e));
+      T.n++;
+    }
+    if (wet && nk < 110 && k !== 'run' && w.b < 4 && !w.tip) {
       // かさは 体の すこし まえ、右手の 上
       const c = Math.cos(w.f),
         s = Math.sin(w.f);
@@ -639,10 +792,12 @@ export function updateCrowd(dt, camera, film) {
         }
         if (!place(w, cut)) continue;
       }
-      step(w, dt, scare > 0);
+      if (w.hit) w.hit(w, dt);
+      else if (w.stay > 0) turnTo(w, dt);
+      else step(w, dt, scare > 0);
       if (w.f === null) continue;
       if (w.go) crossers.push(w.cross);
-      w.y = heightAt(w.x, w.z) + ((w.L?.main || w.cross) && !w.go ? 0.18 : 0.09);
+      w.y = surfaceAt(w.x, w.z, heightAt(w.x, w.z) + 0.4).y;
       draw(w, wet && !scare ? (w.k === 'walk' ? 'kasa' : 'wait') : w.k);
       const d = Math.hypot(w.x - p.x, w.z - p.z);
       if (d < 0.5 && !player.lock && !player.car && Math.abs(w.y - p.y) < 1) {
@@ -653,8 +808,19 @@ export function updateCrowd(dt, camera, film) {
     }
     if (!scare)
       for (const w of S) {
-        if (w.rank > r || (busy < 0.4 && w.y0 === undefined)) continue;
-        draw(w, wet && w.y0 === undefined ? 'wait' : w.k);
+        if (w.rank > r || (busy < 0.4 && w.y0 === undefined) || (w.day && (wet || h < 6.5 || h > 18))) {
+          w.gone = true;
+          continue;
+        }
+        w.gone = false;
+        if (Math.hypot(w.x - cx, w.z - cz) > 84) continue;
+        if (w.hit) w.hit(w, dt);
+        else if (w.stay > 0) turnTo(w, dt);
+        else if (w.k !== w.k0 || w.f !== w.f0) {
+          w.k = w.k0;
+          w.f += wrap(w.f0 - w.f) * (1 - Math.exp(-dt * 5));
+        }
+        draw(w, wet && w.y0 === undefined && !w.tip ? 'wait' : w.k);
         const d = Math.hypot(w.x - p.x, w.z - p.z);
         if (d < 0.5 && !player.lock && !player.car && Math.abs(w.y - p.y) < 1) {
           const k = 0.5 / Math.max(d, 0.05);
@@ -669,11 +835,44 @@ export function updateCrowd(dt, camera, film) {
     if (!N[i]) return;
     b.o.instanceMatrix.needsUpdate = b.aF.needsUpdate = b.aT.needsUpdate = true;
   });
+  for (const k in TOOLS) {
+    const T = TOOLS[k][1];
+    for (const [o] of T.L) {
+      o.count = T.n;
+      o.visible = T.n > 0;
+      if (T.n) o.instanceMatrix.needsUpdate = true;
+    }
+    T.n = 0;
+  }
   KASA.count = nk;
   KASA.visible = nk > 0;
   if (nk) {
     KASA.instanceMatrix.needsUpdate = true;
     KASA.instanceColor.needsUpdate = true;
   }
+}
+// はなして いる あいだ：立ちどまって こちらを むく
+function turnTo(w, dt) {
+  w.stay -= dt;
+  w.talkT -= dt;
+  w.u = 0;
+  w.k = w.talkT > 0 ? 'chat1' : 'idle';
+  if (w.to !== undefined) w.f += wrap(w.to - w.f) * (1 - Math.exp(-dt * 7));
+  if (w.stay <= 0) w.to = undefined;
+}
+// いちばん 近い 人
+export function nearestFolk(p, r = 1.9) {
+  if (state !== 3 || room.key || scare) return null;
+  let b = null;
+  for (const L of [W, S])
+    for (const w of L) {
+      if (w.gone || w.f === null || w.rank > rank() || w.cross?.go) continue;
+      const d = Math.hypot(w.x - p.x, w.z - p.z);
+      if (d < r && Math.abs(w.y - p.y) < 1.4) {
+        r = d;
+        b = w;
+      }
+    }
+  return b;
 }
 export const crowdDbg = { W: () => W, S: () => S, LANE: () => LANE, X: () => X, M: () => M, state: () => state };

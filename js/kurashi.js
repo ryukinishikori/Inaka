@@ -306,7 +306,7 @@ const seen = p => room.key === null && Math.hypot(p[0] - player.pos.x, p[1] - pl
     for (const q of L) if (h >= q[0]) s = q;
     return s;
   };
-const busy = n => alert.on || n.ctrl;
+const busy = n => alert.on || n.ctrl || n.talking;
 function arriveAt(n, s) {
   n.trip = null;
   if (s === 'home' || s === 'train') {
@@ -583,21 +583,20 @@ function pay(id, n) {
     A.later(3.4, () => A.toast('村の みんなと ともだち', '＋5,000円', 5));
   }
 }
-// はなしかけた とき。お願いごとの 話を したら true
+export const whereIs = id => (id ? near1(id) : null);
+// はなしかけた とき：'done'=とどけた（お礼を 言う）　'new'=たのみたい　'again'=まだ？
 export function talkAsk(n) {
   if (alert.on) return false;
   // とどけもの：あいて が この人
   const g = IDS.find(id => state(id) === 1 && ASK[id].k === 'go' && ASK[id].v === n.id);
   if (g) {
-    n.look(player.pos.x, player.pos.z);
     pay(g, n);
-    return true;
+    return 'done';
   }
   const q = ASK[n.id],
     s = state(n.id);
   if (!q || s === 2 || (!s && !openTo(n.id))) return false;
   if (s && ready(n.id)) {
-    n.look(player.pos.x, player.pos.z);
     if (q.k === 'item') A.take(q.v);
     const L = q.k === 'bug' ? A.bag.bugs : A.bag.fish;
     if (['bug', 'fish', 'big'].includes(q.k)) {
@@ -606,21 +605,20 @@ export function talkAsk(n) {
       A.saveBag();
     }
     pay(n.id, n);
-    return true;
+    return 'done';
   }
+  if (!s) return 'new';
   // 2回めからは、3回に 1回だけ くりかえす
   n.asked = (n.asked || 0) + 1;
-  if (s && n.asked % 3 !== 1) return false;
-  n.look(player.pos.x, player.pos.z);
-  say(n, q.q, 3.4);
-  if (!s) {
-    life.ask[n.id] = 1;
-    saveLife();
-    sfx('page');
-    A.goal('ask_' + n.id);
-    if (q.k === 'find') lost();
-  }
-  return true;
+  return n.asked % 3 === 1 ? 'again' : false;
+}
+// 「いいよ！」と 言った
+export function accept(n) {
+  life.ask[n.id] = 1;
+  saveLife();
+  sfx('page');
+  A.goal('ask_' + n.id);
+  if (ASK[n.id].k === 'find') lost();
 }
 /* 頭の 上の しるし：！=お願いが ある、○=わたせる */
 const MARK = {};
