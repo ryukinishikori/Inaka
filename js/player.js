@@ -63,7 +63,6 @@ export const vel = { x: 0, z: 0 };
 let body,
   B,
   dist = 4.6,
-  side = 0.85,
   tilt = 0;
 const target = new THREE.Vector3();
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-dt * k)),
@@ -454,23 +453,13 @@ export function updatePlayer(dt, camera, active) {
     (dist > 0.8 || player.fixed) &&
     !(player.inv > 0.5 && !player.lock && Math.floor(performance.now() / 70) % 2) &&
     !player.hide;
-  // ぼくは 画面の まん中より 左下。まえの 景色が 見えるように
-  let sw = C ? 0 : inn ? 0.5 : F ? 0.75 : 0.95;
-  const rx = Math.cos(cam.yaw),
-    rz = -Math.sin(cam.yaw);
-  while (
-    sw > 0.06 &&
-    blocked(target.x + dx * dist + rx * (sw + 0.25), target.y + dy * dist, target.z + dz * dist + rz * (sw + 0.25))
-  )
-    sw -= 0.15;
-  side = damp(side, Math.max(0, sw), 6, dt);
+  // ぼくは いつも 左右の まん中。すこし 下に 置いて、まえの 景色が 見えるように
   // 親玉の ほうを むいて いる ときは、顔が 見えるまで 見上げる
   const toB = F && cam.up ? clamp((Math.cos(cam.yaw + Math.PI - cam.upA) - 0.55) * 3, 0, 1) : 0;
   tilt = damp(tilt, toB * cam.up, 3, dt);
-  const ox = rx * side,
-    oz = rz * side,
-    up = (C ? 0 : 0.3) * (dist / 4.6) + Math.tan(tilt) * dist;
-  camera.position.set(target.x + dx * dist + ox, target.y + dy * dist + 0.15, target.z + dz * dist + oz);
+  const rise = C ? 0 : inn ? 0.1 : F ? 0.62 : 0.34, // カメラを 上げて、ぼくの 頭ごしに 見る
+    up = (C ? 0 : F ? 0.62 : 0.42) * (dist / 4.6) + Math.tan(tilt) * dist;
+  camera.position.set(target.x + dx * dist, target.y + dy * dist + 0.15 + rise, target.z + dz * dist);
   if (inn) camera.position.y = Math.min(camera.position.y, (player.roof || 99) - 0.22);
   if (player.shake > 0.004) {
     const t = performance.now() / 1000,
@@ -484,7 +473,7 @@ export function updatePlayer(dt, camera, active) {
     heightAt(camera.position.x, camera.position.z) +
       (surfaceAt(camera.position.x, camera.position.z, camera.position.y + 3).kind === 'paddy' ? 1.15 : 0.35)
   );
-  camera.lookAt(target.x + ox, target.y + 0.15 + up + Math.max(0, -dy) * 3, target.z + oz);
+  camera.lookAt(target.x, target.y + 0.15 + up + Math.max(0, -dy) * 3, target.z);
 }
 // たたかう姿勢：k=0→1 でふりぬく
 const SW = {
