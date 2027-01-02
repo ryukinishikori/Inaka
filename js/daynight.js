@@ -104,7 +104,7 @@ export function buildSky(s, sunLight, hemiLight) {
       fragmentShader: `uniform vec3 top,low,sd,sc; uniform float night,t,grey,ecl,boil,milky; varying vec3 d;
       float hs(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y); }
       void main(){ vec3 n=normalize(d); vec3 c=mix(low,top,pow(clamp(n.y*1.5,0.,1.),.6)); float a=max(dot(n,sd),0.);
-      if(n.y>.02){ vec2 q=n.xz/(n.y+.12)*1.4+vec2(t*.004,0.); float w=ns(q*vec2(1.,2.6)+ns(q*2.)*1.5)*.5+ns(q*vec2(3.,7.))*.28+ns(q*vec2(8.,17.))*.14; w=smoothstep(.46,.86,w)*smoothstep(.02,.3,n.y)*(1.-night*.85); c=mix(c,mix(low,vec3(1.),.55)*(.75+.25*(1.-night)),w*.5); }
+      if(n.y>.02){ vec2 q=n.xz/(n.y+.12)*1.4+vec2(t*.004,0.); float w=ns(q*vec2(1.,2.6)+ns(q*2.)*1.5)*.5+ns(q*vec2(3.,7.))*.28+ns(q*vec2(8.,17.))*.14; w=smoothstep(.46,.86,w)*smoothstep(.02,.3,n.y)*(1.-night*.85); c=mix(c,mix(low,vec3(1.),.55)*(.75+.25*(1.-night)),w*.5*step(grey,.95)); }
       if(boil>.01&&n.y>0.){ vec2 q=n.xz/(n.y+.16)*1.1+vec2(t*.02,t*.045); float w=ns(q+ns(q*1.7+t*.03)*1.6)*.6+ns(q*3.1-t*.05)*.28+ns(q*7.)*.12; float e=smoothstep(.36,.72,w); c=mix(c,mix(top*.55,low*1.35,pow(1.-abs(w-.5)*2.,5.)),boil*smoothstep(0.,.14,n.y)*(.35+.6*e)); }
       c=mix(c,vec3(dot(c,vec3(.33)))*.8,grey); c+=sc*(pow(a,14.)*.16*(1.-night)+pow(a,180.)*.35)*(1.-grey); c=mix(c,mix(mix(sc*3.4+vec3(1.1,.85,.5),vec3(1.05,1.08,1.15),night),sc*1.5,boil),smoothstep(.9988,.9991,a)*(1.-grey)*(1.-boil*.6));
       if(ecl>.01){ float r=acos(clamp(a,0.,1.)); c+=vec3(1.,.55,.4)*exp(-max(0.,r-.075)*16.)*.9*ecl*step(.075,r); c=mix(c,vec3(0.),ecl*(1.-smoothstep(.073,.077,r))); }
@@ -479,6 +479,7 @@ export function updateTime(dt, now, player, camera, height) {
       scene.fog.color.set(T.fog[0]);
       scene.fog.density = T.fog[1];
     }
+    if (T.grey !== undefined) u.grey.value = T.grey;
     if (T.milky !== undefined) u.milky.value = T.milky;
     if (T.amb !== undefined) sky.amb.value = T.amb;
   }

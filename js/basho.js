@@ -542,13 +542,14 @@ export function goTo(k, at, o = {}) {
   fade(
     ok => {
       going = false;
+      o.before?.();
       if (!ok) {
         A.toast('いまは 行けない', '電波の いい ところで もう一度。', 3);
         return;
       }
       make(d);
       stand(d, at);
-      d.from = d.gate || back;
+      d.from = d.gate || o.from || back;
       d.arrive?.(d.P, !!at);
       if (!at) {
         const first = !life.tabi[k];
@@ -654,7 +655,8 @@ let tick = 0;
 export function updateBasho(dt, now) {
   const d = tabi.d;
   if (d) {
-    if (player.pos.x > FAR && d.P) {
+    if (player.pos.x < FAR) d.inside?.(dt, now, d.P);
+    else if (d.P) {
       d.P.step(dt, now);
       d.update?.(dt, now, d.P);
     }

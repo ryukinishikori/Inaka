@@ -2124,15 +2124,28 @@ const itazura2 = {
             warp(C.CIRCLE.x + 0.3, C.CIRCLE.z + 0.3, 3.14);
             run(2);
             const up = !!g.play.modeNow();
+            let ask = 0;
             for (let k = 0; k < 80 && g.play.modeNow(); k++) {
               run(0.5, 1 / 20);
+              // 1回めは「おろして もらう」、2回めは 何も えらばずに とじる
+              const q = document.getElementById('card');
+              if (!q.hidden && /宇宙人の さそい/.test(q.textContent)) {
+                ask++;
+                const w = i ? /とじる/ : /おろして/;
+                [...q.querySelectorAll('button')].find(b => w.test(b.textContent)).click();
+              }
               await new Promise(r => setTimeout(r, 5));
             }
-            out.push(up, Math.hypot(g.player.pos.x - C.CIRCLE.x, g.player.pos.z - C.CIRCLE.z) < 6, g.player.lock);
+            out.push(
+              up,
+              ask === 1,
+              Math.hypot(g.player.pos.x - C.CIRCLE.x, g.player.pos.z - C.CIRCLE.z) < 6,
+              g.player.lock
+            );
           }
           return [out, S.life.yen - y, S.life.saware];
         });
-        assert.deepEqual(r, [[true, true, false, true, true, false], 500, 2]);
+        assert.deepEqual(r, [[true, true, true, false, true, true, true, false], 500, 2]);
       }
     ],
     [

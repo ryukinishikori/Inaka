@@ -172,6 +172,10 @@ export const FUN = {
   yagi: '書類を ヤギに 出した',
   rikon: '織姫と 彦星の 調停',
   tobiori: '雲から とびおりた',
+  ginga: 'となりの 銀河へ 行った',
+  papa: 'お父さんに 会った',
+  meishi: '宇宙人と 名刺を 交換した',
+  tikyu: 'お父さんと 地球を 見た',
   okan: '大ダコの お母さんに 会った',
   todai: '灯台に のぼった',
   ...Object.fromEntries(ORDER.map(k => [k, 1]))
@@ -1723,7 +1727,13 @@ function pumpUp() {
   toast('空気まんたん！', '自転車が はやくなった。', 4);
 }
 const doorName = on =>
-  room.key ? (on ? '戦いに もどる' : 'そとへ 出る') : closed(door) ? 'しまっている' : ROOMS[door].enter;
+  room.key && door === room.key
+    ? on
+      ? '戦いに もどる'
+      : 'そとへ 出る'
+    : closed(door)
+      ? 'しまっている'
+      : ROOMS[door].enter;
 function canDo(on) {
   if (mode || menuOn || fading()) return null;
   // 車や 自転車で 町の はしまで 来た ときは、とめて 先へ 行ける
@@ -1786,7 +1796,7 @@ function useDoor() {
     sfx('door');
     return;
   }
-  if (room.key) goOut();
+  if (room.key && door === room.key) goOut();
   else {
     if (player.fight) return;
     if (closed(door)) {

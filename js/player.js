@@ -752,6 +752,10 @@ function animate(dt) {
   } else if (player.car) {
     g.set(POSE.drive(t), 20, dt);
     seat = SEAT[player.car.kind]?.[1] + 0.06 || 0.98;
+  } else if (player.pose === 'act' && player.act) {
+    // 映像などで きめた うごき（seat=すわる 高さ）
+    g.set(player.act(t), 12, dt);
+    seat = player.seat ?? null;
   } else if (player.pose === 'sit') {
     g.set(POSE.sit(t), 14, dt);
     seat = 0.43;

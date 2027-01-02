@@ -621,7 +621,301 @@ const asobi = () => {
     )
   };
 };
-const TR = { day, evening, night, horror, march, rainbow, asobi },
+
+/* ---------- 町の 外の 曲 ---------- */
+const cs = L => L.map(s => s.split(' '));
+// 海辺の 町：ゆるい ボサノバ
+const hama = () => {
+  const ch = cs([
+      'f2 a3 c4 e4',
+      'd3 a3 c4 f4',
+      'g2 bb3 d4 f4',
+      'c3 bb3 d4 e4',
+      'f2 a3 c4 e4',
+      'd3 a3 c4 f4',
+      'bb2 bb3 d4 f4',
+      'c3 bb3 c4 e4',
+      'bb2 a3 d4 f4',
+      'c3 g3 c4 e4',
+      'a2 g3 c4 e4',
+      'd3 f#3 c4 d4',
+      'g2 bb3 d4 f4',
+      'c3 bb3 d4 e4',
+      'f2 a3 c4 e4',
+      'f2 a3 c4 d4'
+    ]),
+    B = [],
+    H = [];
+  ch.forEach((c, b) => {
+    B.push(
+      [b * 8, no(c[0]), 2],
+      [b * 8 + 3, no(c[0]) + 7, 0.9],
+      [b * 8 + 4, no(c[0]) + 7, 2],
+      [b * 8 + 7, no(c[0]), 0.9]
+    );
+    for (const i of b % 2 ? [1, 4, 6] : [0, 3, 6]) for (const n of c.slice(1)) H.push([b * 8 + i, no(n), 0.8]);
+  });
+  return {
+    bpm: 104,
+    len: 128,
+    rest: [14, 30],
+    v: 0.7,
+    P: [
+      ['gt', B, 0.17, 0],
+      ['gt', H, 0.075, -0.3],
+      [
+        'mar',
+        seq(
+          'c5/2 a4/1 c5/2 e5/3 d5/1 c5/2 a4/5 bb4/2 d5/1 f5/2 d5/3 e5/1 d5/2 c5/5 c5/2 a4/1 c5/2 g5/3 f5/1 e5/2 c5/5 d5/2 f5/1 a5/2 f5/3 g5/3 e5/1 c5/4 a5/3 f5/1 d5/4 g5/3 e5/1 c5/4 e5/1 g5/1 c6/2 b5/1 g5/3 f#5/2 a5/2 d5/4 bb4/1 d5/1 f5/2 a5/2 g5/2 e5/1 g5/1 bb5/2 a5/1 g5/3 f5/2 c5/1 a4/2 c5/3 f5/2 r/6'
+        ),
+        0.13,
+        0.25
+      ]
+    ],
+    D: drum(
+      [
+        ['h', 'xXxXxXxX', 0.7],
+        ['x', ['X..X..X.', '..X.X...'], 0.13]
+      ],
+      16
+    )
+  };
+};
+// 巨人の 村：大きな 足どりの 上を、小さな 笛が ちょこちょこ 歩く
+const kyojin = () => {
+  const T = seq(
+    'd2/3 a2/1 d2/4 f2/3 c3/1 f2/4 g2/3 d3/1 g2/4 a2/3 e3/1 a2/4 d2/3 a2/1 d2/4 bb2/3 f3/1 bb2/4 g2/3 d3/1 a2/4 d2/4 r/4'
+  );
+  return {
+    bpm: 84,
+    len: 64,
+    rest: [14, 28],
+    v: 0.75,
+    P: [
+      ['tuba', T, 0.17, -0.1],
+      ['brass', hold(cs(['d3 f3', 'c3 f3', 'd3 g3', 'c#3 e3', 'd3 f3', 'd3 f3', 'd3 g3', 'd3 a3']), 8), 0.022, -0.3],
+      [
+        'fue',
+        seq(
+          'r/8 a5/0.5 c6/0.5 a5/0.5 g5/0.5 f5/1 a5/1 c6/2 r/2 r/8 a5/0.5 b5/0.5 c#6/0.5 a5/0.5 e5/1 g5/1 a5/2 r/2 d6/1 a5/1 f5/1 a5/1 d6/2 r/2 f6/1 d6/1 bb5/1 d6/1 f6/2 r/2 g5/0.5 a5/0.5 bb5/1 c#6/1 e6/1 d6/1 c#6/1 a5/2 d6/2 r/6'
+        ),
+        0.05,
+        0.35
+      ]
+    ],
+    D: drum([['o', ['X...x...', 'X...X...'], 0.34]], 8)
+  };
+};
+// 閉園した 遊園地：音の くるった 回転木馬（3拍子）
+const yuen = () => {
+  const ch = cs([
+      'a2 c4 e4',
+      'e2 b3 d4',
+      'f2 a3 c4',
+      'c3 g3 c4',
+      'd3 a3 f4',
+      'a2 c4 e4',
+      'b2 a3 d4',
+      'e2 g#3 d4',
+      'a2 c4 e4',
+      'e2 b3 d4',
+      'f2 a3 c4',
+      'c3 g3 e4',
+      'd3 a3 f4',
+      'a2 c4 e4',
+      'e2 g#3 b3',
+      'a2 c4 e4'
+    ]),
+    O = [],
+    B = [];
+  ch.forEach((c, b) => {
+    B.push([b * 6, no(c[0]) + 12, 2]);
+    for (const i of [2, 4]) for (const n of c.slice(1)) O.push([b * 6 + i, no(n), 1]);
+  });
+  return {
+    bpm: 92,
+    len: 96,
+    rest: [12, 26],
+    v: 0.7,
+    P: [
+      ['boxd', B, 0.1, -0.2],
+      ['boxd', O, 0.035, 0.2],
+      ['cla', B.map(([t, n]) => [t, n - 12, 1.4]), 0.03, -0.1],
+      [
+        'boxd',
+        seq(
+          'e5/3 f5/1 e5/2 d5/4 b4/2 c5/3 d5/1 e5/2 g5/6 f5/3 e5/1 d5/2 e5/2 c5/2 a4/2 b4/3 c5/1 d5/2 g#4/6 a4/2 c5/2 e5/2 b5/4 g5/2 a5/3 g5/1 f5/2 e5/6 d5/2 f5/2 a5/2 c6/4 a5/2 b5/3 g#5/1 e5/2 a5/4 r/2'
+        ),
+        0.085,
+        0.1
+      ]
+    ]
+  };
+};
+// 地底の 商店街：提灯の 下の、あやしくて 楽しい 歌謡曲
+const chitei = () => {
+  const ch = cs([
+      'd2 a3 d4 f4',
+      'd2 a3 d4 f4',
+      'g2 bb3 d4 g4',
+      'd2 a3 d4 f4',
+      'bb2 bb3 d4 f4',
+      'f2 a3 c4 f4',
+      'e2 g3 bb3 d4',
+      'a2 g3 c#4 e4',
+      'd2 a3 d4 f4',
+      'c2 g3 c4 e4',
+      'bb2 f3 bb3 d4',
+      'a2 g3 c#4 e4',
+      'g2 bb3 d4 g4',
+      'd2 a3 d4 f4',
+      'a2 g3 c#4 e4',
+      'd2 a3 d4 f4'
+    ]),
+    B = [],
+    H = [];
+  ch.forEach((c, b) => {
+    const r = no(c[0]) + (no(c[0]) < 40 ? 12 : 0);
+    for (const [i, k] of [
+      [0, 0],
+      [2, 7],
+      [4, 12],
+      [6, 7]
+    ])
+      B.push([b * 8 + i, r + k, 1.5]);
+    for (const i of [2, 6]) for (const n of c.slice(1)) H.push([b * 8 + i, no(n), 0.5]);
+  });
+  return {
+    bpm: 116,
+    len: 128,
+    rest: [12, 26],
+    v: 0.62,
+    P: [
+      ['bass', B, 0.11, 0],
+      ['cla', H, 0.022, -0.35],
+      [
+        'sham',
+        seq(
+          'd5/2 f5/1 e5/1 d5/2 a4/2 d5/1 e5/1 f5/2 a5/4 bb5/2 a5/1 g5/1 f5/2 d5/2 a5/3 f5/1 d5/4 f5/2 d5/1 f5/1 bb5/2 a5/2 c6/2 a5/1 f5/1 c5/4 d5/1 e5/1 g5/2 bb5/2 g5/2 a5/2 g5/1 e5/1 c#5/2 a4/2 d5/2 f5/2 a5/2 d6/2 c6/2 g5/1 e5/1 c5/4 d5/1 f5/1 bb5/2 d6/2 bb5/2 a5/3 g5/1 e5/4 g5/1 bb5/1 d6/2 bb5/1 g5/1 d5/2 f5/2 a5/2 d5/4 e5/1 g5/1 bb5/2 a5/1 g5/1 c#5/2 d5/4 r/4'
+        ),
+        0.14,
+        0.2
+      ]
+    ],
+    D: drum(
+      [
+        ['o', 'x...x...', 0.2],
+        ['x', '..X...X.', 0.2],
+        ['k', ['x.......', '......x.'], 0.22],
+        ['h', 'xxxxxxxx', 0.5]
+      ],
+      16
+    )
+  };
+};
+// 雲の 上の 役場：足もとの ない、ふわふわの 曲
+const kumo = () => {
+  const ch = cs([
+    'c3 g3 b3 e4 f#4',
+    'd3 a3 c4 f#4 a4',
+    'b2 g3 b3 d4 f#4',
+    'e3 g3 b3 d4 g4',
+    'a2 g3 c4 e4 g4',
+    'd3 a3 c4 f#4 a4',
+    'g2 d3 b3 d4 f#4',
+    'g2 d3 b3 d4 a4'
+  ]);
+  return {
+    bpm: 80,
+    len: 64,
+    rest: [14, 30],
+    v: 0.75,
+    P: [
+      ['koto', arp(ch, [0, 2, 3, 4, 3, 2, 4, 3]), 0.05, -0.3],
+      [
+        'pad',
+        hold(
+          ch.map(c => c.slice(1, 4)),
+          8
+        ),
+        0.022,
+        0
+      ],
+      [
+        'fue',
+        seq(
+          'b5/4 a5/1 g5/1 f#5/2 a5/6 r/2 g5/3 f#5/1 d5/2 f#5/2 b4/6 r/2 c5/2 e5/2 g5/2 b5/2 a5/4 f#5/4 g5/3 a5/1 b5/2 d6/2 d6/6 r/2'
+        ),
+        0.055,
+        0.2
+      ],
+      ['box', seq('r/6 e6/1 f#6/1 r/14 b5/1 d6/1 r/14 g6/1 e6/1 r/14 f#6/1 d6/1 r/8'), 0.04, 0.35]
+    ]
+  };
+};
+// となりの 銀河：広くて、しずか
+const ginga = () => {
+  const ch = cs([
+    'a2 e3 b3 c#4',
+    'f#2 e3 a3 c#4',
+    'd3 a3 c#4 f#4',
+    'e3 b3 d4 f#4',
+    'a2 e3 b3 c#4',
+    'c#3 g#3 b3 e4',
+    'd3 a3 c#4 f#4',
+    'e3 b3 d4 a4'
+  ]);
+  return {
+    bpm: 56,
+    len: 64,
+    rest: [10, 22],
+    v: 0.75,
+    P: [
+      ['pad', hold(ch, 8), 0.024, 0],
+      ['box', arp(ch, [-1, 2, -1, 3, -1, 5, -1, -1]), 0.045, 0.3],
+      ['ther', seq('e5/6 c#5/2 b4/6 r/2 a4/4 c#5/4 f#5/6 r/2 e5/4 a5/4 g#5/6 e5/2 f#5/6 c#5/2 b4/5 r/3'), 0.03, -0.25]
+    ]
+  };
+};
+// 会社の 中：どこの 会社にも ながれている、あれ
+const kaisha = () => {
+  const ch = cs([
+      'eb3 g3 bb3 d4',
+      'c3 g3 bb3 eb4',
+      'f2 ab3 c4 eb4',
+      'bb2 ab3 c4 d4',
+      'g2 bb3 d4 f4',
+      'c3 g3 bb3 e4',
+      'f2 ab3 c4 eb4',
+      'bb2 ab3 d4 f4'
+    ]),
+    B = [],
+    H = [];
+  ch.forEach((c, b) => {
+    B.push([b * 8, no(c[0]), 2.6], [b * 8 + 3, no(c[0]), 0.8], [b * 8 + 4, no(c[0]) + 7, 2.6]);
+    for (const i of [0, 3, 6]) for (const n of c.slice(1)) H.push([b * 8 + i, no(n), 0.3]);
+  });
+  return {
+    bpm: 92,
+    len: 64,
+    rest: [8, 18],
+    v: 0.5,
+    P: [
+      ['gt', B, 0.13, 0],
+      ['pf', H, 0.03, -0.25],
+      [
+        'cla',
+        seq(
+          'bb4/3 d5/1 eb5/2 g5/2 f5/3 eb5/1 bb4/4 c5/3 eb5/1 ab5/2 g5/2 f5/6 r/2 d5/3 f5/1 bb5/2 a5/2 g5/3 e5/1 c5/4 ab4/2 c5/2 eb5/2 f5/2 d5/2 bb4/4 r/2'
+        ),
+        0.045,
+        0.2
+      ]
+    ],
+    D: drum([['h', 'x.xxx.xx', 0.45]], 8)
+  };
+};
+const TR = { day, evening, night, horror, march, rainbow, asobi, hama, kyojin, yuen, chitei, kumo, ginga, kaisha },
   get = (n, o) => {
     const k = n === 'battle' ? `b_${o.kind}_${o.boss ? 1 : 0}` : n;
     if (!tracks[k]) {

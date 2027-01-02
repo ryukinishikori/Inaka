@@ -11,6 +11,7 @@ import { life, saveLife, earn } from './store.js';
 import { time } from './daynight.js';
 import { spark, puff } from './fx.js';
 import { sfx } from './audio.js';
+import { later } from './timer.js';
 import { Rig, POSE } from './rig.js';
 import { board, lam, me } from './parts.js';
 
@@ -30,6 +31,8 @@ let scene,
   still = 0,
   armed = true,
   clock = 0;
+// となりの 銀河へ（js/ginga.js が 入れる）
+export const far = { go: null };
 export const hasCircle = () => life.day >= 2;
 
 // たおす もよう（白い ところ）。北が 上
@@ -169,11 +172,11 @@ function ship() {
     new THREE.SphereGeometry(8, 40, 20, 0, 6.3, 0, 1.6),
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
-      uniforms: { t: { value: 0 } },
+      uniforms: { t: { value: 0 }, w: { value: 0 } },
       vertexShader:
         'varying vec3 q; void main(){ q=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader:
-        'uniform float t; varying vec3 q; void main(){ float a=atan(q.z,q.x)/6.2832, y=q.y/8.; float p=step(.04,fract(a*24.))*step(.05,fract(y*7.)); vec3 c=mix(vec3(.05,.1,.12),vec3(.17,.27,.3),p)*(.55+.7*y); float i=floor(a*24.)+floor(y*7.)*24.; float b=step(.86,fract(sin(i*12.99)*437.5))*step(.3,fract(t*.6+fract(sin(i*7.1)*91.))); c+=b*p*mix(vec3(.1,.9,.6),vec3(.9,.5,.9),fract(i*.37))*.55; c+=vec3(.3,1.,.75)*smoothstep(.03,0.,abs(y-.14))*.8; gl_FragColor=vec4(c,1.); }'
+        'uniform float t,w; varying vec3 q; void main(){ float a=atan(q.z,q.x)/6.2832, y=q.y/8.; float p=step(.04,fract(a*24.))*step(.05,fract(y*7.)); vec3 c=mix(vec3(.05,.1,.12),vec3(.17,.27,.3),p)*(.55+.7*y); float i=floor(a*24.)+floor(y*7.)*24.; float b=step(.86,fract(sin(i*12.99)*437.5))*step(.3,fract(t*.6+fract(sin(i*7.1)*91.))); c+=b*p*mix(vec3(.1,.9,.6),vec3(.9,.5,.9),fract(i*.37))*.55; c+=vec3(.3,1.,.75)*smoothstep(.03,0.,abs(y-.14))*.8; float e=fract(sin(floor(a*110.)*12.99)*437.5); c=mix(c,vec3(.01,.02,.05),w*.85)+w*vec3(.6,.85,1.)*smoothstep(.72,1.,fract(y*.8+t*(1.6+e*2.)+e*7.))*step(.45,e)*1.3; gl_FragColor=vec4(c,1.); }'
     })
   );
   O.dome = dome.material;
@@ -304,7 +307,8 @@ function lift() {
       O.ufo.visible = O.beam.visible = O.in.visible = false;
       O.mat.visible = true;
       player.pos.set(X + 0.4, surfaceAt(X, Z, 90).y, Z + 3);
-      player.pose = null;
+      player.pose = player.act = null;
+      O.dome.uniforms.w.value = 0;
       player.air = false;
       cam.yaw = 0.4;
       cam.pitch = 0.3;
@@ -312,6 +316,7 @@ function lift() {
       if (first) earn(500);
       saveLife();
       A.fun('ufo');
+      if (this.far) return;
       A.toast('返却されました', first ? 'おわびに 500円 もらった' : '……首の うしろに「検品ずみ」', 4);
     },
     act() {
@@ -319,9 +324,43 @@ function lift() {
         phase(2);
         this.inside();
       } else if (ph === 2 && t > 0.3) {
-        gap = 0;
-        if (i >= T.length - 1) phase(3);
+        if (i >= T.length - 1) this.ask();
+        else gap = 0;
       } else if (ph === 3) A.end();
+    },
+    // となりの 銀河まで 乗って いくか
+    ask() {
+      if (this.asked) return;
+      this.asked = 1;
+      gap = 99;
+      if (!far.go) return this.back();
+      hush();
+      say(O.men[2], 'コノアト、となりノ 銀河ヘ 行クガ。', 3);
+      later(1.9, () => {
+        if (ph !== 2) return;
+        A.menu('宇宙人の さそい', '「となりの 銀河まで、乗ッテ イクカ」', [
+          ['となりの 銀河まで 乗って いく', '', true, () => this.warp()],
+          ['田んぼに おろして もらう', '', true, () => this.back()]
+        ]);
+        this.wait = 1;
+      });
+    },
+    back() {
+      if (ph !== 2 || this.down) return;
+      this.wait = 0;
+      sfx('pop');
+      A.fade(() => {
+        if (ph === 2) phase(3);
+        this.fall();
+      }, false);
+    },
+    warp() {
+      this.wait = 0;
+      phase(4);
+      hush();
+      sfx('ufo', 4);
+      say(O.men[0], 'ツギハー、アンドロメダー。アンドロメダー。', 2.6);
+      later(2.5, () => ph === 4 && say(O.men[1], 'オ出口ハ、足モト デス。', 1.8));
     },
     inside() {
       O.beam.visible = O.ufo.visible = false;
@@ -376,7 +415,7 @@ function lift() {
           }, false);
           t = -9;
         }
-      } else if (ph === 2) {
+      } else if (ph === 2 || ph === 4) {
         const a = 0.5 + t * 0.045;
         eye.position.set(SX + Math.sin(a) * 5.4, 2.1, Math.cos(a) * 5.4);
         eye.lookAt(SX, 1.15, 0);
@@ -395,19 +434,36 @@ function lift() {
           );
           m.r.apply();
         });
-        if ((gap -= dt) < 0) {
+        const w = O.dome.uniforms.w;
+        w.value += ((ph === 4 ? 1 : 0) - w.value) * (1 - Math.exp(-dt * 2.5));
+        if (ph === 4) {
+          player.pose = 'act';
+          player.act = k => ({
+            ...POSE.idle(k),
+            lu: -0.5,
+            ru: -0.5,
+            lo: 0.5,
+            ro: 0.5,
+            lt: -0.25,
+            rt: -0.25,
+            ls: 0.5,
+            rs: 0.5,
+            tx: -0.1
+          });
+          eye.position.x += Math.sin(clock * 41) * 0.008;
+          eye.position.y += Math.sin(clock * 53) * 0.008;
+          if (t > 4.4 && !this.far) {
+            this.far = 1;
+            far.go([X + 0.4, Z + 3], () => A.end());
+          }
+        } else if (this.wait && $('card').hidden)
+          this.back(); // とじた ときは、おろして もらう
+        else if ((gap -= dt) < 0) {
           if (++i < T.length) {
             hush();
             say(O.men[T[i][0]], T[i][1], 3);
             gap = 2.1 + T[i][1].length * 0.045;
-          } else if (ph === 2) {
-            sfx('pop');
-            A.fade(() => {
-              if (ph === 2) phase(3);
-              this.fall();
-            }, false);
-            gap = 99;
-          }
+          } else this.ask();
         }
       } else {
         // 空から もどって くる
