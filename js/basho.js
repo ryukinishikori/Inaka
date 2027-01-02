@@ -25,7 +25,7 @@ export const BASHO = {};
 let scene,
   A,
   going = false;
-/* d = { name, sub, files, people, gate:[x, z, 帰った ときの 向き, 広さ], fuda:[x, z, 文字]（町の 道しるべ）, label, can:()=>行けるか, h:(x,z)=>高さ, kind, water, edge:[x0,z0,x1,z1]か 半径か (位置)=>直す,
+/* d = { name, sub, files, people, gate:[x, z, 帰った ときの 向き, 広さ], fuda:[x, z, 文字]（町の 道しるべ）, label, can:()=>行けるか, h:(x,z)=>高さ, kind, water, edge:[x0,z0,x1,z1]か 半径か (位置, 中心の x)=>直す,
    start:[x, z, 向き], door:[x, z]（帰り口。はぶくと start）, build(P), update(dt, now, P), arrive(P), sky, sea, wind, quiet, roof, bgm, map, names } */
 export function basho(k, d) {
   const i = Object.keys(BASHO).length,
@@ -34,7 +34,7 @@ export function basho(k, d) {
     k,
     x: FAR + 400 + i * STEP,
     edge(p) {
-      if (e.call) e(p);
+      if (e.call) e(p, d.x);
       else if (typeof e === 'number') {
         const r = Math.hypot(p.x - d.x, p.z);
         if (r > e) {
@@ -610,7 +610,21 @@ export const gateSpots = () =>
       ok: p => !p.car && room.key === null && gateAt(p) === d,
       label: () => d.label,
       go: () => goTo(d.k)
-    }));
+    }))
+    // しまって いる 時間（夜だけ 開く 店など）
+    .concat(
+      Object.values(BASHO)
+        .filter(d => d.gate && d.shut)
+        .map(d => ({
+          x: d.gate[0],
+          z: d.gate[1],
+          k: null,
+          hide: 1,
+          ok: p => !p.car && !d.can() && Math.hypot(p.x - d.gate[0], p.z - d.gate[1]) < d.gate[3],
+          label: () => d.shut[0],
+          go: () => A.toast(d.shut[1], d.shut[2] || '', 3)
+        }))
+    );
 export function initBasho(s, api) {
   scene = s;
   A = api;

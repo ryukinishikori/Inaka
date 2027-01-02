@@ -17,7 +17,24 @@ function dye(r, body, c) {
   m.color.copy(MAT['p_' + body].color).multiply(new THREE.Color(...c));
   r.mesh.material = m;
 }
-// o = { k, body, name, at:[x, y, z, 向き], s:大きさ, tint, pose, seat, lines, deal, pitch, R, walk:[[x,z]…], sp, on:()=>いるか, put(rig, group) }
+// がいこつ用：服は そのまま、肌の 色だけ 骨の 色に
+function honeMat(body) {
+  return (tints[body + 'hone'] ||= (() => {
+    const m = MAT['p_' + body].clone();
+    m.onBeforeCompile = s => {
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        { vec3 q = diffuseColor.rgb; float r = max(q.r, .001), e = q.g / r;
+          float k = smoothstep(.38, .48, e) * (1. - smoothstep(.74, .82, e)) * (1. - smoothstep(.66, .8, q.b / r)) * smoothstep(.1, .2, r);
+          diffuseColor.rgb = mix(q, vec3(.98, .94, .82) * (.35 + .65 * r), k); }`
+      );
+    };
+    m.customProgramCacheKey = () => 'hone';
+    return m;
+  })());
+}
+// o = { k, body, name, at:[x, y, z, 向き], s:大きさ, tint, pose, seat, lines, deal, pitch, R, walk:[[x,z]…], sp, on:()=>いるか, hone:がいこつの 頭の 大きさ, put(rig, group) }
 export function hito(o) {
   const n = { ...o, g: null, r: null, t: Math.random() * 20, i: 0, wait: 0 };
   ALL.push(n);
@@ -33,7 +50,10 @@ function build(n, scene) {
   g.position.set(x, y, z);
   g.rotation.y = f;
   scene.add(g);
-  if (n.tint) dye(r, n.body, n.tint);
+  if (n.hone) {
+    r.mesh.material = honeMat(n.body);
+    wear(r, 'd_hone', 0.07, 0.005, n.hone);
+  } else if (n.tint) dye(r, n.body, n.tint);
   n.g = g;
   n.r = r;
   n.face = f;

@@ -163,6 +163,10 @@ export const FUN = {
   kanran: '観覧車の せんきゃく',
   panda: '100円ぶんの パンダ',
   baito: 'お化け屋敷で はたらいた',
+  chitei: '地底の 商店街へ 行った',
+  honecut: '骨カットに された',
+  denkyu: 'ちょうちんの 電球を かえた',
+  shinrei: '心霊写真に なった',
   okan: '大ダコの お母さんに 会った',
   todai: '灯台に のぼった',
   ...Object.fromEntries(ORDER.map(k => [k, 1]))

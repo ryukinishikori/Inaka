@@ -82,10 +82,29 @@ const U = {
   kB: { value: new THREE.Color() },
   kR: { value: new THREE.Color() }
 };
+const KAO = { kH: { value: new THREE.Vector4(0, 0, 0, 0) }, kHi: { value: 0 } };
+export function hideHead(rig, on) {
+  const k = rig.mesh.skeleton,
+    i = k.bones.indexOf(rig.b.head.o),
+    p = new THREE.Vector3().setFromMatrixPosition(k.boneInverses[i].clone().invert());
+  p.applyMatrix4(rig.mesh.bindMatrix.clone().invert());
+  KAO.kH.value.set(p.x, p.y, p.z, on ? 1 : 0);
+  KAO.kHi.value = i;
+}
 // p_boy_m.webp：赤＝シャツ 緑＝ズボン 青＝リボンと くつ
 export function dyeBoy(m, mask) {
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, U, { kM: { value: mask } });
+    Object.assign(sh.uniforms, U, { kM: { value: mask } }, KAO);
+    // 頭を かくす（がいこつに なった とき）：頭の 点を ぜんぶ 首の 中へ
+    sh.vertexShader =
+      'uniform vec4 kH; uniform float kHi;\n' +
+      sh.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+  #ifdef USE_SKINNING
+  if(kH.w>.5 && dot(vec4(lessThan(abs(skinIndex-vec4(kHi)),vec4(.5))),skinWeight)>.5) transformed=kH.xyz;
+  #endif`
+      );
     sh.fragmentShader =
       'uniform vec3 kT,kB,kR; uniform sampler2D kM;\n' +
       sh.fragmentShader
