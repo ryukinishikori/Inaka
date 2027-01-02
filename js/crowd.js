@@ -796,7 +796,7 @@ export function updateCrowd(dt, camera, film) {
       else if (w.stay > 0) turnTo(w, dt);
       else step(w, dt, scare > 0);
       if (w.f === null) continue;
-      if (w.go) crossers.push(w.cross);
+      if (w.go && w.cross) crossers.push(w.cross);
       w.y = surfaceAt(w.x, w.z, heightAt(w.x, w.z) + 0.4).y;
       draw(w, wet && !scare ? (w.k === 'walk' ? 'kasa' : 'wait') : w.k);
       const d = Math.hypot(w.x - p.x, w.z - p.z);

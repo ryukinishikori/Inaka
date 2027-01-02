@@ -90,6 +90,7 @@ export const have = k => bag.n[k] || 0,
   };
 export const keep = (kind, k, cm) => {
   const L = kind === 'bug' ? bag.bugs : bag.fish;
+  if ((kind === 'bug' ? BUGS : FISH)[k].no) return true; // 見たら はなす 生きもの
   if (L.length >= ROOM) return false;
   L.push({ k, cm });
   saveBag();

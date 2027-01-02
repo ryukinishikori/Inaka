@@ -1504,9 +1504,86 @@ const kaiwa = {
     ]
   ]
 };
+const ikimono = {
+  name: '生きもの',
+  save: { ...KNOW, 'natsu-q': 0 },
+  tests: [
+    [
+      '虫の 輪は 近づかないと 出ない。名まえは つかまえるまで「？」。とぶ虫の 体が 見える 所に いる',
+      async w => {
+        const r = await w.ev(async () => {
+          const B = await import('./js/bugs.js'),
+            A = await import('./js/assets.js'),
+            g = __game,
+            live = B.bugsLive;
+          for (let i = 0; i < 200 && !A.hasModel('z_kabuto'); i++) await new Promise(f => setTimeout(f, 50));
+          g.time.set(11);
+          for (let i = 0; i < 60 && !live.some(b => b.d.where === 'air'); i++) run(0.5);
+          const fly = live.filter(b => b.d.where === 'air'),
+            off = Math.max(...fly.map(b => b.g.position.distanceTo({ x: b.x, y: b.y, z: b.z }))),
+            b = live.find(b => b.d.where === 'tree') || (B.summon('minmin'), live.at(-1)),
+            tag = () => [...document.querySelectorAll('#bugTags>div')].filter(e => !e.hidden).map(e => e.textContent),
+            // ほかの 虫は どけて、1ぴきだけに する
+            see = d => {
+              for (const q of live.splice(0)) if (q !== b) q.g.removeFromParent();
+              live.push(b);
+              warp(b.x + Math.sin(b.a) * d, b.z + Math.cos(b.a) * d, b.a + Math.PI);
+              for (let i = 0; i < 6; i++) {
+                run(0.1);
+                for (const q of live.splice(0)) if (q !== b) q.g.removeFromParent();
+                live.push(b);
+              }
+              B.drawMarks(g.camera, g.player.pos, true, innerWidth, innerHeight, 1);
+              const t = tag();
+              return [B.marks(), t.join()];
+            };
+          const out = { fly: fly.length, off, far: see(9), near: see(2) };
+          g.play.log.bugs[b.k] = 1;
+          out.known = see(2)[1];
+          out.name = b.d.name;
+          return out;
+        });
+        assert.ok(r.fly > 0 && r.off < 0.01, `とぶ虫の ずれ ${r.off}`);
+        assert.deepEqual(r.far, [0, '']);
+        assert.equal(r.near[0], 1);
+        assert.match(r.near[1], /^？/);
+        assert.ok(r.known.startsWith(r.name), r.known);
+      }
+    ],
+    [
+      'どの 虫・魚にも、絵・立体・図鑑の 文・絵日記が ある',
+      async w => {
+        const bad = await w.ev(async () => {
+          const { BUGS } = await import('./js/bugs.js'),
+            { FISH } = await import('./js/asobi.js'),
+            T = await import('./js/diarytext.js'),
+            A = await import('./js/assets.js'),
+            out = [];
+          for (let i = 0; i < 200 && !A.hasModel('z_kabuto'); i++) await new Promise(f => setTimeout(f, 50));
+          for (const [kind, L, X] of [
+            ['虫', BUGS, T.BUG],
+            ['魚', FISH, T.FISH]
+          ])
+            for (const k in L) {
+              const d = L[k];
+              if (!(d.name && d.at && d.hour && d.note?.length > 15 && d.cm[1] >= d.cm[0])) out.push(k + ' 図鑑');
+              if (!((X[k] || d.x)?.length > 40)) out.push(k + ' 絵日記');
+              if (kind === '虫' && !d.glow && !A.hasModel('z_' + k)) out.push(k + ' 立体');
+              const r = await fetch(`assets/zoo/${k}.webp`, { method: 'HEAD' });
+              if (!r.ok) out.push(k + ' 絵');
+            }
+          return [Object.keys(BUGS).length, Object.keys(FISH).length, out];
+        });
+        assert.deepEqual(bad[2], []);
+        assert.ok(bad[0] >= 50 && bad[1] >= 40, bad.join());
+      }
+    ]
+  ]
+};
 export const GROUPS = [
   buttons,
   kaiwa,
+  ikimono,
   ...events,
   touch,
   village,

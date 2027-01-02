@@ -489,6 +489,7 @@ export class Game {
       }
   }
   view(camera, dt) {
+    this.facing = camera.quaternion;
     // 固定カメラ
     if (!this.cam || this.st === 'card' || this.st === 'off') {
       this.sm = true;

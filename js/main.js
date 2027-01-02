@@ -3,7 +3,7 @@ import * as THREE from './three.js';
 import { later, stepTimers } from './timer.js';
 import { beginStart } from './start.js';
 import { comeBack, updateResume, label as lastAt } from './resume.js';
-import { loadAssets, DATA, captureEnv } from './assets.js';
+import { loadAssets, loadLate, DATA, captureEnv } from './assets.js';
 import { quality } from './ground.js';
 import { buildCityTex } from './citytex.js';
 import { buildWorld, updateWorld, thin } from './world.js';
@@ -202,6 +202,7 @@ let playing = false,
   clock = '';
 initTitle(scene);
 requestAnimationFrame(() => requestAnimationFrame(() => $('title').classList.remove('load')));
+setTimeout(loadLate, 400);
 $('msg').textContent = lastAt() ? 'タップして つづきから' : 'タップして はじめる';
 if (lastAt()) $('msg').insertAdjacentHTML('beforeend', `<small>${lastAt()}</small>`);
 $('title').addEventListener('click', () => {

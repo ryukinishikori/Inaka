@@ -212,6 +212,19 @@ function skyCube() {
   t.needsUpdate = true;
   return t;
 }
+const glb = f =>
+  new GLTFLoader().loadAsync(`assets/${f}.glb`).then(g => {
+    g.scene.updateMatrixWorld(true);
+    g.scene.traverse(o => {
+      if (!o.isMesh) return;
+      let r = o;
+      while (r.parent && r.parent !== g.scene) r = r.parent;
+      (GEO[r.name] ||= []).push({ geo: o.geometry, mat: o.material.name.replace(/[._]\d{3}$/, '') });
+    });
+  });
+// あそびはじめてから 読む もの（虫の 立体）。読みおわるまで 虫は 出ない
+export const loadLate = () => glb('mushi').catch(() => {});
+export const hasModel = n => !!GEO[n];
 export function loadAssets(progress) {
   onProgress = progress;
   for (const [n, k] of [
@@ -282,6 +295,16 @@ export function loadAssets(progress) {
   MAT.copper = P({ map: TEX.concrete, normalMap: TEX.concrete_n, ...N(0.4), specular: 0x222222, shininess: 14 });
   MAT.chrome = P({ specular: 0xffffff, shininess: 120, emissive: 0x7f98a8, emissiveIntensity: 0.5 });
   MAT.wing = L({ side: THREE.DoubleSide, transparent: true, opacity: 0.75, depthWrite: false });
+  MAT.mushi = P({ specular: 0x777777, shininess: 46 }); // 虫の 体と 羽（tools/blender/zoo3d.py）
+  MAT.mushi.color.setScalar(1.75); // 木かげでも 見える ように 明るく
+  MAT.mushi.emissive.set(0x14161a);
+  MAT.mwing = L({
+    map: tex('mwing', { repeat: false }),
+    side: THREE.DoubleSide,
+    transparent: true,
+    alphaTest: 0.05,
+    depthWrite: false
+  });
   MAT.net = L({ side: THREE.DoubleSide, transparent: true, opacity: 0.35, depthWrite: false });
   MAT.vinyl = P({
     side: THREE.DoubleSide,
@@ -367,17 +390,7 @@ export function loadAssets(progress) {
     'models9',
     'models10'
   ])
-    track(
-      new GLTFLoader().loadAsync(`assets/${f}.glb`).then(g => {
-        g.scene.updateMatrixWorld(true);
-        g.scene.traverse(o => {
-          if (!o.isMesh) return;
-          let r = o;
-          while (r.parent && r.parent !== g.scene) r = r.parent;
-          (GEO[r.name] ||= []).push({ geo: o.geometry, mat: o.material.name.replace(/[._]\d{3}$/, '') });
-        });
-      })
-    );
+    track(glb(f));
   MAT.sign3 = L({ map: tex('sign3', { repeat: false }) });
   MAT.clean = L({ normalMap: TEX.plaster_n, ...N(0.35) });
   MAT.siding = L({ map: tex('siding'), normalMap: nrm('siding'), ...N(1) });

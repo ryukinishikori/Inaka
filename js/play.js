@@ -462,7 +462,7 @@ const SHOP = {
   )
 };
 function grill() {
-  const L = bag.fish.filter(q => !['boot', 'zari', 'bass'].includes(q.k));
+  const L = bag.fish.filter(q => !['boot', 'zari', 'bass'].includes(q.k) && FISH[q.k].yen < 1000);
   return [
     '魚を 焼いてもらう',
     L.length ? `クーラーに ${L.length}ひき` : '魚が いない',
@@ -1515,7 +1515,8 @@ function swingNet() {
     if (!r.first)
       toast(
         `${d.name}　${cm}cm`,
-        (r.best ? '記録こうしん！　' : '') + `${r.n}ひき目${r.ok ? '' : '\n虫かごが いっぱい'}`,
+        (r.best ? '記録こうしん！　' : '') +
+          `${r.n}ひき目${d.no ? '　はなして あげた' : r.ok ? '' : '\n虫かごが いっぱい'}`,
         3
       );
   });
@@ -1753,7 +1754,7 @@ export function updatePlay(dt, now, camera, h, active) {
     view.w,
     view.h,
     now,
-    awake.t > 0 ? 4 : 8
+    g?.on && g.def.net ? 11 : awake.t > 0 ? 3 : 5
   );
   if (g) {
     const f = g.view(camera, dt) || 56;

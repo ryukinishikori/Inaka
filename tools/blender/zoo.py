@@ -218,16 +218,18 @@ def setup():
     for loc, e, s in (((-3, 4, 6), 330, 2.2), ((4, 2, 3), 90, 3), ((0, -5, 4), 60, 3)): L = bpy.data.lights.new('a', 'AREA'); L.energy = e; L.size = s; o = bpy.data.objects.new('a', L); sc.collection.objects.link(o); o.location = loc; o.rotation_euler = (-Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
     global FILL; L = bpy.data.lights.new('f', 'AREA'); L.size = 6; FILL = L; o = bpy.data.objects.new('f', L); sc.collection.objects.link(o); o.location = (-1.5, -7, 2.5); o.rotation_euler = (-Vector(o.location)).to_track_quat('-Z', 'Y').to_euler()
     cam = bpy.data.cameras.new('c'); cam.type = 'ORTHO'; o = bpy.data.objects.new('c', cam); sc.collection.objects.link(o); sc.camera = o; return o
-def shoot(name, f, out, cam):
+def shoot(name, f, out, cam, view=None, roll=None, fill=None):            # view=見る 向き roll=ななめ（なければ いつもの）
     for o in list(col.objects): bpy.data.objects.remove(o, do_unlink=True)
-    f(); bug = name in BUG; FILL.energy = 260 if name == 'bocy' else 0 if bug or name == 'zari' else 620; cam.data.ortho_scale = 10
-    if name == 'zari': v = Vector((-.25, -.35, 1))
+    f(); bug = name in BUG; FILL.energy = 260 if name == 'bocy' else 0 if bug or name == 'zari' else 620; FILL.energy = FILL.energy if fill is None else fill; cam.data.ortho_scale = 10
+    if view: v = Vector(view)
+    elif name == 'zari': v = Vector((-.25, -.35, 1))
     elif name == 'boot': v = Vector((-.5, -1, .5))
     elif name == 'bocy': v = Vector((-.75, -.8, .42))
     elif name == 'mega': v = Vector((-.95, -.8, .12))
     else: v = Vector((.0, -.42, 1)) if bug else Vector((-.1, -1, .22))
     v.normalize(); cam.location = v * 12; q = v.to_track_quat('Z', 'Y'); cam.rotation_euler = q.to_euler(); bpy.context.view_layer.update(); R = cam.matrix_world.to_3x3().transposed(); P = np.array([(R @ (o.matrix_world @ Vector(x.co)))[:] for o in col.objects for x in o.data.vertices][::3]); lo, hi = P.min(0), P.max(0)
-    if bug and name != 'bocy':                                         # ななめに 置いて、大きく見せる
+    if roll: cam.rotation_euler.rotate_axis('Z', roll); bpy.context.view_layer.update(); R = cam.matrix_world.to_3x3().transposed(); P = np.array([(R @ (o.matrix_world @ Vector(x.co)))[:] for o in col.objects for x in o.data.vertices][::3]); lo, hi = P.min(0), P.max(0)
+    if bug and name != 'bocy' and roll is None:                                         # ななめに 置いて、大きく見せる
         cam.rotation_euler.rotate_axis('Z', .62 if name not in ('ageha', 'monshiro', 'karasu', 'oomurasaki', 'akiakane', 'shiokara', 'oniyanma', 'ginyanma', 'haguro', 'kamikiri') else .22); bpy.context.view_layer.update(); R = cam.matrix_world.to_3x3().transposed(); P = np.array([(R @ (o.matrix_world @ Vector(x.co)))[:] for o in col.objects for x in o.data.vertices][::3]); lo, hi = P.min(0), P.max(0)
     c = (lo + hi) / 2; cam.location = v * 12; cam.location += cam.matrix_world.to_3x3() @ Vector((c[0], c[1], 0)); cam.data.ortho_scale = max(hi[0] - lo[0], (hi[1] - lo[1]) * W / H) * 1.06
     p = os.path.join(TMP, name + '.png'); sc.render.filepath = p; bpy.ops.render.render(write_still=True); im = Image.open(p).convert('RGBA'); a = np.asarray(im).astype(float); pr = a.copy(); pr[..., :3] *= a[..., 3:] / 255; s = Image.fromarray(pr.astype(np.uint8)).resize((W, H), Image.LANCZOS); b = np.asarray(s).astype(float); b[..., :3] = np.clip(b[..., :3] * 255 / np.maximum(b[..., 3:], 1), 0, 255); im = Image.fromarray(b.astype(np.uint8)); im.save(os.path.join(out, name + '.webp'), quality=84, method=6, alpha_quality=85); print(name, os.path.getsize(os.path.join(out, name + '.webp')) // 1024, 'KB', flush=True)

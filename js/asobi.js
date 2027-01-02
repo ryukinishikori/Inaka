@@ -12,6 +12,7 @@ import { sling, mash, rr, clamp, sfx } from './game.js';
 import { flick, stroke, spin } from './touch.js';
 import { GAMES } from './games.js';
 import { eat, heal, pace } from './store.js';
+import { FISH2 } from './ikimono.js';
 const { baa: BB } = PLACE,
   lerp = (a, b, t) => a + (b - a) * t,
   buzz = ms => {
@@ -233,6 +234,7 @@ export const FISH = {
     note: 'だれの だろう。もう かたほうも、きっと 川に いる。魚では ない。'
   }
 };
+Object.assign(FISH, FISH2);
 export const hook = { caught: () => {}, mega: () => 0.03, force: 0 }; // 図鑑へ書く（play.js が入れる）
 let fl,
   line,
@@ -259,11 +261,19 @@ export function initAsobi(scene) {
   line.frustumCulled = false;
   line.visible = false;
   scene.add(line);
-  catchM = { fish: model('fish', scene), cray: model('crayfish', scene) };
-  for (const m of Object.values(catchM)) {
-    m.visible = false;
-    m.scale.setScalar(1.5);
-  }
+  // つれた 生きもの：図鑑の 絵を、うすい 板に はって 見せる
+  const board = () => {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 2 / 3, 6, 1),
+      new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, toneMapped: false })
+    );
+    m.renderOrder = 4;
+    scene.add(m);
+    return m;
+  };
+  catchM = { fish: board(), cray: model('crayfish', scene), mizu: board() };
+  catchM.cray.scale.setScalar(1.5);
+  for (const m of Object.values(catchM)) m.visible = false;
   slice = model('slice');
   slice.scale.setScalar(1.3);
   slice.position.set(0, 0, 0.06);
@@ -285,6 +295,20 @@ export function initAsobi(scene) {
   for (let i = 0; i < 24 && surfaceAt(CRAY.x, CRAY.z, 90).kind === 'paddy'; i++) CRAY.z -= 0.4;
 }
 export const CRAY = { x: 0, z: 0 };
+const PICS = {};
+const photo = k =>
+  (PICS[k] ||= Object.assign(new THREE.TextureLoader().load(`assets/zoo/${k}.webp`), {
+    colorSpace: THREE.SRGBColorSpace
+  }));
+// 板に k の 絵を はって、cm に あわせた 大きさ(m)に する。大きさを かえす
+function picture(m, k, cm) {
+  m.material.map = photo(k);
+  m.material.color.setScalar(0.42 + 0.58 * (1 - time.night));
+  m.material.needsUpdate = true;
+  const w = clamp(0.3 + cm * 0.016, 0.45, 3.3);
+  m.scale.set(w, w, 1);
+  return w;
+}
 function setLine(a, b, sag) {
   const q = line.geometry.attributes.position;
   for (let i = 0; i < 9; i++) {
@@ -380,6 +404,7 @@ add('fish', INA, 'つり 名人', 'しずんだら おす。まいて、あば�
     if (g.fs === 'bite') {
       g.got = hook.force || Math.random() < hook.mega() ? 'mega' : weighted(FISH, g.pl);
       hook.force = 0;
+      photo(g.got); // 絵を 先に 読んで おく
       const d = FISH[g.got];
       g.cm = Math.round((d.cm[0] + (d.cm[1] - d.cm[0]) * Math.random() ** 1.5) * 10) / 10;
       g.fs = 'pull';
@@ -607,11 +632,29 @@ add('fish', INA, 'つり 名人', 'しずんだら おす。まいて、あば�
         hz = p.z + Math.cos(g.a) * 0.75;
       fl.position.set(lerp(g.fx[0], hx, k), lerp(Y, p.y + 1.35, k), lerp(g.fx[1], hz, k));
       const f = catchM.fish;
-      f.visible = g.got !== 'boot';
-      f.scale.setScalar(clamp(g.cm / 16, 0.6, 3.2));
+      if (!f.visible) {
+        g.wd = picture(f, g.got, g.cm);
+        f.visible = true;
+        if (g.cm >= 100) {
+          g.pop('で、でっか！！', 'yo');
+          player.shake = 0.3;
+          sfx('bigsplash');
+          pace.slow(0.5, 0.9);
+        }
+        if (g.got === 'denki') {
+          sfx('zap');
+          buzz([30, 30, 30, 30, 200]);
+          player.shake = 0.5;
+          g.pop('びりびりびりっ！！', 'ng');
+        }
+      }
+      // カメラの ほうを 向けて、ぴちぴち はねる
+      const big = Math.min(1, g.wd / 2);
       f.position.copy(fl.position);
-      f.position.y -= 0.3;
-      f.rotation.set(-Math.PI / 2 + 0.1, Math.sin(now * 14) * 0.5, 0);
+      f.position.y += big * 0.55 - 0.2; // 大きい ものは 頭の 上へ
+      f.quaternion.copy(g.facing || f.quaternion);
+      f.rotateZ(0.5 - big * 0.35 + Math.sin(now * 14) * 0.16 * (1 - big * 0.6));
+      f.rotateY(Math.sin(now * 11) * 0.35);
       if (k === 1 && g.got && !g.cnt) {
         g.cnt = 1;
         const d = FISH[g.got];
@@ -621,7 +664,7 @@ add('fish', INA, 'つり 名人', 'しずんだら おす。まいて、あば�
         buzz(60);
         hook.caught(g.got, g.cm);
       }
-      if (g.u > 1.7) {
+      if (g.u > (g.cm >= 100 ? 2.8 : 1.9)) {
         f.visible = false;
         g.cnt = 0;
         this.cast(g);
@@ -666,7 +709,7 @@ add('cray', INA, 'ザリガニ つり', 'つかんだら、ちょんちょんと
     g.hold = false;
   },
   clean() {
-    line.visible = catchM.cray.visible = false;
+    line.visible = catchM.cray.visible = catchM.mizu.visible = false;
   },
   update(g, dt, now) {
     g.u += dt;
@@ -675,7 +718,14 @@ add('cray', INA, 'ザリガニ つり', 'つかんだら、ちょんちょんと
       x = CRAY.x,
       e = new THREE.Vector3(x, g.y + 0.15 + g.k * 0.75, g.z),
       w = g.fs === 'wait';
-    c.visible = g.fs === 'grab' || g.fs === 'show' || (w && g.u > g.at - 1);
+    c.visible = g.fs === 'grab' || (g.fs === 'show' && !g.mz) || (w && g.u > g.at - 1);
+    const z = catchM.mizu;
+    z.visible = g.fs === 'show' && !!g.mz;
+    if (z.visible) {
+      z.position.set(x, g.y + 0.1 + g.k * 0.75, g.z);
+      z.quaternion.copy(g.facing || z.quaternion);
+      z.rotateZ(Math.sin(now * 12) * 0.2);
+    }
     c.position.set(x + (w ? (g.at - g.u) * 0.4 : 0), g.y + 0.04 + g.k * 0.75, g.z);
     c.rotation.set(w ? 0 : -1.2 + Math.sin(now * 9) * 0.1, w ? Math.PI / 2 : 0, 0);
     if (w && g.u > g.at) {
@@ -705,11 +755,15 @@ add('cray', INA, 'ザリガニ つり', 'つかんだら、ちょんちょんと
         g.fs = 'show';
         g.u = 0;
         g.gauge(null);
-        const dj = Math.random() < 0.14,
-          cm = Math.round(dj ? rr(6, 15) : rr(6, 13) * 10) / (dj ? 1 : 10);
-        g.add(1, `${dj ? 'ドジョウだ！　' : ''}${cm}cm！`, 'ok');
+        const q = Math.random(),
+          k = q < 0.04 ? 'tagame' : q < 0.09 ? 'gengo' : q < 0.22 ? 'dojo' : 'zari',
+          d = FISH[k],
+          cm = Math.round(rr(...d.cm) * 10) / 10;
+        g.add(1, `${k === 'zari' ? '' : d.name + 'だ！　'}${cm}cm！`, 'ok');
         sfx('caught');
-        hook.caught(dj ? 'dojo' : 'zari', cm);
+        hook.caught(k, cm);
+        g.mz = k === 'zari' ? 0 : 1;
+        if (g.mz) picture(catchM.mizu, k, 24);
         splash(x, g.z, 0.3, g.y + 0.1);
       }
     }

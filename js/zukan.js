@@ -58,7 +58,10 @@ const GIFT = {
   ],
   24: ['おこづかい 3000円', () => earn(3000)],
   32: ['おこづかい 5000円', () => earn(5000)],
-  42: ['昆虫はかせ・魚はかせの 賞状と 20000円', () => earn(20000)]
+  42: ['おこづかい 8000円', () => earn(8000)],
+  55: ['生きものはかせの 賞状と 20000円', () => earn(20000)],
+  70: ['おこづかい 30000円', () => earn(30000)],
+  85: ['世界で ひとりの 大はかせの 賞状と 50000円', () => earn(50000)]
 };
 export function register(kind, k) {
   const q = Z[kind][k];
@@ -99,8 +102,8 @@ export function openZukan(tab = 'bug', k = null) {
       return a ? `あと ${a - n}しゅるいで ごほうび` : 'ぜんぶ 登録した！';
     },
     tabs: [
-      { k: 'bug', t: '昆虫', n: () => `${regN('bug')}/${KINDS.bug}`, draw: e => page(e, 'bug') },
-      { k: 'fish', t: '魚', n: () => `${regN('fish')}/${KINDS.fish}`, draw: e => page(e, 'fish') }
+      { k: 'bug', t: '虫', n: () => `${regN('bug')}/${KINDS.bug}`, draw: e => page(e, 'bug') },
+      { k: 'fish', t: '魚・水べ', n: () => `${regN('fish')}/${KINDS.fish}`, draw: e => page(e, 'fish') }
     ]
   });
 }

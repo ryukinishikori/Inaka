@@ -173,7 +173,7 @@ export function initDiary(play) {
           t: b.name,
           q: `昆虫図鑑 No.${no(BUGS, k)}`,
           h: `${b.at}。${b.hour}`,
-          x: BUG[k],
+          x: BUG[k] || b.x,
           ok: () => log.bugs[k],
           r: () => `　${log.bugs[k]}ひき`,
           now: b.when
@@ -190,7 +190,7 @@ export function initDiary(play) {
           t: f.name,
           q: `魚図鑑 No.${no(FISH, k)}`,
           h: `${f.at}。${f.hour}`,
-          x: FTEXT[k],
+          x: FTEXT[k] || f.x,
           ok: () => log.fish[k],
           r: () => `　${log.fish[k][1]}cm`,
           now: f.when

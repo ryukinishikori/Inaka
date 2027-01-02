@@ -1,19 +1,20 @@
 // 虫：時間と場所にあわせて主人公のまわりに現れる
 import * as THREE from './three.js';
 import { reachK } from './osyare.js';
-import { model } from './assets.js';
+import { model, hasModel } from './assets.js';
 import { time, weather } from './daynight.js';
 import { trunks } from './world.js';
 import { riverDist, pondR, wild, edgeDist } from './terrain.js';
 import { FIELDS } from './map.js';
 import { gy } from './combat.js';
+import { BUGS2 } from './ikimono.js';
 
 const R = Math.random,
   rr = (a, b) => a + R() * (b - a),
   day = () => time.hour > 6.5 && time.hour < 17.5,
   night = () => time.hour > 19.2 || time.hour < 5.5,
   inPaddy = (x, z) => FIELDS.some(f => (f.k === 'rice' || f.k === 'gold') && Math.hypot(f.x - x, f.z - z) < f.w * 0.55);
-// where: tree=木の幹 / air=飛ぶ / ground=草むら。r=めずらしさ(1〜5) cm=大きさ s=ゲームの中での大きさ yen=売るとき
+// where: tree=木の幹 / air=飛ぶ / ground=草むら。r=めずらしさ(1〜5) cm=大きさ w=出やすさ yen=売るとき flap・wing=羽を 動かす
 const nearWater = (x, z) => riverDist(x, z) < 20 || pondR(x, z) < 1.7,
   woods = (x, z) => wild(x, z) > -6,
   hr = (a, b) => () => time.hour > a && time.hour < b,
@@ -24,8 +25,6 @@ export const BUGS = {
     r: 1,
     cm: [5.7, 6.6],
     yen: 20,
-    m: 'cicada',
-    tint: [0.8, 1.25, 0.95],
     where: 'tree',
     when: hr(6.5, 15),
     w: 3,
@@ -38,8 +37,6 @@ export const BUGS = {
     r: 1,
     cm: [5.3, 6.2],
     yen: 20,
-    m: 'cicada',
-    tint: [1.6, 0.9, 0.6],
     where: 'tree',
     when: hr(10, 18.5),
     w: 3,
@@ -52,9 +49,6 @@ export const BUGS = {
     r: 2,
     cm: [4.0, 4.8],
     yen: 50,
-    m: 'cicada',
-    tint: [0.75, 1.15, 0.6],
-    s: 0.82,
     where: 'tree',
     when: hr(13, 18.8),
     w: 1.5,
@@ -67,8 +61,6 @@ export const BUGS = {
     r: 2,
     cm: [4.1, 5.0],
     yen: 60,
-    m: 'cicada',
-    tint: [0.9, 1.5, 0.9],
     where: 'tree',
     when: () => (time.hour > 16.5 && time.hour < 19.5) || time.hour < 6.8,
     w: 4,
@@ -81,9 +73,6 @@ export const BUGS = {
     r: 3,
     cm: [6.0, 7.0],
     yen: 90,
-    m: 'cicada',
-    tint: [0.45, 0.5, 0.48],
-    s: 1.15,
     where: 'tree',
     when: hr(6.5, 11),
     w: 1,
@@ -96,7 +85,6 @@ export const BUGS = {
     r: 3,
     cm: [4.0, 8.5],
     yen: 200,
-    m: 'beetle',
     where: 'tree',
     broad: 1,
     when: dawn,
@@ -110,7 +98,6 @@ export const BUGS = {
     r: 3,
     cm: [3.5, 7.4],
     yen: 220,
-    m: 'stag',
     where: 'tree',
     broad: 1,
     when: dawn,
@@ -124,9 +111,6 @@ export const BUGS = {
     r: 4,
     cm: [4.5, 7.8],
     yen: 500,
-    m: 'stag',
-    tint: [1.7, 1.2, 0.8],
-    s: 1.08,
     where: 'tree',
     broad: 1,
     when: dawn,
@@ -141,9 +125,6 @@ export const BUGS = {
     r: 2,
     cm: [2.2, 5.4],
     yen: 80,
-    m: 'stag',
-    tint: [0.5, 0.45, 0.45],
-    s: 0.7,
     where: 'tree',
     broad: 1,
     when: dawn,
@@ -157,9 +138,6 @@ export const BUGS = {
     r: 5,
     cm: [2.5, 4.1],
     yen: 800,
-    m: 'beetle',
-    tint: [0.25, 2.6, 1],
-    s: 0.62,
     where: 'tree',
     broad: 1,
     when: hr(10, 15.5),
@@ -173,9 +151,6 @@ export const BUGS = {
     r: 1,
     cm: [2.2, 3.0],
     yen: 30,
-    m: 'beetle',
-    tint: [1.9, 1.6, 0.5],
-    s: 0.5,
     where: 'tree',
     broad: 1,
     when: day,
@@ -189,9 +164,6 @@ export const BUGS = {
     r: 2,
     cm: [2.5, 3.5],
     yen: 90,
-    m: 'stag',
-    tint: [0.35, 0.38, 0.45],
-    s: 0.62,
     where: 'tree',
     when: day,
     w: 1.2,
@@ -204,7 +176,6 @@ export const BUGS = {
     r: 1,
     cm: [3.2, 4.6],
     yen: 20,
-    m: 'dragonfly',
     wing: 1,
     where: 'air',
     when: hr(7, 18.8),
@@ -221,8 +192,6 @@ export const BUGS = {
     r: 1,
     cm: [4.7, 6.1],
     yen: 30,
-    m: 'dragonfly',
-    tint: [0.7, 1.8, 6],
     wing: 1,
     where: 'air',
     when: day,
@@ -238,9 +207,6 @@ export const BUGS = {
     r: 2,
     cm: [5.4, 6.8],
     yen: 70,
-    m: 'dragonfly',
-    tint: [0.12, 1.1, 0.7],
-    dark: 1,
     wing: 1,
     where: 'air',
     when: day,
@@ -257,8 +223,6 @@ export const BUGS = {
     r: 4,
     cm: [6.5, 8.4],
     yen: 400,
-    m: 'oniyanma',
-    tint: [0.6, 1.7, 0.9],
     wing: 1,
     where: 'air',
     when: day,
@@ -275,7 +239,6 @@ export const BUGS = {
     r: 4,
     cm: [8.2, 11.4],
     yen: 450,
-    m: 'oniyanma',
     wing: 1,
     where: 'air',
     when: day,
@@ -292,7 +255,6 @@ export const BUGS = {
     r: 1,
     cm: [4.5, 6.0],
     yen: 20,
-    m: 'whitefly',
     flap: 1,
     where: 'air',
     when: day,
@@ -308,7 +270,6 @@ export const BUGS = {
     r: 2,
     cm: [6.5, 9.0],
     yen: 60,
-    m: 'swallowtail',
     flap: 1,
     where: 'air',
     when: day,
@@ -324,9 +285,6 @@ export const BUGS = {
     r: 3,
     cm: [8.0, 12.0],
     yen: 200,
-    m: 'swallowtail',
-    tint: [0.12, 0.3, 0.5],
-    s: 1.15,
     flap: 1,
     where: 'air',
     when: day,
@@ -343,9 +301,6 @@ export const BUGS = {
     r: 5,
     cm: [7.5, 11.0],
     yen: 1000,
-    m: 'swallowtail',
-    tint: [0.5, 0.32, 1.5],
-    s: 1.2,
     flap: 1,
     where: 'air',
     when: hr(9, 16),
@@ -362,8 +317,6 @@ export const BUGS = {
     r: 5,
     cm: [0.4, 0.6],
     yen: 2400,
-    m: 'bocy',
-    s: 0.058,
     where: 'tree',
     when: day,
     w: 0.55,
@@ -376,7 +329,6 @@ export const BUGS = {
     r: 1,
     cm: [4.0, 8.0],
     yen: 30,
-    m: 'hopper',
     where: 'ground',
     when: hr(6, 19),
     w: 2,
@@ -389,9 +341,6 @@ export const BUGS = {
     r: 3,
     cm: [3.5, 6.5],
     yen: 150,
-    m: 'hopper',
-    tint: [1.1, 0.85, 0.6],
-    s: 1.1,
     hop: 1.7,
     where: 'ground',
     when: hr(8, 18),
@@ -405,9 +354,6 @@ export const BUGS = {
     r: 2,
     cm: [2.5, 4.0],
     yen: 90,
-    m: 'hopper',
-    tint: [0.7, 1.05, 0.55],
-    s: 0.9,
     where: 'ground',
     when: hr(10, 17),
     w: 1.1,
@@ -420,9 +366,6 @@ export const BUGS = {
     r: 3,
     cm: [6.8, 9.5],
     yen: 180,
-    m: 'hopper',
-    tint: [0.85, 1.25, 0.5],
-    s: 1.35,
     hop: 0.5,
     where: 'ground',
     when: hr(7, 18),
@@ -436,9 +379,6 @@ export const BUGS = {
     r: 1,
     cm: [0.5, 0.9],
     yen: 20,
-    m: 'beetle',
-    tint: [6, 0.7, 0.3],
-    s: 0.32,
     hop: 0.35,
     where: 'ground',
     when: day,
@@ -452,9 +392,6 @@ export const BUGS = {
     r: 2,
     cm: [2.6, 3.2],
     yen: 50,
-    m: 'hopper',
-    tint: [0.26, 0.2, 0.17],
-    s: 0.7,
     where: 'ground',
     when: night,
     w: 2.2,
@@ -467,7 +404,6 @@ export const BUGS = {
     r: 3,
     cm: [1.2, 2.0],
     yen: 0,
-    m: null,
     where: 'air',
     when: hr(19.5, 27.5),
     ok: nearWater,
@@ -480,13 +416,19 @@ export const BUGS = {
     note: 'おしりの 光で 会話する。大人に なると、水しか のまない。見たら、はなしてあげよう。'
   }
 };
-const live = [],
-  tinted = {};
+Object.assign(BUGS, BUGS2);
+const live = [];
 let scene,
   acc = 0,
   glowTex,
   isNew = () => false;
-const SCALE = 2.9;
+// ゲームの 中の 大きさ(m)：見つけやすい ように、本物の 2〜3ばい。大きい ものは 本物どおり
+const sizeOf = d => {
+  const cm = (d.cm[0] + d.cm[1]) / 2;
+  return Math.max(cm * 0.0105, Math.min(0.34, 0.1 + cm * 0.0165));
+};
+// 近づいた ときだけ 輪が 見える きょり(m)
+const NEAR = 5;
 /* ---------- 見つけやすく：光の輪（めずらしさで 色が かわる）と、近くの 虫の 名前 ---------- */
 export const RARE = ['#ffffff', '#ffffff', '#a8ff8a', '#7ad0ff', '#dca0ff', '#ffd24a'];
 let pts = null,
@@ -541,7 +483,8 @@ function initMarks(s) {
     tags.push(e);
   }
 }
-export function drawMarks(camera, p, on, w, h, now, far = 8) {
+// far = 輪と 名まえが 見える きょり。名まえは、つかまえた ことの ある 虫だけ
+export function drawMarks(camera, p, on, w, h, now, far = NEAR) {
   const P = pts.geometry.attributes.position,
     C = pts.geometry.attributes.color;
   let n = 0;
@@ -549,10 +492,10 @@ export function drawMarks(camera, p, on, w, h, now, far = 8) {
     for (const b of live) {
       if (n >= NP || b.d.glow) continue;
       const q = Math.hypot(b.x - p.x, b.z - p.z);
-      if (q > 30) continue;
+      if (q > far) continue;
       P.setXYZ(n, b.x, b.y + 0.02, b.z);
       const c = rc[b.d.r],
-        a = b.flee ? 0.25 : Math.min(1, (30 - q) / 8) * (0.72 + 0.28 * Math.sin(now * 5 + b.t));
+        a = b.flee ? 0.2 : Math.min(1, (far - q) / 1.6) * (0.72 + 0.28 * Math.sin(now * 5 + b.t));
       C.setXYZW(n++, c.r, c.g, c.b, a);
     }
   pts.visible = n > 0;
@@ -580,7 +523,7 @@ export function drawMarks(camera, p, on, w, h, now, far = 8) {
     const e = tags[i++];
     e.X = X;
     e.Y = Y;
-    const t = b.d.name,
+    const t = isNew(b.k) ? '？' : b.d.name,
       al = b.al > 0.35;
     e.hidden = false;
     if (e.firstChild.textContent !== t) e.firstChild.textContent = t;
@@ -611,7 +554,6 @@ export function initBugs(s, fresh) {
 function body(k) {
   const d = BUGS[k],
     g = new THREE.Group();
-  g.scale.setScalar(SCALE * (d.s || 1));
   if (d.glow) {
     const s = new THREE.Sprite(
       new THREE.SpriteMaterial({
@@ -622,38 +564,27 @@ function body(k) {
         fog: false
       })
     );
-    s.scale.setScalar(0.16);
+    s.scale.setScalar(0.46);
     g.add(s);
     g.userData.glow = s;
     return g;
   }
-  g.userData.w = [];
-  const add = (n, sx) => {
-    const m = model(n);
-    m.scale.x = sx;
-    m.children.forEach(c => {
-      c.castShadow = false;
-      if (d.tint) {
-        const q = k + c.material.uuid;
-        c.material = tinted[q] ||= Object.assign(c.material.clone(), { color: new THREE.Color(...d.tint) });
-      }
-    });
-    g.add(m);
-    return m;
-  };
-  if (d.flap) g.userData.w = [add(d.m, 1), add(d.m, -1)];
-  else {
-    add(d.m, 1);
-    if (d.wing) {
-      const tint = d.tint;
-      d.tint = d.dark ? [0.12, 0.12, 0.14] : null;
-      g.userData.w = [add('dfwing', d.m === 'oniyanma' ? 1.7 : 1), add('dfwing', d.m === 'oniyanma' ? -1.7 : -1)];
-      d.tint = tint;
-    }
-  }
+  const n = 'z_' + k,
+    s = sizeOf(d),
+    add = m => {
+      const o = model(m);
+      o.children.forEach(c => (c.castShadow = false));
+      o.scale.setScalar(s);
+      g.add(o);
+      return o;
+    };
+  add(n);
+  if (hasModel(n + '_w')) add(n + '_w');
+  g.userData.w = hasModel(n + '_l') ? [add(n + '_l'), add(n + '_r')] : [];
   return g;
 }
 function spawn(p) {
+  if (!hasModel('z_kabuto')) return;
   const ks = Object.keys(BUGS).filter(k => BUGS[k].when() && weather.rain < 0.3);
   if (!ks.length) return;
   let t = R() * ks.reduce((s, k) => s + BUGS[k].w, 0),
@@ -674,7 +605,7 @@ function spawn(p) {
     const tr = c[(R() * c.length) | 0];
     b.tree = tr;
     b.a = Math.atan2(p.x - tr.x, p.z - tr.z) + rr(-0.9, 0.9);
-    const r = tr.broad ? tr.r * 0.93 : tr.r * 0.85;
+    const r = (tr.broad ? tr.r * 0.93 : tr.r * 0.85) + 0.005;
     b.x = tr.x + Math.sin(b.a) * r;
     b.z = tr.z + Math.cos(b.a) * r;
     b.y = tr.y + rr(1.05, 1.75);
@@ -689,7 +620,7 @@ function spawn(p) {
       (d.where === 'ground' && (riverDist(b.x, b.z) < 13 || pondR(b.x, b.z) < 1.1 || inPaddy(b.x, b.z)))
     )
       return;
-    b.up = d.y ? rr(...d.y) : 0.24;
+    b.up = d.y ? rr(...d.y) : 0.06;
     b.y = gy(b.x, b.z) + b.up;
     b.hx = b.x;
     b.hz = b.z;
@@ -708,6 +639,7 @@ export function summon(k) {
       })
       .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
   if (!c) return null;
+  if (!hasModel('z_' + k)) return null;
   const d = BUGS[k],
     r = c.broad ? c.r * 0.93 : c.r * 0.85,
     a = Math.atan2(p.x - c.x, p.z - c.z),
@@ -737,6 +669,7 @@ export function updateBugs(dt, p, speed, onFlee) {
       u = g.userData,
       q = Math.hypot(b.x - p.x, b.z - p.z);
     b.t += dt;
+    g.visible = q < 26 || !!d.glow;
     if (q > 42 || b.flee > 2.6 || (!d.when() && q > 14)) {
       kill(i);
       continue;
@@ -788,10 +721,13 @@ export function updateBugs(dt, p, speed, onFlee) {
       b.z += Math.cos(b.a) * s * dt * hov;
       b.y +=
         (gy(b.x, b.z) + b.up + Math.sin(b.t * (d.flap ? 3.1 : 1.1)) * (d.flap ? 0.22 : 0.12) - b.y) *
-        Math.min(1, dt * 4); // 地面の 高さに あわせて とぶ g.position.set(b.x, b.y, b.z); g.rotation.y = b.a + Math.PI;
+        Math.min(1, dt * 4); // 地面の 高さに あわせて とぶ
+      g.position.set(b.x, b.y, b.z);
+      g.rotation.set(0, b.a + Math.PI, 0);
     }
     if (u.w?.length) {
-      const f = d.flap ? Math.sin(b.t * 17) * 1.1 + 0.15 : Math.sin(b.t * 60) * 0.3;
+      // チョウは ひらひら（ときどき すべるように）、トンボと ハチは ぶるぶる
+      const f = d.flap ? Math.sin(b.t * (20 - Math.min(9, d.cm[1] * 0.5))) * 0.85 - 0.25 : Math.sin(b.t * 70) * 0.28;
       u.w[0].rotation.z = f;
       u.w[1].rotation.z = -f;
     }
@@ -829,3 +765,4 @@ export function nearestBug(p, r = REACH()) {
   return b;
 }
 export const bugsLive = live;
+export const marks = () => (pts.visible ? pts.geometry.drawRange.count : 0); // 点検用：いま 出ている 輪の 数
