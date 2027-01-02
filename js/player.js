@@ -753,6 +753,10 @@ function animate(dt) {
   } else if (player.pose === 'sit') {
     g.set(POSE.sit(t), 14, dt);
     seat = 0.43;
+  } else if (player.pose === 'banzai') {
+    // すわった まま 両手を あげる
+    g.set({ ...POSE.sit(t), lu: -2.9, ru: -2.9, lf: -0.2, rf: -0.2, li: -0.2, ri: -0.2, hx: 0.1 }, 12, dt);
+    seat = 0.43;
   } else if (player.pose === 'floor') {
     g.set({ ...POSE.sit(t), lt: -1.75, rt: -1.75, ls: 2.3, rs: 2.3, lo2: 0.55, ro2: 0.55 }, 14, dt);
     seat = 0.1;

@@ -13,6 +13,7 @@ import { time } from './daynight.js';
 import { later } from './timer.js';
 import { sfx } from './audio.js';
 import { hito } from './hito.js';
+import { join } from './sumu.js';
 import { board, mesh } from './parts.js';
 import { stage } from './cast.js';
 import { hush } from './villagers.js';
@@ -87,6 +88,7 @@ class Place {
     this.k = d.k;
     this.api = A;
     this.x = d.x;
+    this.L = [];
     this.g = new THREE.Group();
     this.g.position.x = d.x;
     scene.add(this.g);
@@ -195,6 +197,44 @@ class Place {
       on: () => room.key === this.k && (!o.on || o.on())
     });
   }
+  // 人の 形を して いない 住人（幽霊・着ぐるみ など）。g は 前が +z。近づくと こっちを むく
+  mono(k, g, x, z, f, o) {
+    const y = o.y ?? this.h(x, z);
+    g.position.set(x, y, z);
+    g.rotation.y = f;
+    if (!g.parent) this.g.add(g);
+    const n = join(this.k + '_' + k, {
+      id: this.k + '_' + k,
+      label: o.name,
+      g,
+      pos: new THREE.Vector3(this.x + x, y, z),
+      tall: 1.9,
+      R: 1.5,
+      face: f,
+      f0: f,
+      y0: y,
+      ...o,
+      lines: typeof o.lines === 'function' ? o.lines : () => o.lines
+    });
+    this.L.push(n);
+    return n;
+  }
+  step(dt, now) {
+    const p = player.pos;
+    for (const n of this.L) {
+      const d = Math.hypot(p.x - n.pos.x, p.z - n.pos.z);
+      if (d > 70) continue;
+      n.talkT = Math.max(0, n.talkT - dt);
+      if (!n.fix) {
+        const f = d < n.R + 3 ? Math.atan2(p.x - n.pos.x, p.z - n.pos.z) : n.f0,
+          e = Math.atan2(Math.sin(f - n.face), Math.cos(f - n.face));
+        n.face += e * (1 - Math.exp(-dt * 4));
+        n.g.rotation.y = n.face;
+      }
+      if (n.fuwa) n.g.position.y = n.y0 + n.fuwa * (1 + Math.sin(now * 1.7 + n.pos.x) * 0.5);
+      n.move?.(dt, now, n);
+    }
+  }
   // できること（ボタン）
   spot(x, z, r, label, go, o = {}) {
     const s = {
@@ -269,7 +309,14 @@ class Place {
     mesh(new THREE.BoxGeometry(w, h, 0.03), 0xa89878, g, 0, y, 0.025);
     if (leg)
       for (const s of [-1, 1])
-        mesh(new THREE.BoxGeometry(Math.max(0.07, w * 0.04), y + h / 2, Math.max(0.06, w * 0.02)), 0x8a7458, g, s * w * 0.36, (y + h / 2) / 2, 0);
+        mesh(
+          new THREE.BoxGeometry(Math.max(0.07, w * 0.04), y + h / 2, Math.max(0.06, w * 0.02)),
+          0x8a7458,
+          g,
+          s * w * 0.36,
+          (y + h / 2) / 2,
+          0
+        );
     this.g.add(g);
     return g;
   }
@@ -590,7 +637,10 @@ let tick = 0;
 export function updateBasho(dt, now) {
   const d = tabi.d;
   if (d) {
-    if (player.pos.x > FAR) d.update?.(dt, now, d.P);
+    if (player.pos.x > FAR && d.P) {
+      d.P.step(dt, now);
+      d.update?.(dt, now, d.P);
+    }
     // 夏休みの さいごの 夜は、うちに かえる
     if (A.last() && time.hour > 19.5 && !going && !fading() && !A.busy())
       goBack(['日が くれた', 'さいごの 夜は うちで。']);

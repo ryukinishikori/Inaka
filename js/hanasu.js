@@ -289,7 +289,7 @@ export function talkMode(n) {
         ['もっと 話す', () => line(n.own ? n.own() : folk ? folkLine(n) : n.linesNow()[0], extra > 2 ? bye : menu)],
         ['ばいばい', () => A.end(pick(['またね！', 'きを つけてな。', 'じゃあね。']))]
       ];
-    if (n.deal) L.splice(0, 0, [n.deal.l, () => line(n.deal.f(), menu)]);
+    if (n.deal) L.splice(0, 0, [typeof n.deal.l === 'function' ? n.deal.l() : n.deal.l, () => line(n.deal.f(), menu)]);
     if (b && !n.own && n.boast !== b.name)
       L.splice(1, 0, [
         'じまんする',

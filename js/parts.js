@@ -27,9 +27,9 @@ export const lam = (c, o) => new THREE.MeshLambertMaterial({ color: c, ...o }),
     return h;
   };
 // 文字の 板。L=[文字, 大きさ]の 行
-export function board(L, w, h, bg = '#fffdf2', fg = '#2a2420', edge = '#b3271e') {
+export function board(L, w, h, bg = '#fffdf2', fg = '#2a2420', edge = '#b3271e', px = 256) {
   const c = document.createElement('canvas'),
-    k = 256 / Math.max(w, h);
+    k = px / Math.max(w, h);
   c.width = w * k;
   c.height = h * k;
   const g = c.getContext('2d');

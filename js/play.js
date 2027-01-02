@@ -157,6 +157,12 @@ export const FUN = {
   tenohira: '巨人の てのひらに のった',
   kyokan: '巨人の サイダーを 飲んだ',
   kabutobi: 'カブトムシで とんだ',
+  yuen: 'ひなたランドへ 行った',
+  taisyoku: 'ひなたんの 退職',
+  mokuba: 'とまらない 回転木馬',
+  kanran: '観覧車の せんきゃく',
+  panda: '100円ぶんの パンダ',
+  baito: 'お化け屋敷で はたらいた',
   okan: '大ダコの お母さんに 会った',
   todai: '灯台に のぼった',
   ...Object.fromEntries(ORDER.map(k => [k, 1]))
