@@ -4794,3 +4794,8 @@ rt {
   justify-self: center;
   margin: 5px 0 2px;
 }
+#gmPick button.long {
+  font-size: 12.5px;
+  line-height: 1.35;
+  letter-spacing: 0;
+}

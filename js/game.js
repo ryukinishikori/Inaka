@@ -228,6 +228,7 @@ export class Game {
       ...opts.map((o, i) => {
         const b = document.createElement('button');
         b.textContent = o;
+        if (o.length > 8) b.className = 'long';
         b.addEventListener('pointerdown', e => {
           e.preventDefault();
           if (this.st === 'run') f(i, b);
@@ -621,7 +622,7 @@ export const quiz = o => ({
         g.add(o.minus || 0, '×', 'ng');
         sfx('ng');
         g.cool = 0.9;
-        o.bad?.(g);
+        o.bad?.(g, L[i]);
       }
     });
     g.qT = g.qt = Math.max(o.tmin || 2.2, (o.tq || 5) - g.i * 0.12);

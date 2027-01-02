@@ -11,7 +11,9 @@ import { train, mine, putCar, ride, getOff } from './traffic.js';
 import { spark, splash, puff, ring } from './fx.js';
 import { sling, quiz, beat, stack, freeze, route, rr, pick, clamp, sfx, shuffle } from './game.js';
 import { good, fingers, touching, flick, stroke, spin, alt, crawl, keys, hold, drag } from './touch.js';
-import { eat, heal, life } from './store.js';
+import { eat, heal, life, wrong } from './store.js';
+import { Rig, POSE } from './rig.js';
+import { say } from './villagers.js';
 import { time } from './daynight.js';
 const {
     school: SC,
@@ -736,11 +738,87 @@ add(
     }
   })
 );
+/* ---------- レジうち：列に 宇宙人が ならんで、「地球」を 買おうと する ---------- */
+function globe() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const q = c.getContext('2d'),
+    L = [
+      // だいたいの 大陸（経度・緯度の 円）
+      [150, 34, 34, 16],
+      [186, 40, 26, 18],
+      [128, 62, 15, 20],
+      [134, 78, 9, 14],
+      [40, 34, 24, 14],
+      [56, 46, 12, 8],
+      [72, 78, 12, 20],
+      [212, 88, 13, 8],
+      [226, 46, 3, 6],
+      [84, 14, 11, 7]
+    ];
+  q.fillStyle = '#2a74c8';
+  q.fillRect(0, 0, 256, 128);
+  q.fillStyle = '#58a04a';
+  for (const [x, y, w, h] of L) {
+    q.beginPath();
+    for (let i = 0; i <= 18; i++) {
+      const a = (i / 18) * TAU,
+        r = 1 + 0.22 * Math.sin(a * 3 + x) + 0.12 * Math.sin(a * 7 + y);
+      q.lineTo(x + Math.cos(a) * w * r, y + Math.sin(a) * h * r);
+    }
+    q.fill();
+  }
+  q.fillStyle = '#f6fbff';
+  q.fillRect(0, 0, 256, 7);
+  q.fillRect(0, 117, 256, 11);
+  q.globalAlpha = 0.7;
+  for (let i = 0; i < 26; i++) {
+    q.beginPath();
+    q.ellipse((i * 67) % 256, 16 + ((i * 41) % 96), 9 + (i % 5) * 3, 2 + (i % 3), 0.1, 0, TAU);
+    q.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const g = new THREE.Group(),
+    ball = new THREE.Mesh(
+      new THREE.SphereGeometry(0.21, 28, 18),
+      new THREE.MeshLambertMaterial({ map: t, emissive: 0x335577, emissiveIntensity: 0.55 })
+    ),
+    air = new THREE.Mesh(
+      new THREE.SphereGeometry(0.235, 24, 16),
+      new THREE.MeshBasicMaterial({ color: 0x8fd0ff, transparent: true, opacity: 0.2, depthWrite: false })
+    ),
+    moon = new THREE.Mesh(
+      new THREE.SphereGeometry(0.035, 12, 8),
+      new THREE.MeshLambertMaterial({ color: 0xe8e4d4, emissive: 0x444444 })
+    );
+  ball.rotation.z = 0.4;
+  g.add(ball, air, moon);
+  g.ball = ball;
+  g.moon = moon;
+  return g;
+}
+const E_T = [
+  [
+    '「ワレワレハ、地球ヲ 1コ 買ウ。イクラダ？」',
+    '売りものでは ありません',
+    ['98円に なります', 'ふくろは いりますか？']
+  ],
+  ['「デハ、地球ヲ 半分ダケ。」', '量り売りは して いません', ['右と 左、どちらに します？', '半額シール はりますね']],
+  ['「月デ 払ウ。オツリハ？」', '円で おねがいします', ['おつり、星 3こです', '一回ばらいで いいですか？']],
+  [
+    '「銀河ポイントカードハ、アル。」',
+    'その カードは つかえません',
+    ['きょうは 2倍デーです！', 'ポイント、つけて おきますね']
+  ],
+  ['「モット 上ノ 者ヲ 出セ。」', '店長も 売って いません', ['店長、58円です', 'どうぞ、おもちください']]
+];
 add(
   'regi',
   SHO,
   'レジうち',
-  '合計は いくら？　まちがえると −1。',
+  '合計は いくら？　へんな お客さんには、はっきり ことわる。',
   [13, 10, 6],
   quiz({
     g: 'pick',
@@ -750,13 +828,46 @@ add(
     unit: '人',
     setup(g) {
       const s = inRoom('super', 'reg');
+      g.s = s;
       g.put(s.x + 0.1, s.z, -Math.PI / 2, 0);
-      g.look(s.x + 2.2, 2.1, s.z + 2.3, s.x - 1.4, 1, s.z);
-      g.ps = pick(['kaimono', 'sanpo', 'machi']);
-      g.c = g.actor(g.ps, s.x - 2.3, s.z, Math.PI / 2, 'idle', 0);
-      g.actor('part', s.x + 0.5, s.z - 2.6, 2.6, 'fold', 0);
+      g.look(s.x - 0.1, 1.95, s.z + 2.75, s.x - 1.35, 1.12, s.z - 0.6);
+      g.part = g.actor('part', s.x + 0.5, s.z - 2.6, 2.6, 'fold', 0);
+      const P = shuffle(['kaimono', 'sanpo', 'machi', 'kantoku', 'sensei']).slice(0, 4);
+      // 3人めに 宇宙人が しれっと ならんで いる
+      g.line = [P[0], P[1], 0, P[2], P[3]].map((id, i) => {
+        const [x, z] = this.at(g, i),
+          n = id ? g.actor(id, x, z, 0, 'idle', 0) : this.alien(g, x, z);
+        return { n, al: !id, i };
+      });
+      g.sp = globe();
+      g.obj(g.sp, s.x - 1.1, 1.32, s.z + 0.05);
+      g.sp.visible = false;
+      g.eq = 0;
     },
-    gen() {
+    at: (g, i) => [g.s.x - 2.1 - (i ? 0.25 : 0), g.s.z - 0.1 - i * 1.05],
+    alien(g, x, z) {
+      const r = new Rig('alien');
+      r.root.scale.setScalar(1.3);
+      g.obj(r.root, x, 0, z);
+      return { rig: r, pos: new THREE.Vector3(x, 0, z), face: 0, label: '宇宙人', pitch: 0.55, tall: 1.6, far: 60 };
+    },
+    gen(i, g) {
+      // 前の 人が 帰って、列が 1つ すすむ
+      if (i) {
+        const o = g.line.shift();
+        o.out = 0;
+        (g.bye ||= []).push(o);
+        g.line.push(o);
+      }
+      const al = g.line[0].al;
+      g.al = al;
+      g.sold = 0;
+      g.sp.visible = al;
+      if (al) {
+        sfx('ufo', 0.5);
+        const [q, a, x] = E_T[Math.min(g.eq++, E_T.length - 1)];
+        return { q, a, x };
+      }
       const M = [
           ['たまご', 98],
           ['とうふ', 58],
@@ -774,7 +885,70 @@ add(
       const x = shuffle([v + 10, v - 10, v + 100, v - 20, v + 2, v + 30]).slice(0, 2);
       return { q: `${a[0]} ${a[1]}円 ＋ ${b[0]} ${b[1]}円`, a: v + '円', x: x.map(n => n + '円') };
     },
-    good: () => sfx('coin')
+    good(g) {
+      if (!g.al) return sfx('coin');
+      say(g.line[0].n, pick(['……チッ。', 'マタ 来ル。', '地球ハ、ケチダ。', 'デハ、麦茶デ イイ。']), 1.4);
+    },
+    // 地球を 売って しまった
+    bad(g) {
+      if (!g.al) return;
+      g.cool = 3;
+      g.sold = 0.01;
+      g.pop('地球を 売って しまった！', 'ng');
+      sfx('alarm');
+      sfx('ufo', 2);
+      player.shake = 0.5;
+      say(g.line[0].n, 'イイ 買イモノ デシタ。', 1.6);
+      g.after(1.3, () => say(g.part, '返品！　返品でーす！！', 2, true));
+      if (!g.told) {
+        g.told = true;
+        wrong('chikyu');
+      }
+    },
+    update(g, dt, now) {
+      const [ex, ez] = [g.s.x - 2.1, g.s.z + 3.4];
+      g.line.forEach((o, i) => {
+        const n = o.n,
+          p = n.pos;
+        let [x, z] = this.at(g, i),
+          v = 0;
+        if (o.out !== undefined) {
+          // 買いものが おわった 人は、手前へ 歩いて 帰り、また 列の うしろに ならぶ
+          [x, z] = [ex, ez];
+          o.out += dt;
+          if (p.z > ez - 0.2 || o.out > 2.4) {
+            o.out = undefined;
+            [x, z] = this.at(g, i + 1);
+            p.set(x, 0, z);
+          }
+        }
+        const dx = x - p.x,
+          dz = z - p.z,
+          d = Math.hypot(dx, dz);
+        if (d > 0.03) {
+          v = Math.min(2.6, d / dt);
+          p.x += (dx / d) * v * dt;
+          p.z += (dz / d) * v * dt;
+        }
+        const f = d > 0.08 ? Math.atan2(dx, dz) : i ? 0 : Math.PI / 2;
+        n.face += Math.atan2(Math.sin(f - n.face), Math.cos(f - n.face)) * (1 - Math.exp(-dt * 10));
+        if (!o.al) {
+          n.v = d > 0.08 ? v : 0;
+          return;
+        }
+        v > 0.3 ? n.rig.walk(dt, v, 1) : n.rig.set((i ? POSE.idle : POSE.tele)(now), 9, dt);
+        n.rig.apply();
+        n.rig.root.position.copy(p);
+        n.rig.root.rotation.y = n.face;
+      });
+      // 地球は ゆっくり 回り、月も 回って いる。売れると、宇宙人の 手もとへ とんで いく
+      const e = g.sp,
+        k = g.sold ? Math.min(1, (g.sold += dt) / 1.2) : 0;
+      e.ball.rotation.y = now * 0.5;
+      e.moon.position.set(Math.cos(now * 1.4) * 0.36, Math.sin(now * 1.4) * 0.1, Math.sin(now * 1.4) * 0.36);
+      e.position.set(g.s.x - 1.1 - k * 0.7, 1.32 + Math.sin(k * 3) * 0.4 + Math.sin(now * 2) * 0.02, g.s.z + 0.05);
+      e.scale.setScalar(g.sold > 2.2 ? Math.max(0.01, 1 - (g.sold - 2.2) * 3) : 1);
+    }
   })
 );
 add('sale', SHO, 'たまごの タイムセール', 'たまごを 右へ、ぐいっ ぐいっと ひっぱれ！', [5, 4, 2], {
