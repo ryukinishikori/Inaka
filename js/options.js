@@ -34,3 +34,11 @@ export const LEVEL = [
 const SWAP = { 左がわ: '右がわ', 右がわ: '左がわ', 右下: '左下', 左下: '右下' };
 export const side = s => (o.left ? s.replace(/左がわ|右がわ|右下|左下/g, k => SWAP[k]) : s);
 export const lv = () => LEVEL[o.lv] || LEVEL[1];
+// 手に つたわる ふるえ（対応している スマホだけ）
+export const buzz = ms => {
+  try {
+    navigator.vibrate?.(ms);
+  } catch {
+    /* 対応していない */
+  }
+};

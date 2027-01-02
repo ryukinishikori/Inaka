@@ -3,6 +3,7 @@ import * as THREE from './three.js';
 import { GEO, MAT, model } from './assets.js';
 import { Rig, POSE } from './rig.js';
 import { heightAt } from './terrain.js';
+import { roofAt } from './physics.js';
 import * as FX from './fx.js';
 import { sfx } from './audio.js';
 
@@ -50,6 +51,8 @@ const ground = (u, v) => {
     const [x, z] = toW(u, v);
     return [u, heightAt(x, z), v];
   },
+  // 大群の 1体の 足もと。屋根に のぼって いるときは その 高さ
+  foot = q => (q.gy === undefined ? ground(q.u, q.v) : [q.u, q.gy, q.v]),
   wv = p => {
     const [x, z] = toW(p.x, p.z);
     p.x = x;
@@ -218,14 +221,14 @@ class Mob {
     return this.U.filter(q => q.st === 'come' && !q.far);
   }
   at(q) {
-    const [x, y, z] = ground(q.u, q.v);
+    const [x, y, z] = foot(q);
     return wv(new V3(x, y + q.h + (q.tall || 1.5) * q.s * 0.6, z));
   }
   hit(q) {
     if (q.st !== 'come') return;
     q.st = 'hit';
     q.t = 0;
-    const [x, y, z] = ground(q.u, q.v);
+    const [x, y, z] = foot(q);
     this.onHit?.(q, new V3(x, y + q.h + (q.tall || 1.5) * q.s * 0.6, z));
   }
   knock(n) {
@@ -254,7 +257,20 @@ class Mob {
     }
     return b;
   }
+  // 建物に めりこまないように：壁の まえで とまって よじのぼり、屋根の 上を 歩く
+  climb(q, dt, u, v) {
+    const [x, z] = toW(q.u, q.v),
+      g = heightAt(x, z),
+      y = Math.max(g, roofAt(x, z, Math.min(1, q.s * 0.3)) ?? g);
+    if (q.gy === undefined) q.gy = y;
+    if (y > q.gy + 0.7) {
+      q.gy = Math.min(y, q.gy + dt * (9 + q.s));
+      q.u = u;
+      q.v = v;
+    } else q.gy += (y - q.gy) * (1 - Math.exp(-dt * 6));
+  }
   back(q) {
+    q.gy = undefined;
     q.u = q.wing ? pick([-1, 1]) * rr(56, 130) : rr(-50, 50);
     q.v = BACK + rr(0, 20);
     q.st = 'come';
@@ -267,7 +283,9 @@ class Mob {
     for (const q of this.U) {
       q.t += dt;
       if (q.st === 'come') {
+        const { u, v } = q;
         this.move(q, dt, now);
+        if (!q.h && !q.fall) this.climb(q, dt, u, v);
         q.fade = Math.min(1, (q.fade ?? 1) + dt);
       } else if (q.st === 'hit' && q.t > (this.dur || 1.2)) {
         q.st = 'gone';
@@ -290,7 +308,7 @@ class Mob {
       if (!q.wing) q.u += ((-q.u * 0.5) / Math.max(20, q.v - 40)) * q.sp * dt;
       else if (q.v < 116 && Math.abs(q.u) < 58) q.u += Math.sign(q.u) * q.sp * dt;
       if (q.wing && q.v < 104 && Math.random() < dt * Math.min(1, q.s * (q.tall || 1.5) * 0.06)) {
-        const [x, y, z] = ground(q.u, q.v),
+        const [x, y, z] = foot(q),
           k = q.s * (q.tall || 1.5) * 0.16;
         for (let i = 0; i < 4; i++) puff(x + rr(-1, 1) * k, y + 0.4, z + rr(-1, 1) * k, k, 1.4, 0xa89878);
         if (k > 1.2) this.env.quake(0.06 * k, { x, z });
@@ -382,7 +400,7 @@ class Giants extends Mob {
   }
   onGone(q) {
     if (q.rig) q.rig.root.visible = false;
-    const [x, y, z] = ground(q.u, q.v);
+    const [x, y, z] = foot(q);
     for (let i = 0; i < (q.far ? 4 : 14); i++)
       puff(
         x + rr(-1, 1) * q.s * 0.8,
@@ -394,7 +412,7 @@ class Giants extends Mob {
       );
   }
   draw(q, dt, now) {
-    const [x, y, z] = ground(q.u, q.v);
+    const [x, y, z] = foot(q);
     if (q.far) {
       const g = q.go ? 1 : 0.25,
         w = Math.sin(now * (q.go ? (9 * q.sp) / (q.s + 3) : 1) + q.ph) * g,
@@ -498,7 +516,7 @@ class Ufos extends Mob {
     if (q.ray < -rr(4, 60) && q.h < 44) q.ray = 2.2;
     if (q.ray > 0) {
       q.a = 0;
-      const [x, y, z] = ground(q.u, q.v);
+      const [x, y, z] = foot(q);
       this.env.beam(new V3(x, y + q.h, z), new V3(x, y, z), 1.2 * q.s);
       if (Math.random() < dt * 20)
         spark(x + rr(-2, 2), y + rr(0, 2), z + rr(-2, 2), 0, rr(5, 12), 0, 0xa0ffd8, 1.2, 0.3, -2);
@@ -509,7 +527,7 @@ class Ufos extends Mob {
     for (let i = 0; i < 20; i++) spark(p.x, p.y, p.z, rr(-6, 6), rr(-3, 6), rr(-6, 6), 0x90ffd0, rr(0.4, 1), 0.3, 4);
   }
   draw(q, dt, now) {
-    const [x, y, z] = ground(q.u, q.v),
+    const [x, y, z] = foot(q),
       k = q.st === 'hit' ? q.t / this.dur || q.t : 0;
     if (q.foot) {
       mat(
@@ -544,7 +562,7 @@ class Cubs extends Mob {
     this.env.quake(0.15, p);
   }
   draw(q, dt, now) {
-    const [x, y, z] = ground(q.u, q.v),
+    const [x, y, z] = foot(q),
       k = q.st === 'hit' ? ease(clamp(q.t / 1.2)) : 0,
       w = (q.wk = (q.wk || q.ph) + (dt * (q.go ? q.sp : 0.4) * 0.9) / q.s);
     M2.compose(
@@ -592,7 +610,7 @@ class Parade extends Mob {
       spark(p.x, p.y, p.z, rr(-1, 1), rr(1, 4), rr(-1, 1), 0xffd890, rr(0.8, 1.8), 0.2, -1.5);
   }
   draw(q, dt, now) {
-    const [x, y, z] = ground(q.u, q.v),
+    const [x, y, z] = foot(q),
       w = Math.sin(now * 5 + q.ph),
       k = q.st === 'hit' ? q.t / 1.2 : 0;
     mat(x, y + Math.abs(w) * 0.09 * q.s + k * 3, z, 0.06, Math.PI, w * 0.1, q.s * (1 - k));
@@ -657,7 +675,7 @@ class Melons extends Mob {
     q.v = q.tv + 110 * r;
     q.h = 210 * r;
     if (q.k >= 1) {
-      const [x, y, z] = ground(q.u, q.v);
+      const [x, y, z] = foot(q);
       this.env.quake(0.05 * q.R, { x, z });
       if (Math.random() < 0.4) sfx('splat', 0.8);
       juice(x, y + 1, z, q.R);
@@ -665,7 +683,7 @@ class Melons extends Mob {
     }
   }
   at(q) {
-    const [x, y, z] = ground(q.u, q.v);
+    const [x, y, z] = foot(q);
     return wv(new V3(x, y + (q.h || 0) + (q.R || q.s), z));
   }
   back(q) {
@@ -679,7 +697,7 @@ class Melons extends Mob {
     juice(p.x, p.y, p.z, q.R || q.s * 0.8);
   }
   draw(q, dt, now) {
-    const [x, y, z] = ground(q.u, q.v);
+    const [x, y, z] = foot(q);
     if (q.fall || q.ball) {
       if (q.st === 'hit') return;
       const s = q.R / 0.17;
@@ -832,7 +850,7 @@ class Milky extends Mob {
   }
   draw(q, dt, now) {
     this.riv.material.uniforms.t.value = now;
-    const [x, y, z] = ground(q.u, q.v),
+    const [x, y, z] = foot(q),
       k = q.st === 'hit' ? q.t / 1.6 : 0;
     if (q.z) {
       mat(
@@ -1052,7 +1070,7 @@ class Tako extends Mob {
       t = now * 0.9 + q.ph,
       L = this.lift,
       [bx, by, bz] = ground((q.i - 3.5) * 4, 114),
-      [hx, hy, hz] = ground(q.u, q.v),
+      [hx, hy, hz] = foot(q),
       c = q.cur,
       sl = q.slam || 0;
     q.p ??= [0, 1, 2, 3].map(() => new V3());
@@ -1071,7 +1089,7 @@ class Tako extends Mob {
     return q.p;
   }
   at(q) {
-    return wv(q.p ? bezier(...q.p, 0.85, new V3()) : new V3(...ground(q.u, q.v)));
+    return wv(q.p ? bezier(...q.p, 0.85, new V3()) : new V3(...foot(q)));
   }
   hit(q) {
     q.hp--;
@@ -1121,8 +1139,9 @@ class Tako extends Mob {
       up = ease(clamp(this.rise / 3.4)),
       b = Math.sin(now * 1.6);
     this.pk = (this.pk || 0) + ((this.peek || 0) - (this.pk || 0)) * (1 - Math.exp(-dt * 1.6)); // 親玉として 顔を 出す
-    this.head.position.set(x, y - 22 + up * 20 + this.pk * 17 + b * 0.5 + this.lift, z);
-    this.head.rotation.set(0.14 + b * 0.02, 0, Math.sin(now * 0.7) * 0.05);
+    this.fz = (this.fz || 0) + ((this.faint ? 1 : 0) - (this.fz || 0)) * (1 - Math.exp(-dt * 7)); // ひるみ
+    this.head.position.set(x, y - 22 + up * 20 + this.pk * 17 + b * 0.5 + this.lift - this.fz * 8, z);
+    this.head.rotation.set(0.14 + b * 0.02, 0, Math.sin(now * 0.7) * 0.05 + Math.sin(now * 3.4) * 0.3 * this.fz);
     this.head.scale.set(3.7 - b * 0.06, 3.7 + b * 0.1, 3.7 - b * 0.06);
     this.head.rotation.y = Math.PI;
     if (this.rise < 4 && Math.random() < 0.5) splash(x + rr(-30, 30), z + rr(-20, 10), 3, y);
@@ -1154,7 +1173,7 @@ class Boss {
     this.t = 0;
   }
   aim() {
-    return wv(new V3(this.g.position.x, this.g.position.y + this.H, this.g.position.z));
+    return wv(new V3(0, this.H, 0).applyQuaternion(this.g.quaternion).add(this.g.position));
   }
   // 顔の 場所 [世界の 座標, 顔の 大きさ]。F=[体の 中の 場所, 大きさ]
   face() {
@@ -1172,6 +1191,14 @@ class Boss {
     this.go += clamp(this.want - this.go, -dt * 0.4, dt * 0.22);
     this.flash = Math.max(0, this.flash - dt * 2);
     this.step(dt, now, this.go, this.down);
+    // ひるんで いる：がくっと 前に たおれて、ふらふら ゆれる
+    this.fz = (this.fz || 0) + ((this.faint && !this.down ? 1 : 0) - (this.fz || 0)) * (1 - Math.exp(-dt * 7));
+    if (this.fz > 0.01) this.reel(now, this.fz);
+  }
+  reel(now, k) {
+    this.g.rotation.x += (this.bow ?? 0.3) * k;
+    this.g.rotation.z += Math.sin(now * 3.4) * 0.09 * k;
+    this.g.position.y -= (this.sink ?? 5) * k;
   }
 }
 class BossGiant extends Boss {
@@ -1220,6 +1247,8 @@ class BossGiant extends Boss {
 class BossShip extends Boss {
   constructor(env) {
     super(env, 0, 178);
+    this.bow = -0.35;
+    this.sink = 14;
     this.m = model('mothership', this.g);
     this.H = 0;
     this.F = [[0, 0, 0], 30];
@@ -1298,6 +1327,8 @@ class BossKaiju extends Boss {
 class BossDokuro extends Boss {
   constructor(env) {
     super(env, 2, 196);
+    this.bow = 0.16; // 木に かくれないように、あまり 沈まない
+    this.sink = -3;
     this.g.scale.setScalar(6.2);
     model('ribcage', this.g);
     this.sk = model('skull', this.g);
@@ -1340,6 +1371,8 @@ class BossPair extends Boss {
   // 織姫と 彦星（27m）。手をつないで おりてくる
   constructor(env) {
     super(env, 0, 176);
+    this.bow = 0.12;
+    this.sink = 4;
     this.r = ['orihime', 'hikoboshi'].map((n, i) => {
       const r = new Rig(n);
       r.root.scale.setScalar(16.5);
@@ -1464,6 +1497,8 @@ class BossRyu extends Boss {
   // 雲の竜。長い体で 空に とぐろを まく
   constructor(env) {
     super(env, 0, 132);
+    this.bow = 0;
+    this.sink = 9;
     this.n = env.lite ? 46 : 64;
     this.c = new Chains(this.g, 'ryu_seg', 1, this.n, 1);
     this.c.F = new V3(0, -1, 0.5);
@@ -1588,7 +1623,7 @@ class Homework extends Mob {
       spark(p.x, p.y, p.z, rr(-4, 4), rr(2, 8), rr(-4, 4), i % 3 ? 0xffffff : 0xff6050, rr(0.9, 1.8), 0.4, 3);
   }
   draw(q, dt, now) {
-    const [x, y, z] = ground(q.u, q.v),
+    const [x, y, z] = foot(q),
       k = q.st === 'hit' ? q.t / 1.2 : 0;
     if (q.fly) {
       const w = Math.sin(now * 7 + q.ph);

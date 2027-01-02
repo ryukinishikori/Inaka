@@ -1,4 +1,5 @@
 // 田舎遊び（釣り・ザリガニ・水切り・すいかの種・ブランコ・線香花火・はやぐい）も、ミニゲームに
+import { buzz } from './options.js';
 import * as THREE from './three.js';
 import { model } from './assets.js';
 import { player } from './player.js';
@@ -14,14 +15,7 @@ import { GAMES } from './games.js';
 import { eat, heal, pace } from './store.js';
 import { FISH2 } from './ikimono.js';
 const { baa: BB } = PLACE,
-  lerp = (a, b, t) => a + (b - a) * t,
-  buzz = ms => {
-    try {
-      navigator.vibrate?.(ms);
-    } catch {
-      /* 対応していない */
-    }
-  };
+  lerp = (a, b, t) => a + (b - a) * t;
 // in: どこで つれるか（river=川 up=滝の近くの川上 pond=池 cray=田んぼの水路）  pull=引きの 強さ
 export const FISH = {
   oikawa: {

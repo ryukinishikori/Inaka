@@ -1,4 +1,5 @@
 // へんな できごと その2：赤い ホタルの 夜（肝だめしの 林は kimo.js）
+import { buzz } from './options.js';
 import * as THREE from './three.js';
 import { model } from './assets.js';
 import { player, cam, warpTo } from './player.js';
@@ -17,14 +18,7 @@ import { later } from './timer.js';
 const $ = id => document.getElementById(id),
   wrap = a => Math.atan2(Math.sin(a), Math.cos(a)),
   lerp = (a, b, k) => a + (b - a) * k,
-  V3 = THREE.Vector3,
-  buzz = v => {
-    try {
-      navigator.vibrate?.(v);
-    } catch {
-      /* 対応していない */
-    }
-  };
+  V3 = THREE.Vector3;
 let scene,
   eye,
   A = {};

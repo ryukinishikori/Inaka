@@ -1,14 +1,13 @@
 // 戦いの 画面。「いま なにが おきていて、つぎに なにを すれば いいか」を、いつも 見せる
 //   赤＝敵　青＝みかた　黄＝ぼく
-import { side } from './options.js';
+import { side, buzz } from './options.js';
 import * as THREE from './three.js';
 import { player, cam } from './player.js';
-import { W, gy, flatMat, threat, wave, JUMP } from './combat.js';
+import { W, gy, flatMat, threat, wave } from './combat.js';
 import { view } from './view.js';
 import { sfx } from './audio.js';
 import { life } from './store.js';
 import { once } from './learn.js';
-import { ICON } from './ui.js';
 
 const $ = id => document.getElementById(id),
   clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)),
@@ -84,10 +83,10 @@ let step = -1,
 // 歩く・見まわすは「はじめての 案内」で おわっている。ここは 4つだけ、ボタンを 光らせて 見せる
 const TUT = [
   { b: 'act', t: '光る ボタンで うつ', ok: () => got >= 4 },
-  { b: 'b3', t: '赤は よける', ok: () => player.dodge > 0 },
+  { b: 'b3', t: '光ったら よける', ok: () => player.dodge > 0 },
   {
     b: 'sub',
-    t: '黄色は ジャンプ',
+    t: '光ったら ジャンプ',
     go: () => {
       const a = player.face;
       wave(player.pos.x + Math.sin(a) * 13, player.pos.z + Math.cos(a) * 13, 22, 2, 5);
@@ -168,7 +167,6 @@ export function initBattle(scene) {
   rings.setColorAt(0, C.set(RED));
   scene.add(rings);
   $('btCall').append(el('b'), el('span'), el('i'));
-  for (let i = 0; i < 2; i++) el('i', '', $('btPip'));
 }
 function drawRings(now, tgt) {
   let n = 0;
@@ -183,11 +181,6 @@ function drawRings(now, tgt) {
   for (const q of W.squad) put(q.pos.x, q.pos.z, 0.62, q.down > 0 ? 0x8a96a8 : BLUE);
   if (!player.hide) {
     put(player.pos.x, player.pos.z, 0.8, GOLD);
-    if (thr) {
-      const r = 0.8 + thr.t * 1.9,
-        c = thr.k === 'jump' ? JUMP : RED;
-      if (thr.k === 'jump') for (const q of [0, 0.09, 0.18]) put(player.pos.x, player.pos.z, r + q, c);
-    }
   }
   rings.count = n;
   rings.instanceMatrix.needsUpdate = true;
@@ -197,7 +190,6 @@ function drawRings(now, tgt) {
 /* ---------- 敵の体力・ねらい・画面の外の矢印 ---------- */
 const bars = [],
   arrows = [],
-  warns = [],
   v = new THREE.Vector3();
 const pool = (A, i, c, h) =>
   (A[i] ||= (() => {
@@ -219,21 +211,8 @@ function marks(s, c) {
       .map(f => [f.dist(p), f])
       .sort((a, b) => a[0] - b[0]);
   let b = 0,
-    a = 0,
-    w = 0;
+    a = 0;
   const T = s.target;
-  for (const f of s.here ? W.foes : []) {
-    if (f.st !== 'wind' || !f.tgt?.hero || w > 2) continue;
-    const m = f.mid(),
-      q = proj(m.x, m.y + f.T.tall * 0.5 + 0.6, m.z, c);
-    if (q.back || Math.abs(q.x) > 0.96 || Math.abs(q.y) > 0.9) continue;
-    const e = pool(warns, w++, 'wn', '<b>！</b>'),
-      [x, y] = px(q);
-    e.hidden = false;
-    e.style.setProperty('--k', clamp(f.t / f.wd).toFixed(2));
-    e.style.transform = `translate(${x.toFixed(1)}px,${Math.max(view.h * 0.3, y).toFixed(1)}px) translate(-50%,-100%)`;
-  }
-  for (; w < warns.length; w++) warns[w].hidden = true;
   for (const [d, f] of S) {
     const m = f.mid(),
       q = proj(m.x, m.y + f.T.tall * (f.T.air ? 0.6 : 0.55) + 0.35, m.z, c),
@@ -378,7 +357,7 @@ function radar(dt, s) {
 
 /* ---------- まいフレーム ---------- */
 let on = false,
-  danK = '',
+  lit = '',
   safe = 0,
   last = null;
 const set = (id, t) => {
@@ -401,10 +380,10 @@ function goal(s) {
   if (!s.here) return ['みんなが たたかっている', ''];
   if (teaching()) return [side(TUT[step].t), 'tut'];
   if (s.ride) return [first('ride', '連打！'), 'hot'];
-  if (s.stag > 0) return [first('stag', 'いまだ、とびつけ！'), 'hot'];
+  if (s.stag > 0) return ['ひるみ中', 'hot'];
   if (life.hp < 30) return [s.snack ? first('snack', '食べて 回復') : '', 'bad'];
   if (s.gauge >= 1) return [first('full', '必殺が つかえる'), 'hot'];
-  if (s.crisis) return [first('boss', '2回 よけると ひるむ'), ''];
+  if (s.crisis) return [first('boss', 'よけて うつと ひるむ'), ''];
   tipOn = '';
   return ['', ''];
 }
@@ -443,8 +422,11 @@ export function updateBattle(dt, now, s, c) {
     $('btGo').hidden = !t;
   }
   const P = $('btPip');
-  P.hidden = !(s.crisis && !s.charge && !(s.stag > 0) && !s.ride);
-  if (!P.hidden) for (let i = 0; i < 2; i++) P.children[i].className = i < s.bossN ? 'on' : '';
+  // くずし：いっぱいに なると 親玉が ひるむ。ひるんで いる あいだは、のこり時間
+  P.hidden = !s.crisis || s.charge || s.ride;
+  P.classList.toggle('on', s.stag > 0);
+  P.style.setProperty('--h', s.stag > 0 ? s.stagK : s.brk);
+  $('btFoe').classList.toggle('reel', s.stag > 0);
   const play = s.here && !s.charge && !s.film;
   if (teaching() && play) tut(dt);
   rings.visible = s.here;
@@ -454,24 +436,20 @@ export function updateBattle(dt, now, s, c) {
   if (!play) {
     for (const b of bars) b.hidden = true;
     for (const a of arrows) a.hidden = true;
-    for (const a of warns) a.hidden = true;
   }
   radar(dt, s);
-  // あぶない ときは、はっきり 知らせる。ジャンプは「よーい」→「いま！」
+  // あぶない ときは、押す ボタンが 光る（まん中には なにも 出さない）。ジャンプは うすく 光る→強く 光る
   const d = thr && !(player.inv > 0.6) && !(thr.k === 'jump' && player.air) ? thr : null,
-    e = $('btDan'),
-    now_ = d?.k === 'jump' && d.t < 0.55;
-  if (d && (d.k !== 'out' || d.t < 1.9)) {
-    const j = d.k === 'jump';
-    if (safe <= 0 || danK !== d.k) {
-      danK = d.k;
-      e.innerHTML = (j ? ICON.jump : ICON.run) + (once('d:' + d.k, 3) ? `<b>${j ? 'ジャンプ' : 'にげろ'}</b>` : '');
-    }
-    safe = 0.12;
-    e.className = j ? (now_ ? 'j go' : 'j') : '';
-  } else safe -= dt;
-  e.hidden = !(safe > 0 && play);
-  $('btCall').classList.toggle('quiet', !e.hidden); // 足もとの 合図が 出ている あいだは、上の 文字を うすく
-  $('b3').classList.toggle('now', !!d && d.k === 'out' && !e.hidden);
-  $('sub').classList.toggle('now', !!now_);
+    out = d?.k === 'out' && d.t < 1.9,
+    hop_ = d?.k === 'jump',
+    k_ = out ? 'out' : hop_ && d.t < 0.55 ? 'jump' : '';
+  if (k_ && k_ !== lit && safe <= 0) {
+    sfx('tick');
+    buzz(12);
+  }
+  safe = k_ ? 0.25 : safe - dt;
+  lit = k_;
+  $('b3').classList.toggle('now', k_ === 'out');
+  $('sub').classList.toggle('now', k_ === 'jump');
+  $('sub').classList.toggle('soon', hop_ && !k_);
 }

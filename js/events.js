@@ -57,7 +57,7 @@ import {
   foeName
 } from './battle.js';
 import { quick } from './bag.js';
-import { opt, lv } from './options.js';
+import { opt, lv, buzz } from './options.js';
 import { omen } from './omen.js';
 import { once, knows } from './learn.js';
 import { callOut, winDay } from './kurashi.js';
@@ -68,14 +68,7 @@ const $ = id => document.getElementById(id),
   pick = a => a[(Math.random() * a.length) | 0],
   clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)),
   ease = t => t * t * (3 - 2 * t),
-  V = (x, y, z) => new THREE.Vector3(x, y, z),
-  buzz = ms => {
-    try {
-      navigator.vibrate?.(ms);
-    } catch {
-      /* 対応していない */
-    }
-  };
+  V = (x, y, z) => new THREE.Vector3(x, y, z);
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)),
   P = (u, v, h = 0) => {
     const [x, z] = toW(u, v);
@@ -90,12 +83,12 @@ const FIELD = {
   giant: [-14, 146, 0], // 南の 田んぼ
   kaiju: [0, 108, Math.PI], // 駅の うら。町の まん中に 立つ
   suika: [-120, 150, -Math.PI / 2], // ひまわり畑の となり
-  alien: [-112, -86, Math.PI], // 学校の 校庭
+  alien: [-113, -73, Math.PI], // 学校の 校庭。校舎の 屋根から とびおりて くる
   dokuro: [-62, -207, -Math.PI / 2], // 墓地と 神社の ほう
   tanabata: [26, -176, Math.PI], // 北の 山ぎわ
   ryu: [148, 14, -2.36], // 野球場
   tako: [-42, 152, Math.PI], // ため池
-  raibo: [-112, -86, 0.415] // 校庭。実家の 屋根の むこうから あらわれる
+  raibo: [-114, -76, 0.39] // 校庭。実家の 屋根の むこうから あらわれる
 };
 const LESS = ([k, s, ...r]) => [Math.round(k * 0.78), Math.round(s * 0.76), ...r]; // 一度に 出る 数を へらして、見わけやすく
 // たおす数（前半） 同時に出る数 親玉の体力 親玉の技 ぼくの銃 [dmg, 間隔]
@@ -169,7 +162,7 @@ let here = false,
   bossHp = 1,
   bossMax = 1,
   bossT = 0,
-  bossN = 0,
+  brk = 0, // くずし：たまると 親玉が ひるむ（よけると 大きく、うつと 少し ふえる）
   stag = 0,
   ride = null,
   aimI = 0,
@@ -698,7 +691,7 @@ function muster() {
   player.pose = null;
   player.fight = true;
   here = true;
-  kills = cmb = gauge = buff = step = stag = bossN = rest = waveN = ev.sec = 0;
+  kills = cmb = gauge = buff = step = stag = brk = rest = waveN = ev.sec = 0;
   bit = due = false;
   ride = sweep = null;
   st = {};
@@ -1190,6 +1183,7 @@ function bossHurt(d, me) {
   if (me) {
     combo();
     if (ev.phase === 'fight') power_(d * 0.0004);
+    if (!(stag > 0) && !ride) brk += 0.007;
     num(bossAim().add(tmp.set(rr(-3, 3), rr(-3, 3), rr(-3, 3))), Math.round(d), ride ? 'crit' : '');
   }
 }
@@ -1210,15 +1204,16 @@ const limb = p => {
     q.goal = null;
   });
 };
-// 親玉の わざ：まず「どうすれば いいか」を 大きく 出す。下の 線が なくなったら 来る　赤＝外へ にげる　黄＝ジャンプ
-const tell = (k, how, a, b, T) => {
-  [a, b] = K.tell?.[k] || [a, b];
-  if (once(`t:${ev.kind}:${k}`, 2)) call(a, b, `foe ${how}`, Math.min(T, 1.7), T);
+// 親玉の わざ。よける・ジャンプの ときは、そのボタンが 光る（battle.js）
+// then＝わざの つづき。ひるんだら、そこで とまる
+let gen = 0;
+const then = (t, f) => {
+  const g = gen;
+  after(t, () => fighting() && g === gen && !(stag > 0) && f());
 };
 const BOSS = {
   slam() {
     const T = 2.4 * lv().tell;
-    tell('slam', 'out', 'ふみつけ！', '赤から 出て、輪を ジャンプ', T);
     const p = who_(),
       x = p.x + rr(-1, 1),
       z = p.z + rr(-1, 1);
@@ -1240,10 +1235,8 @@ const BOSS = {
   rain() {
     const T = 1.9 * lv().tell;
     boss?.act?.('rain', T + 3);
-    tell('rain', 'out', '空から 降ってくる！', '赤から 走って 出ろ', 3.4);
     for (let i = 0; i < 11; i++)
-      after(i * 0.3, () => {
-        if (!fighting()) return;
+      then(i * 0.3, () => {
         const p = who_(),
           q = i % 3 ? 5 : 0.8,
           x = p.x + rr(-q, q),
@@ -1269,7 +1262,6 @@ const BOSS = {
   sweep() {
     const T = 2.3 * lv().tell;
     boss?.act?.('sweep', T + 3);
-    tell('sweep', 'jump', 'なぎはらう 光線！', '光が きたら ジャンプ', T);
     const s = Math.random() < 0.5 ? 1 : -1,
       [, v] = toL(player.pos.x, player.pos.z),
       v0 = here ? clamp(v, 50, 74) : 61,
@@ -1277,8 +1269,7 @@ const BOSS = {
       b = P(26 * s, v0, 0);
     hop(lane(a.x, a.z, Math.atan2(b.x - a.x, b.z - a.z), 52, 3, T, null, 3));
     sfx('charge');
-    after(T, () => {
-      if (!fighting()) return;
+    then(T, () => {
       sweep = { s, v: v0, t: 0, T: 3 };
       sfx('laser');
     });
@@ -1289,19 +1280,16 @@ const BOSS = {
     if (ev.kind === 'raibo') {
       boss.act('shout', T + 4.4);
       ['宿題 やりなさーい！！', 'いつまで 遊んでるの！！', 'ゲームは 1日 1時間！！'].forEach((s, i) =>
-        after(T - 0.5 + i * 2.1, () => {
-          if (!fighting()) return;
+        then(T - 0.5 + i * 2.1, () => {
           num(bossAim().add(tmp.set(0, 15, 0)), s, 'crit', 1.8);
           sfx('roar', ev.kind);
         })
       );
     }
-    tell('wave', 'jump', '地ひびき！', 'ジャンプ 3回', 3);
     const c = P(0, 82, 0);
     mark(c.x, c.z, 4, T);
     for (let i = 0; i < 3; i++)
-      after(T + i * 2.1, () => {
-        if (!fighting()) return;
+      then(T + i * 2.1, () => {
         wave(c.x, c.z, 44, 12, 7.5);
         boomFx(c.x, c.y + 0.5, c.z, 1.8, 0xc0a080);
         sfx('stomp', 1);
@@ -1312,7 +1300,6 @@ const BOSS = {
   // 雷母：右手の ダークマターを なげつける
   yami() {
     const T = 3 * lv().tell;
-    tell('yami', 'out', '', '', T);
     const p = who_(),
       x = p.x + rr(-1, 1),
       z = p.z + rr(-1, 1),
@@ -1320,8 +1307,7 @@ const BOSS = {
       R = boss.rage ? 7.4 : 6.2;
     boss.act('yami', T + 0.5);
     sfx('yami');
-    after(T - 0.9, () => {
-      if (!fighting()) return;
+    then(T - 0.9, () => {
       const k = boss.dm.scale.x;
       toss(boss.hand(), V(x, y + 1, z), 0.9, k, null, ['darkm', 1]);
       boss.size = 0;
@@ -1341,21 +1327,18 @@ const BOSS = {
   },
   roll() {
     const T = 2.3 * lv().tell;
-    tell('roll', 'out', '大玉ころがし！', '赤から 出ろ', T);
     const s = Math.random() < 0.5 ? 1 : -1,
       p = who_(),
       [u, v] = toL(p.x, p.z),
       a = P(u * 0.3 - s * 6, 104);
     void v;
     for (let i = 0; i < 2; i++)
-      after(i * 2.6, () => {
-        if (!fighting()) return;
+      then(i * 2.6, () => {
         const q = i ? who_() : p,
           B = Math.atan2(q.x - a.x, q.z - a.z);
         lane(a.x, a.z, B, 78, 7, T, null, 3.2);
         sfx('charge');
-        after(T, () => {
-          if (!fighting()) return;
+        then(T, () => {
           const m = model('suikaface', scene);
           rolls.push({ m, x: a.x, z: a.z, a: B, d: 0, r: 3.3 });
           m.scale.setScalar(3.3 / 0.17);
@@ -1366,24 +1349,21 @@ const BOSS = {
   },
   fire() {
     const T = 2.3 * lv().tell;
-    tell('fire', 'out', '火の いぶき！', '赤の すきまへ', T);
     const p = { ...who_() };
     sfx('roar', ev.kind);
     for (let w = 0; w < 2; w++)
-      after(w * 3.4, () => {
-        if (!fighting()) return;
+      then(w * 3.4, () => {
         const o = w ? 0.17 : 0,
           c = P(0, 100);
         for (const i of [-1, 0, 1]) {
           const B = Math.atan2(p.x - c.x, p.z - c.z) + i * 0.36 + o * (i || 1);
           lane(c.x, c.z, B, 74, 3.6, T, null, 2.4);
-          after(T, () => {
-            if (!fighting()) return;
+          then(T, () => {
             fires.push({ x: c.x, z: c.z, a: B, d: 4 });
           });
         }
         sfx('charge');
-        after(T, () => {
+        then(T, () => {
           if (boss) boss.ray = 1;
           sfx('launch');
           after(0.9, () => {
@@ -1394,9 +1374,8 @@ const BOSS = {
     return 8;
   },
   summon() {
-    tell('summon', 'kill', '手下を 呼んだ！', '', 2);
     sfx('roar', ev.kind);
-    for (let i = 0; i < 4; i++) after(i * 0.2, () => spawn(N[1] + 3, 1));
+    for (let i = 0; i < 4; i++) then(i * 0.2, () => spawn(N[1] + 3, 1));
     return 3.4;
   }
 };
@@ -1467,7 +1446,82 @@ const juice_ = (x, y, z, k) => {
   const [u, v] = toL(x, z);
   juice(u, y, v, k);
 };
-export const ROUND = 2; // この回数 よけきると、親玉が ひるむ
+const STAG = 8; // ひるんで いる 秒数
+// 親玉が ひるむ：わざを やめて、ふらふらに なる
+function stagger() {
+  brk = 0;
+  stag = STAG;
+  gen++;
+  due = false;
+  bossT = 1;
+  clearMarks();
+  sweep = null;
+  for (const q of rolls) scene.remove(q.m);
+  rolls.length = fires.length = 0;
+  if (boss && 'ray' in boss) boss.ray = 0;
+  sfx('ng');
+  sfx('roar', ev.kind);
+  sfx('stomp', 1);
+  pace.hit(0.22);
+  quake(0.9);
+  buzz(60);
+  flashNow(0.35, '#ffe89a');
+  call('ひるんだ！', '', 'act low', 1.3);
+  const [a, r] = face();
+  for (let i = 0; i < 46; i++)
+    spark(
+      a.x,
+      a.y,
+      a.z,
+      rr(-22, 22),
+      rr(-10, 22),
+      rr(-22, 22),
+      i % 2 ? 0xffe060 : 0xffffff,
+      rr(0.6, 1.3),
+      rr(0.8, 1.8),
+      6
+    );
+  burst(a.x, a.y, a.z, 0.15, 40, r * 0.16);
+}
+// ふらふらの しるし：頭の まわりを 星が まわる
+let dizzy = null;
+function stars(now) {
+  const on = stag > 0 && ev.crisis && fighting();
+  if (!dizzy) {
+    if (!on) return;
+    const s = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * 6.283 + Math.PI / 2,
+        r = i % 2 ? 0.45 : 1;
+      s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r);
+    }
+    dizzy = new THREE.InstancedMesh(
+      new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: false }).translate(0, 0, -0.15),
+      new THREE.MeshBasicMaterial({ color: 0xffe14a, fog: false }),
+      7
+    );
+    dizzy.frustumCulled = false;
+    scene.add(dizzy);
+  }
+  dizzy.visible = on;
+  if (!on) return;
+  const [a, r] = face(),
+    k = Math.min(1, (STAG - stag) * 3, Math.max(0.01, stag * 2)),
+    m = new THREE.Matrix4(),
+    q = new THREE.Quaternion(),
+    e = new THREE.Euler();
+  for (let i = 0; i < 7; i++) {
+    const w = (i / 7) * 6.283 + now * 2.6;
+    q.setFromEuler(e.set(0, now * 4 + i, 0.2));
+    m.compose(
+      V(a.x + Math.cos(w) * r * 1.35, a.y + r * (0.42 + Math.sin(w * 2) * 0.12), a.z + Math.sin(w) * r * 1.35),
+      q,
+      V(1, 1, 1).multiplyScalar(r * 0.27 * k)
+    );
+    dizzy.setMatrixAt(i, m);
+  }
+  dizzy.instanceMatrix.needsUpdate = true;
+}
 const short = t => t.replace(/^(食堂の|消防団の|役場の|スタンドの|田中の|駄菓子屋の)/, '');
 function updateBoss(dt) {
   bossThings(dt);
@@ -1499,28 +1553,24 @@ function updateBoss(dt) {
     }
     return;
   }
+  if (brk >= 1) {
+    stagger();
+    return;
+  }
   bossT -= dt;
   if (bossT < 0 && !sweep) {
     if (due) {
       // さっきの 攻撃を よけきれたか。くらうと 村の まもりも へる
       due = false;
       if (!bit || lv().keep) {
-        bossN++;
+        brk += 0.5;
         num(player.pos.clone().setY(player.pos.y + 2.2), 'よけた！', 'crit', 0.8);
         sfx('ok');
       } else {
         ev.vill = Math.max(1, ev.vill - 5 * lv().drain);
       }
     }
-    if (bossN >= ROUND) {
-      bossN = 0;
-      stag = 7;
-      sfx('ng');
-      sfx('roar', ev.kind);
-      call('ひるんだ！', '', 'act', 1.4);
-      quake(0.5);
-      bossT = 1;
-    } else {
+    if (brk < 1) {
       const L = N[3];
       bossT = BOSS[L[(st.r = (st.r ?? -1) + 1) % L.length]]() * (ev.hp < 22 || boss?.rage ? 0.8 : 1);
       due = true;
@@ -1738,10 +1788,6 @@ function attack() {
   }
   const p = player.pos,
     g = gy(p.x, p.z);
-  if (stag > 0 && ev.crisis && !nearFoe(p, 2.2)) {
-    leap();
-    return;
-  }
   if (player.air && p.y - g > 0.8) {
     const f = pickAir();
     if (f) {
@@ -2143,7 +2189,6 @@ function final() {
   ev.t = 0;
   api.gauge(null);
   api.mark(null);
-  bar(null);
   const tgt = () => (boss ? boss.aim() : mob.at(mob.U[3])),
     mid = P(0, 62, 1.4);
   let once = false;
@@ -2306,7 +2351,6 @@ function defeat() {
   ride = null;
   stag = 0;
   api.hint('');
-  bar(null);
   $('combo').hidden = true;
   player.fly = null;
   player.lock = true;
@@ -2573,7 +2617,6 @@ function cleanup() {
   carHome = null;
   api.hint('');
   api.gauge(null);
-  bar(null);
   mood.off();
   omen.dragon = omen.eye = 0;
   weather.force = null;
@@ -2593,25 +2636,6 @@ function cleanup() {
   queue = [];
   $('app').classList.remove('film', 'omen', 'dawn');
 }
-function bar() {}
-void function (v) {
-  const b = $('boss');
-  if (v === null || !K) {
-    b.hidden = true;
-    return;
-  }
-  b.hidden = false;
-  $('bossName').textContent = ev.crisis ? K.boss : K.name;
-  $('bossNum').textContent = ev.crisis
-    ? stag > 0
-      ? 'ひるみ中！'
-      : ''
-    : `のこり ${Math.max(1, Math.ceil((K.count * (ev.hp - 50)) / 50)).toLocaleString()}${K.unit}`;
-  $('bossIn').style.width = (ev.crisis ? (bossHp / bossMax) * 100 : (ev.hp - 50) * 2) + '%';
-  $('villIn').style.width = ev.vill + '%';
-  $('villIn').parentNode.classList.toggle('low', ev.vill < 30);
-};
-
 /* ---------- ボタン ---------- */
 const AIM = 0.8; // とどめの 線の 場所
 export function button() {
@@ -2656,13 +2680,11 @@ export function button() {
     ? 'つっこめ！'
     : ride
       ? 'たたけ！'
-      : stag > 0 && !nearFoe(p, 2.2)
-        ? 'とびつけ！'
-        : player.air && p.y - gy(p.x, p.z) > 0.8 && pickAir()
-          ? 'つっこむ'
-          : nearFoe(p, 4.2, f => f.y + f.h + f.lift - p.y < 3.4)
-            ? 'なぐる'
-            : 'うつ';
+      : player.air && p.y - gy(p.x, p.z) > 0.8 && pickAir()
+        ? 'つっこむ'
+        : nearFoe(p, 4.2, f => f.y + f.h + f.lift - p.y < 3.4)
+          ? 'なぐる'
+          : 'うつ';
   return {
     label: l,
     wait: false,
@@ -2672,6 +2694,20 @@ export function button() {
   };
 }
 
+// 親玉が ひるんで いる あいだだけ 出る、べつの ボタン。うつ ボタンを 連打していて、かってに とびつかないように
+export const canLeap = () =>
+  fighting() &&
+  here &&
+  !film &&
+  !room.key &&
+  ev.crisis &&
+  stag > 0.6 &&
+  !ride &&
+  !player.fly &&
+  !player.car &&
+  !(player.stun > 0)
+    ? leap
+    : null;
 // 戦いの とちゅうで、自分の 車に のれるか（のれるなら のる 関数）
 export const canRide = () =>
   fighting() &&
@@ -2691,7 +2727,7 @@ export const canRide = () =>
 // いま ボタンを 押したら 当たる 敵
 function target() {
   const p = player.pos;
-  if (ride || player.fly || (stag > 0 && ev.crisis)) return null;
+  if (ride || player.fly) return null;
   return (
     (player.air && p.y - gy(p.x, p.z) > 0.8 && pickAir()) ||
     nearFoe(p, 4.2, f => f.y + f.h + f.lift - p.y < 3.4) ||
@@ -2721,9 +2757,9 @@ export function updateHud(dt, now, camera) {
       goal: ev.fin === 'time' ? '白い 線で 押せ！' : ev.kind === 'raibo' ? '連打で 宿題を おわらせろ！' : '連打！',
       bossHp,
       bossMax,
-      bossN,
-      round: ROUND,
+      brk: Math.min(1, brk),
       stag,
+      stagK: stag / STAG,
       ride: !!ride,
       vill: ev.vill,
       gauge,
@@ -2819,9 +2855,11 @@ export function updateEvents(dt, now, idle, calm = false) {
     const a = face()[0],
       p = player.pos;
     if (ev.kind === 'raibo') a.y += 9; // ダークマターまで 見えるように
-    cam.up = clamp(Math.atan2(a.y - p.y - 1.5, Math.hypot(a.x - p.x, a.z - p.z)) - 0.3, 0, 0.45);
+    const s = stag > 0 ? 0.14 : 0; // ひるんだ ときは、顔と 星が よく 見える 角度に
+    cam.up = clamp(Math.atan2(a.y - p.y - 1.5, Math.hypot(a.x - p.x, a.z - p.z)) - 0.3 + s, 0, 0.45 + s);
     cam.upA = Math.atan2(a.x - p.x, a.z - p.z);
   }
+  stars(now);
   updateSquad(dt, now, F);
   updateCombat(live ? dt : dt * 0.25, now, !!film);
   updateItems(dt, now);
@@ -2917,6 +2955,8 @@ function fight(dt, now) {
   }
   hordeStep(dt);
   if (ev.crisis) updateBoss(dt);
+  if (boss) boss.faint = stag > 0;
+  else if (mob) mob.faint = stag > 0;
   ram(dt);
   if (chat === -99) {
     chat = rr(5, 8);
@@ -3032,7 +3072,7 @@ export function dev(c) {
       rush();
     }
     if (c === 'stag') {
-      bossN = ROUND;
+      brk = 1;
       bossT = 0;
     }
   } else if (c === 'power') power_(1);

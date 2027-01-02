@@ -69,7 +69,9 @@ export async function battle(w, kind, how, want) {
           // 白い 線に 来た ときだけ おす
           if (Math.abs(parseFloat(document.getElementById('gaugeIn').style.width) - 80) < 8) E.button().go();
         } else {
-          g.play.act();
+          // 連打する 人は、右下の ボタンだけ。よける 人は、黄色い ボタンが 出たら それも おす
+          if (how === 'dodge') g.play.act();
+          else g.play.hit();
           g.play.actUp();
         }
       }

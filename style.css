@@ -218,6 +218,12 @@ svg {
   color: #1d3a12;
   border-color: #fff;
 }
+/* 正面から：人を ふっとばす（赤）。うしろからは みどり */
+#act.smash {
+  background: #ef6a3cf2;
+  color: #fff;
+  border-color: #fff;
+}
 #act:active,
 #sub:active,
 #go:active {
@@ -3183,8 +3189,7 @@ svg {
 .film #bt,
 .film #bt2,
 .film #btRad,
-.film #btLog,
-.film #btDan {
+.film #btLog {
   display: none !important;
 }
 #bt {
@@ -3277,22 +3282,44 @@ svg {
   text-shadow: none;
   box-shadow: 0 0 0 2px #3fa4ff;
 }
+/* くずし：いっぱいに なると 親玉が ひるむ。ひるみ中は のこり時間 */
 #btPip {
-  display: flex;
-  gap: 4px;
+  --h: 0;
+  position: relative;
+  height: 7px;
+  margin: 3px 7px 0;
+  border-radius: 4px;
+  background: #0d1a20c8;
+  box-shadow: 0 0 0 1px #ffffff30;
+  overflow: hidden;
+}
+#btPip::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #ffd83a;
+  transform: scaleX(var(--h));
+  transform-origin: left;
+  transition: transform 0.15s linear;
+}
+#btPip.on {
+  height: 10px;
+}
+#btPip.on::before {
+  background: repeating-linear-gradient(115deg, #ffe878 0 8px, #ff9d1e 8px 16px);
 }
 #btPip[hidden] {
   display: none;
 }
-#btPip i {
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  border: 2px solid #fff;
-  background: #0d1a2080;
+#btFoe.reel {
+  animation: reel 0.34s infinite alternate;
 }
-#btPip i.on {
-  background: #ffd83a;
+@keyframes reel {
+  to {
+    box-shadow:
+      0 0 0 3px #ffe14a,
+      0 0 16px 4px #ffb020;
+  }
 }
 #bt2 {
   position: absolute;
@@ -3522,20 +3549,14 @@ svg {
   font-size: clamp(17px, 6vmin, 25px);
   color: #ff9078;
 }
-#btCall.jump b {
-  color: #ffdc3c;
-}
-#btCall.jump > i {
-  background: #ffd21e;
-}
 #btCall.kill b {
   color: #fff;
 }
+#btCall.low {
+  top: 60%;
+}
 #btCall.in {
   animation: callin 0.25s both;
-}
-#btCall.foe.quiet {
-  visibility: hidden;
 }
 @keyframes callin {
   from {
@@ -3546,66 +3567,29 @@ svg {
 .film #btCall:not(.win) {
   opacity: 0;
 }
-#btDan {
-  position: absolute;
-  left: 50%;
-  top: 80%;
-  transform: translate(-50%, -50%);
-  font: 800 clamp(24px, 9vmin, 38px)/1 var(--ui);
-  color: #fff;
-  -webkit-text-stroke: 5px #d01c08;
-  paint-order: stroke fill;
-  pointer-events: none;
-  white-space: nowrap;
-  animation: dan 0.22s infinite alternate;
-}
-@keyframes dan {
-  to {
-    transform: translate(-50%, -50%) scale(1.08);
-  }
-}
-#btDan.j {
-  -webkit-text-stroke-color: #7a5600;
-  color: #ffe256;
-  font-size: clamp(18px, 6.4vmin, 28px);
-  animation: none;
-}
-#btDan.go {
-  font-size: clamp(30px, 12vmin, 52px);
-  animation: dan 0.16s infinite alternate;
-}
+/* よける・ジャンプの ときは、そのボタンだけが 光る */
 #b3.now,
 #sub.now {
-  background: #ff3a20 !important;
-  color: #fff;
-  box-shadow:
-    0 0 0 5px #fff,
-    0 0 26px 8px #ff3a20;
-  animation: lowhp 0.22s infinite alternate;
-}
-#sub.now {
-  background: #ffd21e !important;
+  background: #fff6c8 !important;
   color: #3a2a00;
+  border-color: #fff;
   box-shadow:
-    0 0 0 6px #fff,
-    0 0 30px 10px #ffd21e;
+    0 0 0 4px #fff,
+    0 0 0 9px #ffc81e,
+    0 0 38px 16px #ffd21e;
+  animation: glow 0.2s infinite alternate;
+  z-index: 4;
 }
-.wn {
-  --k: 0;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: conic-gradient(#ff2a10 calc(var(--k) * 360deg), #fff8 0);
-  box-shadow: 0 0 0 2px #0008;
+#sub.soon {
+  border-color: #ffd83a;
+  box-shadow:
+    0 0 0 3px #ffd83a,
+    0 0 16px 4px #ffd21e90;
 }
-.wn b {
-  position: absolute;
-  inset: 5px;
-  border-radius: 50%;
-  background: #fff;
-  color: #e01c00;
-  font: 900 20px/28px var(--ui);
-  text-align: center;
+@keyframes glow {
+  to {
+    transform: scale(1.16);
+  }
 }
 #skill {
   position: absolute;
@@ -4761,33 +4745,6 @@ rt {
 }
 #bugTags small:empty {
   display: none;
-}
-#btDan svg {
-  width: 64px;
-  height: 64px;
-  display: block;
-  margin: 0 auto;
-  fill: none;
-  stroke: #fff;
-  stroke-width: 2.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  padding: 7px;
-  border-radius: 50%;
-  background: #d01c08d8;
-}
-#btDan.j svg {
-  background: #c98a00d8;
-}
-#btDan.go svg {
-  background: #ffd21e;
-  stroke: #3a2a00;
-}
-#btDan b {
-  display: block;
-  margin-top: 4px;
-  font-size: 20px;
-  text-align: center;
 }
 #tipCard.lead .ges {
   grid-column: 1/4;

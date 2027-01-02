@@ -31,6 +31,7 @@ import { GAMES, AKIYA } from './games.js';
 import { initAsobi, shore, hook, CRAY, FISH } from './asobi.js';
 import { life, heal, eat, earn, saveLife, MAXHP, LS, pace, dayOf, DAYS, nikki } from './store.js';
 import * as events from './events.js';
+import { buzz } from './options.js';
 import * as diary from './diary.js';
 import { ITEMS, bag, give, take, have, keep, consume, quick, openBag, initBag, saveBag, IMG, MAX } from './bag.js';
 import { caught, register, migrate, isReg, regN, size, rare, openZukan, of, tall } from './zukan.js';
@@ -169,13 +170,6 @@ let scene,
   mode = null,
   busy = 0,
   busyAll = false;
-const buzz = ms => {
-  try {
-    navigator.vibrate?.(ms);
-  } catch {
-    /* 対応していない */
-  }
-};
 const hint = t => {
     $('hint').textContent = t || '';
     $('hint').hidden = !t;
@@ -1671,6 +1665,8 @@ function canDo(on) {
   if (mode || menuOn || player.car || fading()) return null;
   if (player.bike) return atStand() && !player.air2 ? { l: '空気を入れる', go: pumpUp } : null;
   if (evb) {
+    const j = events.canLeap();
+    if (j) return { l: 'とびかかる！', go: j };
     const f = events.canRide();
     return f && { l: '車に のる', go: f };
   }
@@ -1928,12 +1924,13 @@ export function updatePlay(dt, now, camera, h, active) {
               ? 'つかまえる！'
               : netOn
                 ? netOn.cap
-                  ? 'ほかく！'
-                  : 'バシッ！'
+                  ? 'そっと つかまえる'
+                  : 'ふっとばす！'
                 : '虫あみ';
   button(A, name || '…');
   A.classList.toggle('hot', !!(mode || evb));
   A.classList.toggle('bug', !!(bug || netOn?.cap) && !mode && !evb);
+  A.classList.toggle('smash', !!netOn && !netOn.cap && !bug && !mode && !evb);
   A.classList.toggle('wait', !!evb?.wait);
   A.hidden = mode ? !name : !!room.key && !netOn;
   const s =

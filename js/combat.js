@@ -3,7 +3,7 @@ import * as THREE from './three.js';
 import { GEO, MAT, model } from './assets.js';
 import { Rig, POSE } from './rig.js';
 import { heightAt, waterAt, riverDist, pondR } from './terrain.js';
-import { resolve, surfaceAt } from './physics.js';
+import { resolve, surfaceAt, roofAt } from './physics.js';
 import { spark, puff, splash, burst } from './fx.js';
 import { Batch, lowpoly, drawKaiju, arena } from './foes.js';
 import { player } from './player.js';
@@ -1381,9 +1381,16 @@ export class Foe {
     const e = 1 - Math.exp(-dt * 8);
     this.mx += (mx - this.mx) * (this.st === 'act' ? 1 : e);
     this.mz += (mz - this.mz) * (this.st === 'act' ? 1 : e);
+    const { x: x0, z: z0 } = this;
     this.x += (this.mx + this.fx) * dt;
     this.z += (this.mz + this.fz) * dt;
-    if (T.r < 1.2 && !T.air && this.st !== 'dead') {
+    // 建物は、めりこまずに よじのぼる。屋根の 上を こえて、とびおりて くる
+    const up = T.air || T.fall ? null : roofAt(this.x, this.z, Math.min(1, T.r * 0.6));
+    if (up !== null && up > this.y + 0.7 && this.st !== 'dead') {
+      this.y = Math.min(up, this.y + dt * 15);
+      this.x = x0;
+      this.z = z0;
+    } else if (up === null && T.r < 1.2 && !T.air && this.st !== 'dead') {
       rp.x = this.x;
       rp.z = this.z;
       rp.y = this.y + 0.3;
@@ -1398,7 +1405,7 @@ export class Foe {
       this.x = arena.x + (dx / D) * 46;
       this.z = arena.z + (dz / D) * 46;
     }
-    this.y += (gy(this.x, this.z) - this.y) * (1 - Math.exp(-dt * 12));
+    if (up === null || up <= this.y + 0.7) this.y += ((up ?? gy(this.x, this.z)) - this.y) * (1 - Math.exp(-dt * 12));
     this.tilt += (tilt - this.tilt) * (1 - Math.exp(-dt * 14));
     this.sp2 = Math.hypot(this.mx, this.mz);
     this.phase += ((this.sp2 * dt) / this.s) * (T.d === 'giant' ? 1 : 1.3) + dt * 0.5;

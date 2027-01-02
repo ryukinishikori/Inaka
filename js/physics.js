@@ -103,6 +103,16 @@ export function standAt(x, z, y, step = STEP) {
   return s;
 }
 export const onRoad = (x, z) => near(roads, x, z).some(p => within(p, x, z));
+// 背の 高い 建物の 屋根の 高さ（建物の 上で なければ null）。敵は 壁に めりこまずに、よじのぼる
+export function roofAt(x, z, pad = 0) {
+  let y = null;
+  for (const o of near(grid, x, z)) {
+    if (o.r !== undefined || o.top < 2.2 || o.minY > -50 || o.thin || !within(o, x, z, pad)) continue;
+    const t = topY(o);
+    if (y === null || t > y) y = t;
+  }
+  return y;
+}
 // いま いる 道の 向きと、車の 向き a との ずれ（道の 上で なければ 0）
 export function roadAim(x, z, a) {
   let m = 9;
