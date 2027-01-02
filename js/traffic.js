@@ -485,6 +485,7 @@ export function initTraffic(s, camera) {
       g.position.set(p[0], 0.16, p[1]);
       g.rotation.set(0, 0.6 + i * 0.15, 0);
       ROOMS.cars.g.add(g);
+      addBox(ROOMS.cars.x + p[0], p[1], DRIVE[k].w * 2, DRIVE[k].len, 1.9, -99, 99, g.rotation.y);
     });
 }
 export function updateTraffic(dt, now, people, alarm) {

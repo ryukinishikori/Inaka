@@ -46,6 +46,7 @@ import {
 } from './terrain.js';
 import { W, ROADS, FIELDS, HOUSES, CROSS, BRIDGE } from './map.js';
 import { addBox, addCircle, addPlatform, addRoad } from './physics.js';
+import { feedFloor, feedShape, solidify } from './solid.js';
 const N = Math.PI,
   H = heightAt;
 export const lights = [],
@@ -128,6 +129,7 @@ function lamp(...l) {
 } // y は地面からの高さ
 // 置いた物が、まとめた形の どこからどこまでか を おぼえておく（町づくりで 消す・こわす・なおす ため）
 let rec = null;
+const put = [];
 export const placed = [],
   homes = [],
   inst = [];
@@ -137,6 +139,7 @@ export function place(name, x, z, ry = 0, y, s = 1, tint) {
   for (const g of GEO[name]) bake(g.geo, g.mat, m, tint);
   placed.push({ name, x, z, parts: rec });
   rec = null;
+  put.push([name, x, z, ry, y ?? H(x, z), s]);
   shadeOf(name, x, z, ry, Array.isArray(s) ? s[0] : s);
 }
 const foot = {},
@@ -192,6 +195,7 @@ const FLAT = ['asphalt', 'vinyl', 'line', 'ring', 'sand', 'net', 'yline', 'walk'
 function flush() {
   for (const B of bins.values()) {
     const { mat, tiny, p, n, u, c, i } = B;
+    if (MAT[mat] && !MAT[mat].transparent && !(MAT[mat].alphaTest > 0)) feedFloor(p, i);
     const g = packed(p, n, u, c, i);
     const m = new THREE.Mesh(g, MAT[mat]);
     m.castShadow = !FLAT.includes(mat);
@@ -832,6 +836,8 @@ function railway() {
     t.push({ x, z: railZ(x), y: railY(x) + (Math.abs(x + 6.2) < 7 ? 0.02 : 0.03), ry: RAIL.ry, s: 1 });
   }
   instanced('track', t, 90);
+  for (const { geo, mat } of GEO.track)
+    if (mat === 'gravel2') for (const q of t) feedShape(geo, mtx(q.x, q.y, q.z, q.ry, 1)); // 砂利の 高さ
   for (let x = 262; x < 312; x += 4) slab('concrete', 4.2, 0.7, 3.4, x, railY(x) - 0.3, railZ(x), 0, 2.5, RAIL.ry);
   for (const [s, o] of [
     [-1, 4.2],
@@ -1247,6 +1253,7 @@ function town() {
   place('school', SC.x, SC.z, 0, Y);
   addBox(SC.x, SC.z, 74, 12, 11, -99, roof - 0.6);
   addPlatform(SC.x, SC.z, 74, 12, roof, 'stone');
+  addPlatform(SC.x, SC.z + 7.9, 9.2, 3.5, H(SC.x, SC.z + 8) + 0.46, 'stone'); // 玄関の 段
   props.roof = { x: SC.x, z: SC.z, y: roof };
   for (const s of [-1, 1]) {
     addBox(SC.x, SC.z + s * 5.9, 74, 0.3, 12.5, roof - 0.5);
@@ -2010,14 +2017,14 @@ function shrine() {
     );
     addBox(X + s * 2.75, (z0 + z1) / 2, 0.3, L, 99);
   }
-  addPlatform(X, (z0 + z1) / 2, 5, L, (_, zz) => base + h * clamp((z0 - zz) / L) + 0.15, 'stone');
+  addPlatform(X, (z0 + z1) / 2, 5, L, (_, zz) => base + h * clamp((z0 - zz) / L) + 0.15 + (h * 0.6) / n, 'stone');
   slab('stone', 2.6, 0.1, 19, X, top + 0.02, z + 10);
   place('torii', X, z0 + 5);
   place('torii', X, z + 16.5, 0, top, 0.85);
   place('shrine', X, z - 7, 0, top);
   addBox(X, z - 7.2, 10.2, 8.8, 8);
   lamp({ x: X, y: 2.4, z: z - 1.6, size: 7, color: 0xffa550, pool: 6 });
-  addPlatform(X, z, 35, 35, top, 'stone');
+  addPlatform(X, z, 35, 35, (a, b) => (H(a, b) > top - 0.12 ? top : -99), 'stone');
   for (const s of [-1, 1]) {
     addCircle(X + s * 2.47, z0 + 5, 0.42);
     addCircle(X + s * 2.1, z + 16.5, 0.36);
@@ -2261,7 +2268,7 @@ function nature() {
     if (pondR(x, z) < 1.2) rocks.push({ x, z, ry: rnd(6), s: rnd(0.25, 0.6) });
   }
   instanced('rock', rocks, 60, false);
-  rocks.filter(r => r.s > 0.75).forEach(r => addCircle(r.x, r.z, r.s * 0.8, 2));
+  for (const r of rocks) put.push(['rock', r.x, r.z, r.ry, r.y ?? H(r.x, r.z), r.s]);
   buildTrees(scene, T, GEO, MAT);
 }
 
@@ -2378,6 +2385,8 @@ export function buildWorld(s, dem) {
   nature();
   distant();
   flush();
+  for (const q of put) solidify(...q); // ここまでに 手で 置いた 当たりの ない 物に、見た目どおりの 当たりを つける
+  put.length = 0;
   buildFields(scene);
   buildShade(shade);
   outdoor = scene.children.filter(o => o !== props.bike && !o.isLight);

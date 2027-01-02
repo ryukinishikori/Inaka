@@ -962,6 +962,138 @@ const touch = {
 };
 
 // 村の 暮らし・見た目：直した ところが、また こわれて いないか
+// 体の 動きと 当たり判定（校庭で ためす）
+const bodyG = {
+  name: '体の 動き',
+  save: { ...KNOW, 'natsu-q': 0 },
+  tests: [
+    [
+      'うすい かべは どんなに 速くても 通りぬけない。低い 箱は とんで 乗れる',
+      async w => {
+        const r = await w.ev(async () => {
+          const { addBox } = await import('./js/physics.js'),
+            { input } = await import('./js/input.js'),
+            { jump } = await import('./js/player.js'),
+            g = __game,
+            p = g.player,
+            X = -112,
+            Z = -82;
+          const to = (x, dir) => {
+            p.pos.set(x, g.S(x, Z), Z);
+            p.face = (dir * Math.PI) / 2;
+            g.cam.yaw = p.face + Math.PI;
+            input.x = input.y = 0;
+            run(0.4);
+          };
+          g.events.auto(false);
+          const wall = addBox(X + 6, Z, 0.06, 6, 4),
+            low = addBox(X - 8, Z, 6, 2.4, 0.6),
+            out = {};
+          to(X, 1);
+          p.run = 7; // ふつうの 7ばい
+          input.y = -1;
+          run(1.2);
+          p.run = 1;
+          out.wall = p.pos.x < X + 6;
+          to(X - 2, -1);
+          input.y = -1;
+          run(1.2);
+          out.stop = p.pos.x > X - 5.1; // 歩くだけでは のぼれない
+          jump();
+          run(0.5);
+          input.y = 0;
+          run(0.7);
+          out.on = +(p.pos.y - g.H(p.pos.x, p.pos.z)).toFixed(1);
+          wall.top = low.top = -99;
+          return out;
+        });
+        assert.deepEqual(r, { wall: true, stop: true, on: 0.6 });
+      }
+    ],
+    [
+      'ジャンプ：ひざを まげて とび、0.9m ほど 上がり、ついたら ひざで うける。早めに おしても きく',
+      async w => {
+        const r = await w.ev(async () => {
+          const { jump } = await import('./js/player.js'),
+            { input } = await import('./js/input.js'),
+            g = __game,
+            p = g.player,
+            f = 1 / 60;
+          input.x = input.y = 0;
+          p.pos.set(-112, g.S(-112, -82), -82);
+          run(1);
+          const y0 = p.pos.y,
+            tick = () => g.tick(f, f, performance.now());
+          jump();
+          let top = 0,
+            bend = 0,
+            n = 0;
+          for (; n < 90 && (p.pre > 0 || p.air || !n); n++) {
+            tick();
+            if (p.pre > 0) bend = Math.max(bend, p.rig.c.ls);
+            top = Math.max(top, p.pos.y - y0);
+            if (p.air && jump()) return 'とんで いる あいだに また とべた';
+            p.buf = 0;
+          }
+          let land = 0;
+          for (let i = 0; i < 20; i++) {
+            tick();
+            land = Math.max(land, p.rig.c.ls);
+          }
+          run(1);
+          jump();
+          for (let i = 0; i < 90 && !(p.vy < -4); i++) tick();
+          jump(); // つく 少し まえ
+          for (let i = 0; i < 30 && p.air; i++) tick();
+          for (let i = 0; i < 6; i++) tick();
+          return { top, sec: n * f, bend, land, again: p.air };
+        });
+        assert.ok(r.top > 0.75 && r.top < 1.1, JSON.stringify(r));
+        assert.ok(r.sec > 0.5 && r.sec < 0.95, JSON.stringify(r));
+        assert.ok(r.bend > 0.5 && r.land > 0.5 && r.again, JSON.stringify(r));
+      }
+    ],
+    [
+      '見える 床と 立つ 高さが 合う（線路の 砂利・歩道・石段）。家具・展示車・石は 通りぬけない',
+      async w => {
+        const bad = await w.ev(async () => {
+          const { surfaceAt, resolve, solidAt } = await import('./js/physics.js'),
+            { railZ, heightAt } = await import('./js/terrain.js'),
+            { placed } = await import('./js/world.js'),
+            g = __game,
+            out = [];
+          for (const x of [-150, -60, 90, 150]) {
+            const h = surfaceAt(x, railZ(x) + 0.5, 90).y - heightAt(x, railZ(x) + 0.5);
+            if (h < 0.1 || h > 0.3) out.push(`線路 ${x} は ${h.toFixed(2)}`);
+          }
+          for (const n of ['vending', 'ohaka', 'l_bench', 'planter', 'pots']) {
+            const L = placed.filter(q => q.name === n);
+            const k = L.filter(({ x, z }) => {
+              for (const a of [-0.3, 0, 0.3])
+                for (const b of [-0.3, 0, 0.3]) if (solidAt(x + a, heightAt(x, z) + 0.15, z + b)) return true;
+              return false;
+            }).length;
+            if (k < L.length * 0.8) out.push(`${n} は ${L.length}この うち ${k}こ だけ`);
+          }
+          for (const k of ['home', 'super', 'conbini', 'hall', 'class', 'station', 'cars']) {
+            const r = g.ROOMS[k],
+              p = { x: r.in[0], y: 0, z: r.in[1] };
+            if (resolve(p, 0.24) && Math.hypot(p.x - r.in[0], p.z - r.in[1]) > 0.1)
+              out.push(k + ' の 入口が ふさがって いる');
+          }
+          const c = g.ROOMS.cars;
+          for (let i = 0; i < 4; i++) {
+            const [x, z] = c.d.spot['car' + i];
+            if (!solidAt(c.x + x, 0.5, z)) out.push(`展示車 ${i} を 通りぬける`);
+          }
+          return out;
+        });
+        assert.deepEqual(bad, []);
+      }
+    ]
+  ]
+};
+
 const village = {
   name: '村の 暮らし',
   save: { ...KNOW, 'natsu-q': 0 },
@@ -1227,6 +1359,7 @@ export const GROUPS = [
   ...events,
   touch,
   village,
+  bodyG,
   ...games,
   ...raids,
   first,

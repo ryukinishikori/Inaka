@@ -1431,10 +1431,30 @@ export function initPlay(s, camera) {
       sfx(h > 1.6 ? 'bigsplash' : 'splash');
     } else {
       sfx('land');
+      if (h > 0.5) dust(Math.min(9, 4 + h * 2), 0.5);
       if (h > 7 && !player.fight && player.spring <= 1) hurt(Math.min(40, (h - 5) * 4));
     }
   };
-  player.onSkid = () => {};
+  player.onSkid = () => {
+    sfx('skid');
+    dust(6, 0.45);
+  };
+}
+// 足もとの 砂ぼこり（ぬれた ところと 部屋の 中では 出さない）
+function dust(n, size) {
+  const p = player.pos;
+  if (p.x > 900 || player.kind === 'water' || player.kind === 'paddy') return;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * 6.28 + Math.random();
+    puff(
+      p.x + Math.cos(a) * 0.28,
+      p.y + 0.06,
+      p.z + Math.sin(a) * 0.28,
+      size,
+      0.5,
+      player.kind === 'grass' ? 0xb9b58c : 0xd2c6ac
+    );
+  }
 }
 
 let cur = null,
@@ -1805,7 +1825,6 @@ export function updatePlay(dt, now, camera, h, active) {
 export { askList, SPOTS, quick, openBag, openZukan, initHints, save as saveLog, goHome, room, goIn, goOut };
 void rr;
 void spark;
-void puff;
 void model;
 void heightAt;
 void BA;

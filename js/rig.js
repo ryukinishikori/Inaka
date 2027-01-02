@@ -8,7 +8,7 @@ const Q = THREE.Quaternion,
   X = new V(1, 0, 0),
   Y = new V(0, 1, 0),
   Z = new V(0, 0, 1);
-const CH = 'lt ls rt rs lo2 ro2 lu lf ru rf lo ro li ri tx ty tz hx hy hz y px py pz'.split(' '),
+const CH = 'lt ls rt rs la ra lo2 ro2 lu lf ru rf lo ro li ri tx ty tz hx hy hz y px py pz'.split(' '),
   damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-dt * k));
 const q1 = new Q(),
   q2 = new Q(),
@@ -91,13 +91,13 @@ export class Rig {
     for (const n of ['spine_01', 'spine_02', 'spine_03']) this.bone(n, e(c.tx / 3, c.ty / 3, c.tz / 3));
     this.bone('neck_01', e(c.hx * 0.4, c.hy * 0.4, c.hz * 0.4));
     this.bone('head', e(c.hx * 0.6, c.hy * 0.6, c.hz * 0.6));
-    for (const [s, t, k, o] of [
-      ['l', c.lt, c.ls, c.lo2],
-      ['r', c.rt, c.rs, -c.ro2]
+    for (const [s, t, k, o, a] of [
+      ['l', c.lt, c.ls, c.lo2, c.la],
+      ['r', c.rt, c.rs, -c.ro2, c.ra]
     ]) {
       this.bone('thigh_' + s, e(t, 0, o));
       this.bone('calf_' + s, e(k, 0, 0));
-      this.bone('foot_' + s, e(-(t + k + c.px) * 0.75, 0, 0));
+      this.bone('foot_' + s, e(-(t + k + c.px) * 0.75 + a, 0, 0));
     }
     for (const [s, g, u, f, o, i] of [
       ['l', 1, c.lu, c.lf, c.lo, c.li],
@@ -112,8 +112,12 @@ export class Rig {
       q2.copy(a.Ai).multiply(q3.setFromAxisAngle(X, f)).multiply(a.RA);
       this.bone('lowerarm_' + s, q2);
     }
-    const ext = (t, s) => this.L1 * Math.cos(t + c.px) + this.L2 * Math.cos(t + s + c.px),
-      y = seat !== null ? seat - this.hip.y + 0.09 : Math.max(ext(c.lt, c.ls), ext(c.rt, c.rs)) - this.L1 - this.L2;
+    const ext = (t, s, a) =>
+        this.L1 * Math.cos(t + c.px) + this.L2 * Math.cos(t + s + c.px) + (a ? this.toe((t + s + c.px) * 0.25 + a) : 0),
+      y =
+        seat !== null
+          ? seat - this.hip.y + 0.09
+          : Math.max(ext(c.lt, c.ls, c.la), ext(c.rt, c.rs, c.ra)) - this.L1 - this.L2;
     this.b.pelvis.o.position.copy(this.hip).add(new V(0, y + c.y, 0).applyQuaternion(this.hipP));
   }
   /* 手足の先を決めた場所に届かせる（座標は、この人の足もとが原点・前が +z）
@@ -166,84 +170,109 @@ export class Rig {
   setAbs(n, parentWorld, d) {
     this.b[n].o.quaternion.copy(parentWorld).invert().multiply(d).multiply(this.b[n].w);
   } // 足首などを、世界に対して決まった向きに
+  // かかとを 上げる（＋）／つま先を 上げる（−）と、足首が これだけ 高くなる
+  toe(p) {
+    return (this.L1 + this.L2) * (p > 0 ? 0.17 * Math.sin(Math.min(1.2, p)) : 0.06 * Math.sin(Math.min(0.6, -p)));
+  }
   // 歩き・走り。v は秒速、歩はばは 足の 長さから 決まる
   // 足が 地面に ついて いる あいだは、体が 進む ぶんだけ 足を うしろへ 送る（すべらない）
+  // かかとから ついて、つま先で けり出す。走りは、ついた ときに ひざで うけて、けって とぶ
   walk(dt, v, sz = 1, arms = true) {
-    const step = Math.min(1, v / 1.1),
+    const { L1, L2 } = this,
+      step = Math.min(1, v / 1.1),
       run = Math.min(1, Math.max(0, (v - 2.2) / 2.2)),
-      L = (this.L1 + this.L2) * 0.985,
-      duty = 0.6 - run * 0.34, // 1しゅうきの うち 足が ついて いる わりあい
-      D = L * Math.min(1.04, 0.34 + 0.5 * v), // ついて いる あいだに 進む 長さ
+      mix = (a, b) => a + (b - a) * run,
+      L = (L1 + L2) * 0.985,
+      duty = mix(0.6, 0.24), // 1しゅうきの うち 足が ついて いる わりあい
+      D = L * Math.min(mix(1.04, 0.96), 0.34 + 0.5 * v), // ついて いる あいだに 進む 長さ
       T = D / Math.max(0.05, v * duty);
     if (sz < 9) this.phase += (dt * 6.2832) / Math.max(0.3, T); // sz が とても 大きい＝形を 作るため だけの よび出し（foes.js）
     const a = Math.sin(this.phase),
       b = Math.cos(this.phase),
-      A = step * (0.42 + 0.34 * run),
-      k0 = 0.07 + run * 0.16,
+      kS = mix(0.07, 0.3), // ついた とき・けり出す ときの ひざ
+      kT = mix(0.42, 0.2),
+      pS = -mix(0.3, 0.12) * step, // 足の うらの かたむき
+      pT = mix(0.6, 0.85) * step,
+      dir = (x, k) => {
+        const r = Math.hypot(L1 + L2 * Math.cos(k), L2 * Math.sin(k));
+        return Math.asin(Math.max(-0.9, Math.min(0.9, x / r)));
+      },
       leg = ph => {
         const u = (((ph / 6.2832) % 1) + 1) % 1;
-        let x, // 足の 前後
-          k = k0;
+        let x, k, p; // 足の 前後・ひざ・足の うらの かたむき
         if (u < duty) {
-          x = D * (0.5 - u / duty);
-          k += Math.sin((u / duty) * Math.PI) * (0.1 + run * 0.34);
+          const q = u / duty,
+            e = Math.max(0, (q - 0.6) / 0.4);
+          x = D * (0.5 - q);
+          k = mix(
+            kS + Math.sin(Math.min(1, q * 1.7) * Math.PI) * 0.2 + (kT - kS) * e * e,
+            kS + (kT - kS) * q + Math.sin(q * Math.PI) * 0.42
+          );
+          p = q < 0.2 ? pS * (1 - q / 0.2) : pT * e * e;
         } else {
           const q = (u - duty) / (1 - duty);
           x = D * (-0.5 + q * q * (3 - 2 * q));
-          k += Math.sin(Math.pow(q, 0.8) * Math.PI) * (0.85 + run * 0.95) * step;
+          k = kT + (kS - kT) * q + Math.sin(Math.pow(q, 0.78) * Math.PI) * mix(0.72, 1.55) * step;
+          p = pT + (pS - pT) * Math.min(1, q * 1.25);
         }
-        const r = Math.hypot(this.L1 + this.L2 * Math.cos(k), this.L2 * Math.sin(k)),
-          be = Math.atan2(this.L2 * Math.sin(k), this.L1 + this.L2 * Math.cos(k));
-        return [-Math.asin(Math.max(-0.9, Math.min(0.9, x / r))) - be, k];
+        const t = -dir(x, k) - Math.atan2(L2 * Math.sin(k), L1 + L2 * Math.cos(k));
+        return [t, k, p - (t + k) * 0.25];
       },
       // 左足が いちばん 前に ある とき a=0 → 腕は 逆に ふる
-      [lt, ls] = leg(this.phase),
-      [rt, rs] = leg(this.phase + Math.PI);
-    this.set({ lt, rt, ls, rs }, 60, dt);
-    // 走る ときは、両足が はなれて いる あいだ 体が ういて いる
+      [lt, ls, la] = leg(this.phase),
+      [rt, rs, ra] = leg(this.phase + Math.PI);
+    this.set({ lt, rt, ls, rs, la, ra }, 60, dt);
+    // 走る ときは、両足が はなれて いる あいだ 体が ういて いる（けった 高さ → つく 高さへ、弓なりに）
     const c = this.c,
       uh = (((this.phase / 3.1416) % 1) + 1) % 1, // 半しゅうき
       q = (uh / 2 - duty) / Math.max(0.01, 0.5 - duty),
-      ext = (t, s) => this.L1 * Math.cos(t) + this.L2 * Math.cos(t + s);
+      ext = (t, k, o) => L1 * Math.cos(t) + L2 * Math.cos(t + k) + this.toe((t + k) * 0.25 + o),
+      hip = (x, k, p) => Math.hypot(L1 + L2 * Math.cos(k), L2 * Math.sin(k)) * Math.cos(dir(x, k)) + this.toe(p);
+    let y = 0;
+    if (run && q > 0) {
+      const h = hip(-D / 2, kT, pT) * (1 - q) + hip(D / 2, kS, pS) * q + 4 * q * (1 - q) * L * 0.07;
+      y = run * Math.max(0, h - Math.max(ext(c.lt, c.ls, c.la), ext(c.rt, c.rs, c.ra)));
+    }
+    this.set({ y }, 50, dt);
     this.set(
       {
-        y:
-          run && q > 0
-            ? run * Math.max(0, L * 0.84 + 4 * q * (1 - q) * L * 0.07 - Math.max(ext(c.lt, c.ls), ext(c.rt, c.rs)))
-            : 0
-      },
-      50,
-      dt
-    );
-    this.set(
-      {
-        tx: step * 0.04 + run * 0.16,
-        ty: b * step * 0.13,
-        hx: -run * 0.1,
+        tx: step * 0.05 + run * 0.17,
+        ty: b * step * mix(0.2, 0.34),
+        hy: -b * step * mix(0.08, 0.16),
+        hx: -run * 0.12,
         px: 0,
-        pz: a * step * 0.025,
+        py: -b * step * mix(0.1, 0.17),
+        pz: a * step * 0.05,
         lo2: -0.05,
         ro2: -0.05,
-        tz: 0
+        tz: -a * step * 0.03
       },
       24,
       dt
     );
-    if (arms)
-      this.set(
-        {
-          lu: b * A * 0.95,
-          ru: -b * A * 0.95,
-          lf: -0.18 - step * 0.15 - run * 1.05,
-          rf: -0.18 - step * 0.15 - run * 1.05,
-          lo: 0.02,
-          ro: 0.02,
-          li: run * 0.3,
-          ri: run * 0.3
-        },
-        18,
-        dt
-      );
+    if (arms) this.swing(dt, v);
+  }
+  // 腕の ふり。足と 逆に ふって、前に 出た ときに ひじが まがる
+  swing(dt, v, k = 1) {
+    const step = Math.min(1, v / 1.1),
+      run = Math.min(1, Math.max(0, (v - 2.2) / 2.2)),
+      b = Math.cos(this.phase),
+      A = step * (0.44 + 0.46 * run) * k,
+      F = (run * 0.95 + step * 0.12) * k;
+    this.set(
+      {
+        lu: b * A - run * 0.1,
+        ru: -b * A - run * 0.1,
+        lf: -0.18 - F - Math.max(0, -b) * step * 0.28,
+        rf: -0.18 - F - Math.max(0, b) * step * 0.28,
+        lo: 0.05 + run * 0.1,
+        ro: 0.05 + run * 0.1,
+        li: run * 0.38,
+        ri: run * 0.38
+      },
+      20,
+      dt
+    );
   }
 }
 
@@ -254,6 +283,8 @@ export const POSE = {
     rt: 0,
     ls: 0.03,
     rs: 0.03,
+    la: 0,
+    ra: 0,
     lu: Math.sin(t * 1.4) * 0.03,
     ru: -Math.sin(t * 1.3) * 0.03,
     lf: -0.18,

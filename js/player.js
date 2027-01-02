@@ -5,7 +5,7 @@ import { dyeBoy, dyeNet, footK, bikeK } from './osyare.js';
 import { model, MAT, TEX } from './assets.js';
 import { Rig, POSE } from './rig.js';
 import { heightAt, edgeDist, waterAt, LIMIT, PLACE } from './terrain.js';
-import { surfaceAt, resolve, blocked, roadAim } from './physics.js';
+import { surfaceAt, standAt, resolve, blocked, roadAim, STEP } from './physics.js';
 import { input, moveVector, driveVector } from './input.js';
 import { view } from './view.js';
 import { props } from './world.js';
@@ -24,6 +24,13 @@ export const player = {
   jumps: 0,
   onStep: null,
   onLand: null,
+  onSkid: null,
+  pre: 0, // とぶ まえの しゃがみ（残り 秒）
+  buf: 0, // つく 少し まえに おした ジャンプ（残り 秒）
+  off: 9, // 地面を はなれて からの 秒
+  land: 0, // ついた ときの しゃがみ（1→0）
+  landK: 0, // その ふかさ
+  lead: 1, // 走って とぶ ときに 前へ 出す 足（1=左）
   lock: false,
   stun: 0,
   shake: 0,
@@ -110,11 +117,21 @@ export function jump() {
     player.atk = null;
     return true;
   }
-  if (player.air) return false;
-  player.vy = (player.kind === 'water' ? 3.4 : 4.7) * player.spring;
-  player.air = true;
-  player.fell = player.pos.y;
+  if (player.pre > 0) return false;
+  if (player.air && player.off > 0.1) {
+    player.buf = 0.15; // つく 少し まえに おしても、ついた とたんに とぶ
+    return false;
+  }
+  player.pre = player.speed > 2.5 ? 0.03 : 0.07; // ひざを まげて から とぶ
   return true;
+}
+function takeOff() {
+  player.vy = (player.kind === 'water' ? 3.6 : 4.9) * player.spring;
+  player.air = true;
+  player.off = 9;
+  player.land = 0;
+  player.fell = player.pos.y;
+  player.lead = Math.cos(player.rig.phase) > 0 ? -1 : 1; // うしろの 足を 前へ ふり出す
 }
 export function dodge() {
   if (player.lock || player.stun > 0 || player.dodge > 0 || player.fly) return false;
@@ -191,9 +208,10 @@ function drive(dt, sx, th) {
   c.slip = Math.abs(vel.x * hz - vel.z * hx);
   const px = p.x,
     pz = p.z;
-  for (let i = 0; i < 2; i++) {
-    p.x += (vel.x * dt) / 2;
-    p.z += (vel.z * dt) / 2;
+  const n = Math.max(2, Math.ceil((Math.hypot(vel.x, vel.z) * dt) / 0.35));
+  for (let i = 0; i < n; i++) {
+    p.x += (vel.x * dt) / n;
+    p.z += (vel.z * dt) / n;
     for (const q of [D.len * 0.3, -D.len * 0.3]) {
       fv.x = p.x + hx * q;
       fv.z = p.z + hz * q;
@@ -273,7 +291,28 @@ export function updatePlayer(dt, camera, active) {
       (player.kind === 'water' ? 0.5 : player.kind === 'paddy' && !F ? 0.55 : 1),
     s = Math.sin(cam.yaw),
     c = Math.cos(cam.yaw),
-    e = 1 - Math.exp(-dt * (player.air ? (F ? 5 : 2.5) : player.bike ? 2.2 : 9));
+    // スティックを 少し たおす＝歩く、大きく たおす＝走る
+    ma = amount > 1 || player.bike || F ? 1 : amount < 0.5 ? 0.6 : 0.6 + (amount - 0.5) * 0.8,
+    wx = (mx * c + my * s) * top * ma,
+    wz = (-mx * s + my * c) * top * ma,
+    v0 = Math.hypot(vel.x, vel.z),
+    // 走り出しは じわっと、止まるのと 切りかえしは しっかり
+    rate = player.air
+      ? F
+        ? 5
+        : 2.5
+      : player.bike
+        ? 2.2
+        : F
+          ? 9
+          : amount < 0.05
+            ? 11
+            : wx * vel.x + wz * vel.z < -0.2 * v0 * top
+              ? 8
+              : v0 > top * ma * 0.8
+                ? 9
+                : 5.5,
+    e = 1 - Math.exp(-dt * rate);
   if (player.car) drive(dt, ...(go ? driveVector() : [0, 0]));
   else if (player.fly) {
     const f = player.fly;
@@ -296,20 +335,33 @@ export function updatePlayer(dt, camera, active) {
     } else {
       const a = player.atk ? 0.35 : 1,
         q = player.stun > 0 ? 1 - Math.exp(-dt * 3) : e;
-      vel.x += ((mx * c + my * s) * top * a - vel.x) * q;
-      vel.z += ((-mx * s + my * c) * top * a - vel.z) * q;
+      if (!F && !player.air && !player.bike && v0 > 4.2 && !(player.skid > 0)) {
+        // 走って いて 急に うしろへ：足を すべらせて ふんばる
+        if (amount > 0.5 && wx * vel.x + wz * vel.z < -0.35 * v0 * top) {
+          player.skid = 0.24;
+          player.onSkid?.();
+        }
+      }
+      vel.x += (wx * a - vel.x) * q;
+      vel.z += (wz * a - vel.z) * q;
     }
+    if (player.skid > 0) player.skid -= dt;
+    if (player.buf > 0) player.buf -= dt;
+    if (player.pre > 0 && (player.pre -= dt) <= 0) takeOff();
     const px = p.x,
       pz = p.z;
-    for (let i = 0; i < 2; i++) {
-      p.x += (vel.x * dt) / 2;
-      p.z += (vel.z * dt) / 2;
-      resolve(p, player.bike ? 0.5 : 0.3);
+    const n = Math.max(2, Math.ceil((Math.hypot(vel.x, vel.z) * dt) / 0.2)); // 速くても 壁を つきぬけない
+    for (let i = 0; i < n; i++) {
+      p.x += (vel.x * dt) / n;
+      p.z += (vel.z * dt) / n;
+      resolve(p, player.bike ? 0.5 : inn ? 0.24 : 0.3, player.air ? 0.12 : inn ? 0.25 : STEP);
     }
     bound(p);
-    const sf = surfaceAt(p.x, p.z, p.y);
+    const sf = standAt(p.x, p.z, p.y, inn ? 0.25 : STEP);
     if (player.air) {
-      player.vy -= (F ? 19 : 12.5) * dt;
+      // 上がる ときは ふわっと、いちばん 上で ちょっと とまり、おりる ときは すとんと
+      player.off += dt;
+      player.vy -= (F ? 19 : player.spring > 1 ? 12.5 : player.vy > 1 ? 13.5 : player.vy > -1 ? 10 : 20) * dt;
       p.y += player.vy * dt;
       player.fell = Math.max(player.fell, p.y);
       if (p.y <= sf.y && player.vy < 0) {
@@ -317,8 +369,13 @@ export function updatePlayer(dt, camera, active) {
         player.air = false;
         player.jumps = 0;
         player.kind = sf.kind;
-        player.onLand?.(sf.kind, player.fell - p.y);
+        const h = player.fell - p.y;
+        player.onLand?.(sf.kind, h);
         player.fell = p.y;
+        player.land = 1;
+        player.landK = clamp(0.35 + h * 0.28, 0.35, 1) * (player.speed > 2.5 && h < 2.5 ? 0.55 : 1);
+        if (player.buf > 0 && !F && !player.lock) player.pre = 0.03;
+        player.buf = 0;
       } else if (sf.kind === 'water' && p.y < waterAt(p.x, p.z) && player.vy < 0 && !player.splashed) {
         player.splashed = true;
         player.onLand?.('dive', player.fell - p.y);
@@ -329,6 +386,7 @@ export function updatePlayer(dt, camera, active) {
       player.jumps = 0;
       if (p.y - sf.y > 0.5) {
         player.air = true;
+        player.off = 0;
         player.vy = 0;
         player.fell = p.y;
         player.jumps = 1;
@@ -336,7 +394,9 @@ export function updatePlayer(dt, camera, active) {
     }
     player.speed = Math.hypot(p.x - px, p.z - pz) / Math.max(dt, 0.001);
     if (amount > 0.05 && player.dodge <= 0 && !player.atk)
-      player.face += wrap(Math.atan2(vel.x, vel.z) - player.face) * (1 - Math.exp(-dt * (player.bike ? 5 : 13)));
+      player.face +=
+        wrap((player.bike || F ? Math.atan2(vel.x, vel.z) : Math.atan2(wx, wz)) - player.face) *
+        (1 - Math.exp(-dt * (player.bike ? 5 : F ? 13 : player.air ? 4 : 11)));
   } else {
     player.speed = player.auto || 0;
     vel.x = vel.z = 0;
@@ -511,6 +571,110 @@ const SW = {
     hx: -0.6
   })
 };
+// ジャンプ：その場なら のび上がる → ひざを かかえる → 足を 下へ のばす。走って いれば 大また
+function hop(v) {
+  const up = clamp(player.vy / 4, -1, 1),
+    far = clamp((v - 2.5) / 2.5, 0, 1),
+    mid = 1 - Math.abs(up),
+    down = Math.max(0, -up),
+    rise = Math.max(0, up),
+    L = player.lead > 0,
+    M = (a, b) => a + (b - a) * far,
+    f = [
+      M(-0.15 * rise - 0.95 * mid - 0.35 * down, -1.35 * (1 - down) - 0.75 * down),
+      M(0.25 * rise + 1.5 * mid + 0.3 * down, 1.15 - 0.8 * down)
+    ],
+    r = [
+      M(0.12 * rise - 0.6 * mid - 0.15 * down, 0.62 - 0.45 * down),
+      M(0.3 * rise + 1.25 * mid + 0.4 * down, 0.55 + 0.6 * mid)
+    ],
+    net = player.hold === 'net';
+  const o = {
+    lt: (L ? f : r)[0],
+    ls: (L ? f : r)[1],
+    rt: (L ? r : f)[0],
+    rs: (L ? r : f)[1],
+    la: 0.55 * rise + 0.2 * mid - 0.15 * down,
+    ra: 0.55 * rise + 0.2 * mid - 0.15 * down,
+    lu: M(-2.3 * rise - 1.3 * mid - 0.9 * down, L ? 0.75 : -1.5),
+    lf: M(-0.25, -0.9),
+    lo: M(0.25 + 0.55 * mid + 0.75 * down, 0.35 + 0.5 * down),
+    li: 0,
+    ru: M(-2.0 * rise - 1.2 * mid - 0.9 * down, L ? -1.5 : 0.75),
+    rf: M(-0.3, -0.9),
+    ro: M(0.2 + 0.45 * mid + 0.6 * down, 0.3 + 0.4 * down),
+    ri: 0,
+    tx: M(-0.06 * rise + 0.22 * mid + 0.12 * down, 0.2),
+    ty: far * (L ? -0.3 : 0.3) * (1 - down),
+    hx: -0.12 * rise + 0.12 * down,
+    hy: 0,
+    px: 0,
+    py: 0,
+    pz: 0,
+    tz: 0,
+    y: 0
+  };
+  if (net) Object.assign(o, { ru: -0.75 - 0.35 * rise, rf: -1.15, ro: 0.25 + 0.3 * down });
+  return o;
+}
+// 立って いる とき：かた足に 体重を のせ、ときどき あたりを 見る・あせを ふく
+let rest = 0;
+function still(t, r) {
+  const k = Math.sin(t * 0.32),
+    w = Math.sign(k) * Math.min(1, Math.abs(k) * 3),
+    br = Math.sin(t * 1.7),
+    o = {
+      lt: -0.02 - Math.max(0, -w) * 0.14,
+      ls: 0.04 + Math.max(0, -w) * 0.26,
+      rt: -0.02 - Math.max(0, w) * 0.14,
+      rs: 0.04 + Math.max(0, w) * 0.26,
+      la: 0,
+      ra: 0,
+      pz: w * 0.045,
+      py: 0,
+      px: 0,
+      y: 0,
+      tx: 0.02 + br * 0.014,
+      ty: Math.sin(t * 0.5) * 0.06,
+      tz: -w * 0.04,
+      hx: -0.02,
+      hy: Math.sin(t * 0.37) * 0.2,
+      lu: br * 0.02,
+      lo: 0.07,
+      lf: -0.16
+    },
+    s = r % 11;
+  if (r > 8 && s > 8) {
+    const q = Math.min(1, (s - 8) * 3, (11 - s) * 3),
+      n = Math.floor(r / 11) % 2;
+    if (n)
+      Object.assign(o, { lu: -1.95 * q, lf: -0.16 - 1.75 * q, li: 0.55 * q, lo: 0.2, hx: 0.16 * q }); // あせを ふく
+    else Object.assign(o, { hx: -0.45 * q, tx: -0.1 * q, hy: 0.35 * Math.sin(s * 2) * q }); // 空を 見る
+  }
+  return o;
+}
+// 体の かたむき：走り出しは 前へ、止まる ときは うしろへ、まがる ときは 内がわへ
+const lean = { f: 0, s: 0, v: 0, a: 0 },
+  LQ = new THREE.Quaternion();
+function leanTo(dt) {
+  const a = player.face,
+    v = player.speed,
+    on =
+      !player.bike &&
+      !player.car &&
+      !player.pose &&
+      !player.fly &&
+      !player.lock &&
+      player.dodge <= 0 &&
+      player.stun <= 0,
+    af = (v - lean.v) / Math.max(dt, 0.004),
+    w = wrap(a - lean.a) / Math.max(dt, 0.004);
+  lean.v = v;
+  lean.a = a;
+  const k = on && !player.air ? 1 : 0;
+  lean.f = damp(lean.f, k * clamp(af * 0.011, -0.16, 0.13), 9, dt);
+  lean.s = damp(lean.s, k * clamp(w * v * 0.0075, -0.17, 0.17), 8, dt);
+}
 const PIV = new THREE.Vector3(),
   RQ = new THREE.Quaternion(),
   RE = new THREE.Euler();
@@ -534,11 +698,11 @@ function animate(dt) {
   let seat = null,
     roll = 0,
     piv = 0.5;
+  if (player.land > 0) player.land = Math.max(0, player.land - dt * (v > 2.5 ? 5.5 : 3.6));
   if (step) g.walk(dt, v, 0.72, false);
   if (step && v > 0.5 && Math.floor(old / Math.PI) !== Math.floor(g.phase / Math.PI)) player.onStep?.(player.kind);
   const net = player.hold === 'net',
-    run = Math.min(1, v / 5.5),
-    a = Math.cos(g.phase) * run;
+    a = Math.cos(g.phase) * Math.min(1, v / 4.5);
   if (player.stun > 0) g.set({ ...POSE.float(t), lt: -1.3, rt: -1.1, y: -0.05, px: -0.25 }, 12, dt);
   else if (player.dodge > 0) {
     const q = 1 - player.dodge / 0.44;
@@ -587,24 +751,7 @@ function animate(dt) {
     );
     seat = seatY - 0.055;
   } else if (player.air) {
-    g.set(
-      {
-        lt: -0.9,
-        rt: 0.1,
-        ls: 1.1,
-        rs: 0.7,
-        lu: -2.2,
-        ru: -1.7,
-        lf: -0.4,
-        rf: -0.5,
-        lo: 0.5,
-        ro: 0.4,
-        tx: 0.1,
-        y: 0.06
-      },
-      14,
-      dt
-    );
+    g.set(hop(v), 13, dt);
     if (player.flip > 0) {
       player.flip = Math.max(0, player.flip - dt * 2.4);
       roll = (1 - player.flip) * 6.283;
@@ -619,28 +766,40 @@ function animate(dt) {
     );
   else if (player.pose) g.set((POSE[player.pose] || POSE.idle)(t), 12, dt);
   else {
-    g.set({ lu: a * 0.9 + Math.sin(t * 1.6) * 0.03, lf: -0.18 - run * 1.0, lo: 0.04, li: run * 0.25 }, 18, dt);
-    g.set(
-      F
-        ? { ru: -a * 0.5 - 0.5, rf: -1.0, ro: 0.3, ri: 0 }
-        : net
-          ? { ru: -a * 0.4 - 0.3, rf: -1.25, ro: 0.08, ri: 0 }
-          : player.hold === 'gun'
-            ? { ru: -1.35, rf: -0.2, ro: 0, ri: 0.15 }
-            : player.hold === 'carry'
-              ? { ru: -1.15, rf: -0.5, lu: -1.15, lf: -0.5, ri: 0.1, li: 0.1 }
-              : { ru: -a * 0.9, rf: -0.18 - run, ro: 0.04, ri: run * 0.25 },
-      18,
-      dt
-    );
+    // 腕：虫あみや 釣ざおを 持つ 手は 小さく、あいて いる 手は 大きく ふる
+    g.swing(dt, v);
+    const h = player.hold;
+    if (F) g.set({ ru: -a * 0.5 - 0.5, rf: -1.0, ro: 0.3, ri: 0 }, 18, dt);
+    else if (net || h === 'rod') g.set({ ru: -a * 0.42 - 0.28, rf: -1.2 + a * 0.16, ro: 0.1, ri: 0.02 }, 18, dt);
+    else if (h === 'gun') g.set({ ru: -1.35, rf: -0.2, ro: 0, ri: 0.15 }, 18, dt);
+    else if (h === 'carry') g.set({ ru: -1.15, rf: -0.5, lu: -1.15, lf: -0.5, ri: 0.1, li: 0.1 }, 18, dt);
+    rest = v < 0.3 && !F && player.land <= 0 && player.pre <= 0 ? rest + dt : 0;
     if (v < 0.3)
+      g.set(F ? { lt: -0.3, rt: 0.25, ls: 0.4, rs: 0.3, tx: 0.15, ty: 0.3 } : still(t, rest), F ? 12 : 6, dt);
+    if (player.skid > 0 && !F)
       g.set(
-        F
-          ? { lt: -0.3, rt: 0.25, ls: 0.4, rs: 0.3, tx: 0.15, ty: 0.3 }
-          : { ty: Math.sin(t * 0.5) * 0.06, tx: Math.sin(t * 1.6) * 0.015, hy: Math.sin(t * 0.37) * 0.12 },
-        F ? 12 : 5,
+        { lt: -0.85, ls: 0.35, rt: -0.1, rs: 0.75, la: -0.2, ra: 0.3, tx: -0.22, lu: -0.9, lo: 0.7, lf: -0.5 },
+        26,
         dt
       );
+    // とぶ まえと、ついた ときに ひざを まげる
+    const q =
+      player.pre > 0 ? 0.8 : player.land > 0 ? Math.sin(Math.pow(player.land, 1.6) * Math.PI) * player.landK : 0;
+    if (q > 0.01) {
+      const c = g.c,
+        m = (n, to) => (c[n] += (to - c[n]) * Math.min(1, q * (v > 2.5 ? 0.45 : 1)));
+      m('lt', -1.15);
+      m('rt', -1.0);
+      m('ls', 1.95);
+      m('rs', 1.85);
+      m('la', -0.05);
+      m('ra', 0);
+      m('tx', 0.5);
+      m('hx', -0.3);
+      m('lu', 0.5);
+      m('lo', 0.35);
+      if (!net) m('ru', 0.5);
+    }
     if (player.gunT > 0)
       g.set(
         {
@@ -679,6 +838,8 @@ function animate(dt) {
   PIV.set(0, -piv, 0).applyQuaternion(RQ);
   body.position.set(p.x + PIV.x, p.y + player.lift + piv + PIV.y, p.z + PIV.z);
   body.quaternion.copy(RQ);
+  leanTo(dt);
+  if (!roll) body.quaternion.multiply(LQ.setFromEuler(RE.set(lean.f, 0, -lean.s)));
   g.root.position.z = 0;
   if (player.car) {
     const c = player.car;

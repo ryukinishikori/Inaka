@@ -3,6 +3,7 @@ import * as THREE from './three.js';
 import { DATA, model } from './assets.js';
 import { player, warpTo, cam } from './player.js';
 import { addBox } from './physics.js';
+import { solidRoom } from './solid.js';
 import { props } from './world.js';
 import { PLACE, heightAt } from './terrain.js';
 import { sfx } from './audio.js';
@@ -47,7 +48,8 @@ export function buildRooms(scene) {
     const W = d.w,
       D = d.d,
       [dx] = d.door;
-    r.g.updateMatrixWorld(true);
+    r.in = [r.x + dx, D / 2 - 0.75, Math.PI];
+    solidRoom(r.g, r.x, W, D, r.in);
     r.g.traverse(m => {
       if (m.isMesh) {
         m.castShadow = false;
@@ -58,8 +60,6 @@ export function buildRooms(scene) {
       addBox(r.x + s * (W / 2 + 0.5), 0, 1, D + 2, 99);
       addBox(r.x, s * (D / 2 + 0.5), W + 2, 1, 99);
     }
-    for (const [x, z, w, h] of d.solid) addBox(r.x + x, z, w, h, 99);
-    r.in = [r.x + dx, D / 2 - 0.75, Math.PI];
   });
 }
 // 壁ぎわの 面は、内がわだけを残す（外から のぞくカメラの じゃまを しない）
