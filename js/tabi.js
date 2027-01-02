@@ -4,12 +4,14 @@ import './hama.js';
 import './kyojin.js';
 import './yuen.js';
 import './chitei.js';
+import './kumo.js';
 // 絵日記の ページ → 行き先（町の がわの 入り口）
 const PAGES = {
   hama: 'okan todai',
   kyojin: 'tenohira kyokan kabutobi',
   yuen: 'taisyoku mokuba kanran panda baito',
-  chitei: 'honecut denkyu shinrei'
+  chitei: 'honecut denkyu shinrei',
+  kumo: 'tenki yagi rikon tobiori'
 };
 export const FAR_FUN = {};
 for (const k in BASHO)

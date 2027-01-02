@@ -167,6 +167,11 @@ export const FUN = {
   honecut: '骨カットに された',
   denkyu: 'ちょうちんの 電球を かえた',
   shinrei: '心霊写真に なった',
+  kumo: '雲の 上の 役場へ 行った',
+  tenki: '天気を かえて もらった',
+  yagi: '書類を ヤギに 出した',
+  rikon: '織姫と 彦星の 調停',
+  tobiori: '雲から とびおりた',
   okan: '大ダコの お母さんに 会った',
   todai: '灯台に のぼった',
   ...Object.fromEntries(ORDER.map(k => [k, 1]))
@@ -2007,7 +2012,7 @@ export function updatePlay(dt, now, camera, h, active) {
           ? 'ジャンプ'
           : ''
         : mode
-          ? mode.quit || 'やめる'
+          ? (mode.quit ?? 'やめる')
           : player.car || player.bike
             ? 'おりる'
             : 'ジャンプ';

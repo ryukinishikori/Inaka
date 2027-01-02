@@ -109,6 +109,7 @@ class Place {
   }
   // 同じ ものを たくさん：L=[[x, z, 向き, 大きさ, 高さ]…]
   many(name, L, shadow = true) {
+    const R = [];
     for (const { geo, mat } of GEO[name] || []) {
       const m = new THREE.InstancedMesh(geo, MAT[mat], L.length);
       L.forEach(([x, z, ry = 0, s = 1, y], i) => {
@@ -122,7 +123,9 @@ class Place {
       m.receiveShadow = true;
       m.computeBoundingSphere();
       this.g.add(m);
+      R.push(m);
     }
+    return R;
   }
   // 地面。o = { x0, z0, x1, z1, nx, nz, mix:(x,z,h)=>[草,土,3つ目], col:(x,z,h)=>[r,g,b], third, rep }。高さは 見えて いる 三角と ぴったり 同じに なる
   ground(o) {
@@ -568,7 +571,7 @@ export function goBack(say = '') {
 function home(say) {
   const d = tabi.d;
   if (!d) return;
-  const [x, z, f = 0] = d.gate || d.from;
+  const [x, z, f = 0] = d.gate || d.from || d.home || [0, 0];
   setRoom(null);
   warpTo(x, z, f);
   d.left?.(d.P);
@@ -631,7 +634,7 @@ export function initBasho(s, api) {
   life.tabi ||= {};
   for (const k in BASHO) {
     const d = BASHO[k];
-    d.town?.(s);
+    d.town?.(s, api);
     if (!d.fuda) continue;
     // 町の 道しるべ（青い 看板）
     const [x, z, L, ry = 0] = d.fuda,

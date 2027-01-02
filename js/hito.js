@@ -34,6 +34,7 @@ function honeMat(body) {
     return m;
   })());
 }
+// mado = 窓口や 台の むこうに いる 人
 // o = { k, body, name, at:[x, y, z, 向き], s:大きさ, tint, pose, seat, lines, deal, pitch, R, walk:[[x,z]…], sp, on:()=>いるか, hone:がいこつの 頭の 大きさ, put(rig, group) }
 export function hito(o) {
   const n = { ...o, g: null, r: null, t: Math.random() * 20, i: 0, wait: 0 };
@@ -68,6 +69,7 @@ function build(n, scene) {
     R: n.R ?? 1 + 0.35 * s,
     pitch: n.pitch ?? 1,
     deal: n.deal,
+    mado: n.mado,
     li: Math.floor(Math.random() * L().length),
     lines: L,
     face: f

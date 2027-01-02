@@ -17,6 +17,8 @@ import { aimAt } from './hints.js';
 import { life, earn, heal, eat } from './store.js';
 import { view } from './view.js';
 import * as events from './events.js';
+import { board, mesh } from './parts.js';
+import { goTo } from './basho.js';
 import { initMind, mindOn, mindOff, updateMind } from './mind.js';
 
 const swingBat = s => {
@@ -283,7 +285,7 @@ add('kaki', '駄菓子屋の まえ', 'かき氷 はやぐい', '左右に し�
 // 夕立の あと、虹の 足が ほんとうに おりてくる。のぼって、すべって、宝箱
 const BOW = { a: [-52, 62], b: [104, 168], H: 42, W: 2.7 };
 export const niji = { on: false, k: 0, t: 0, box: 0, ride: false };
-let arch, clouds, chest, lid;
+let arch, clouds, chest, lid, post;
 const bowY = t => lerp(BOW.ya, BOW.yb, t) + BOW.H * Math.sin(Math.PI * clamp(t)) ** 1.25,
   bowT = (x, z) => {
     const dx = BOW.b[0] - BOW.a[0],
@@ -430,6 +432,30 @@ function buildBow() {
   clouds.renderOrder = 4;
   clouds.visible = false;
   scene.add(clouds);
+  // てっぺんの 案内板
+  post = new THREE.Group();
+  {
+    const b = board(
+        [
+          ['↑ 雲の 上', 44],
+          ['日向町役場 上空支所', 24]
+        ],
+        1.5,
+        0.7,
+        '#1d5c9c',
+        '#fff',
+        '#fff'
+      ),
+      p = bowP(0.5);
+    post.position.set(p.x + Math.cos(BOW.yaw) * 1.1, p.y, p.z - Math.sin(BOW.yaw) * 1.1);
+    post.rotation.y = BOW.yaw + Math.PI;
+    b.position.set(0, 1.7, 0.03);
+    post.add(b);
+    mesh(new THREE.BoxGeometry(1.5, 0.7, 0.03), 0xd8dce0, post, 0, 1.7, 0);
+    mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.7, 7), 0xd8dce0, post, 0, 0.85, 0);
+    post.visible = false;
+    scene.add(post);
+  }
   chest = new THREE.Group();
   const wood = lam(0x7a4a24),
     gold = new THREE.MeshPhongMaterial({ color: 0xe8b838, shininess: 80, emissive: 0x3a2800 }),
@@ -471,7 +497,7 @@ export function showBow(k = 1) {
   if (niji.on) return;
   Object.assign(niji, { on: true, k: 0, t: 0, box: 0, life: 170 * k });
   arch.visible = true;
-  clouds.visible = chest.visible = true;
+  clouds.visible = chest.visible = post.visible = true;
   lid.rotation.x = 0;
   weather.niji = 1;
   sfx('star', 14);
@@ -481,7 +507,7 @@ export function showBow(k = 1) {
 function hideBow() {
   niji.on = false;
   weather.niji = 0;
-  arch.visible = clouds.visible = chest.visible = false;
+  arch.visible = clouds.visible = chest.visible = post.visible = false;
 }
 function updateBow(dt, now, free) {
   if (!niji.on) {
@@ -575,7 +601,16 @@ export const bowSpots = at => [
     z: 0,
     k: null,
     hide: 1,
-    ok: () => !room.key && !niji.ride && onNiji() && (t => t > 0.44 && t < 0.9)(bowT(player.pos.x, player.pos.z)),
+    ok: () => !room.key && !niji.ride && onNiji() && (t => t > 0.4 && t <= 0.58)(bowT(player.pos.x, player.pos.z)),
+    label: '雲の 上の 役場へ',
+    go: () => goTo('kumo')
+  },
+  {
+    x: 0,
+    z: 0,
+    k: null,
+    hide: 1,
+    ok: () => !room.key && !niji.ride && onNiji() && (t => t > 0.58 && t < 0.9)(bowT(player.pos.x, player.pos.z)),
     label: '虹を すべりおりる',
     go: () => slide()
   },

@@ -651,6 +651,7 @@ function meshi(p) {
   g.add(y);
   p.mono('urame', g, -8.3, 1.9, Math.PI / 2, {
     name: 'うらめし屋の おかみ',
+    mado: 1,
     fuwa: 0.14,
     y: 0.16,
     R: 2.7,

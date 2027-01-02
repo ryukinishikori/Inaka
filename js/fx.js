@@ -124,6 +124,29 @@ export function initFx(s) {
   bow.renderOrder = -5;
   scene.add(bow);
 }
+// 真夏の 雪（たのまれた ときだけ つくる）
+let snow = null;
+function makeSnow() {
+  const n = 2600,
+    a = new Float32Array(n * 3).map(() => Math.random() * 40);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(a, 3));
+  snow = new THREE.Points(
+    g,
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { t: { value: 0 }, c: { value: new THREE.Vector3() }, a: { value: 0 } },
+      vertexShader:
+        'uniform float t; uniform vec3 c; varying float k; void main(){ vec3 s=vec3(30.,16.,30.); vec3 p=position; float h=fract(position.x*3.7+position.z); p.y-=t*(1.1+h*.7); p.x+=sin(t*.8+position.z)*.7+t*.3; p.z+=cos(t*.6+position.x)*.6; p=c+mod(p-c+s*.5,s)-s*.5; vec4 q=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*q; gl_PointSize=clamp((44.+h*44.)/max(.6,-q.z),2.5,34.); k=smoothstep(15.,9.,-q.z); }',
+      fragmentShader:
+        'uniform float a; varying float k; void main(){ float r=length(gl_PointCoord-.5); gl_FragColor=vec4(1.,1.,1.,a*k*.9*smoothstep(.5,.2,r)); }'
+    })
+  );
+  snow.frustumCulled = false;
+  snow.renderOrder = 4;
+  rain.parent.add(snow);
+}
 export function spark(x, y, z, vx, vy, vz, c, life, size, grav = 9.8, drag = 0) {
   const i = next;
   next = (next + 1) % N;
@@ -228,7 +251,10 @@ export function updateFx(dt, now, cam, h) {
   const hr = time.hour;
   if (hr < 14) weather.today = undefined;
   else if (weather.today === undefined) weather.today = Math.random() < 0.6;
-  const want = weather.force ?? (weather.today && hr > 14.3 && hr < 15.5 ? 1 : 0);
+  // 雲の 上の 役場で たのんだ 天気（js/kumo.js）
+  const od = weather.left > 0 && weather.force == null ? weather.order : null;
+  if (od && !tabi.d) weather.left -= dt;
+  const want = weather.force ?? (od ? (od === 'ame' ? 1 : 0) : weather.today && hr > 14.3 && hr < 15.5 ? 1 : 0);
   if (want && weather.rain < 0.05 && !weather.said) {
     weather.said = true;
     sfx('thunder');
@@ -238,12 +264,21 @@ export function updateFx(dt, now, cam, h) {
   weather.wet = Math.max(weather.rain, (weather.wet || 0) - dt * 0.02);
   weather.rainbow =
     Math.max(0, Math.min(1, weather.wet * 2.2)) * (1 - Math.min(1, weather.rain * 2)) * (hr > 15 && hr < 17.8 ? 1 : 0);
+  if (od === 'niji' && hr > 6 && hr < 18.5) weather.rainbow = Math.max(weather.rainbow, 0.9);
   if (weather.bow) weather.rainbow = Math.max(weather.rainbow, 0.9);
   const roof = tabi.d?.roof; // ほら穴・雲の上・宇宙では ふらない
   rain.visible = weather.rain > 0.03 && !roof;
   rain.material.uniforms.t.value = now % 1000;
   rain.material.uniforms.c.value.copy(cam);
   rain.material.uniforms.a.value = weather.rain;
+  weather.snow = (weather.snow || 0) + ((od === 'yuki' ? 1 : 0) - (weather.snow || 0)) * (1 - Math.exp(-dt * 0.7));
+  if (weather.snow > 0.02 && !snow) makeSnow();
+  if (snow) {
+    snow.visible = weather.snow > 0.02 && !roof && cam.x < 900;
+    snow.material.uniforms.t.value = now % 1000;
+    snow.material.uniforms.c.value.copy(cam);
+    snow.material.uniforms.a.value = weather.snow;
+  }
   bow.visible = weather.rainbow > 0.01 && !roof;
   bow.material.uniforms.a.value = weather.rainbow * (weather.niji ? 0.25 : 1);
   bow.position.set(cam.x + 560, -70, cam.z - 330);

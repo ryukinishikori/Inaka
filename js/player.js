@@ -427,12 +427,13 @@ export function updatePlayer(dt, camera, active) {
     else {
       // ふたりが むかい合って いるのが 横から 見える ところ
       cam.yaw +=
-        wrap(Math.atan2(q.x - p.x, q.z - p.z) + Math.PI + (cam.side || 1) * 0.92 - cam.yaw) * (1 - Math.exp(-dt * 4));
+        wrap(Math.atan2(q.x - p.x, q.z - p.z) + Math.PI + (cam.side || 1) * (cam.mado ? 0.42 : 0.92) - cam.yaw) *
+        (1 - Math.exp(-dt * 4));
       cam.pitch = damp(cam.pitch, 0.07, 4, dt);
     }
   }
   target.set(p.x, p.y + (C ? 1.3 + C.D.len * 0.12 : player.fight ? 1.5 : 1.25), p.z);
-  cam.mid = damp(cam.mid || 0, cam.talk ? 0.5 : 0, 5, dt);
+  cam.mid = damp(cam.mid || 0, cam.talk ? (cam.mado ? 0.1 : 0.5) : 0, 5, dt);
   if (cam.talk) cam.midAt = cam.talk;
   if (cam.mid > 0.01 && cam.midAt && Math.hypot(cam.midAt.x - p.x, cam.midAt.z - p.z) < 6 + (cam.big || 0) * 0.4) {
     target.x += (cam.midAt.x - p.x) * cam.mid;
@@ -741,7 +742,8 @@ function animate(dt) {
     g.set({ ...POSE.crouch(t), lu: -1.3, ru: -1.3, lf: -1.9, rf: -1.9, tx: 0.9, hx: 0.5 }, 30, dt);
     roll = (player.back ? -1 : 1) * ease(Math.min(1, q * 1.15)) * 6.283;
   } else if (player.fly) {
-    g.set((SW[player.fly.pose] || SW.dash)(Math.min(1, player.fly.t / player.fly.T)), 26, dt);
+    if (player.fly.act) g.set(player.fly.act(t), 9, dt);
+    else g.set((SW[player.fly.pose] || SW.dash)(Math.min(1, player.fly.t / player.fly.T)), 26, dt);
     roll = player.fly.roll ?? 1.1;
     piv = 0.7;
   } else if (A) {

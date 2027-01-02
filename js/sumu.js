@@ -12,6 +12,7 @@ import { life, earn, heal, eat } from './store.js';
 import { room } from './rooms.js';
 import { puff } from './fx.js';
 import { sfx } from './audio.js';
+import { later } from './timer.js';
 import { mesh, box, onHead, board, kao } from './parts.js';
 
 const { conbini: CO, school: SC, hall: HA, plaza: PZ } = PLACE,
@@ -543,9 +544,16 @@ const ALL = {
       '天気を よく できるので、せんたく物が 早く かわく。',
       'きみの パンツが、つのに かかって いる。',
       'むかしは 雨ごいされた。いまは「きょうは 降らさないで」と 言われる。',
-      'おかあさんには、さからえない。わしも、きみも。',
+      '雨の 日は 休みだ。……しごとが、ないからな。',
       'ちくわではない。……ちくわでは、ないぞ。'
     ],
+    deal: {
+      l: '雲の 上へ つれて いって',
+      f() {
+        later(1.5, () => fly.go?.());
+        return '役場か。……わしも 免許の 更新が ある。つのに つかまれ。';
+      }
+    },
     build(g0) {
       const W = 0x9a7a52,
         L = 4.1,
@@ -618,6 +626,7 @@ const ALL = {
 const rnd = a => a[(Math.random() * a.length) | 0];
 const near = (g, r) => Math.hypot(g.position.x - player.pos.x, g.position.z - player.pos.z) < r;
 export const SUMU = ALL;
+export const fly = { go: null }; // 竜に のって 雲の 上へ（js/kumo.js が 入れる）
 let scene;
 const L = {}; // つくった 住人
 export const lives = k => life.sumu[k] !== undefined && life.day > life.sumu[k];
