@@ -13,7 +13,7 @@ const { home: HO, super: SU, conbini: CO, hall: HA, school: SC, gym: GY, station
 // obake = お化け屋敷。ドアからは 入れない（ミニゲームで 入る）
 // out: 外のドアの前 [x, z, 出たときの向き, 広さ]
 export const ROOMS = {
-  home: { name: 'ぼくの実家', out: [HO.x + 1, HO.z + 6.2, 0, 2.4], enter: 'ただいま' },
+  home: { name: 'ぼくの実家', out: [HO.x + 1.2, HO.z + 5.6, 0, 1.9], enter: 'ただいま' },
   super: { name: 'スーパーひなた', out: [SU.x + 9, SU.z + 13, 0, 3.4], enter: 'みせに はいる' },
   conbini: { name: 'ヒナタマート', out: [CO.x + 2, CO.z + 6.4, 0, 2.6], enter: 'みせに はいる' },
   hall: { name: '日向町役場', out: [HA.x, HA.z + 9.6, 0, 2.6], enter: '役場に はいる' },

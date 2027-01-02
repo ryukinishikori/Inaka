@@ -355,7 +355,18 @@ export function loadAssets(progress) {
   });
   MAT.spine = L({ emissive: 0xffa020, emissiveIntensity: 0, side: THREE.DoubleSide }); // ヤマオロシの 背中の たけのこ
   MAT.teatop = L({ map: TEX.canopy, normalMap: TEX.canopy_n, ...N(1.2) });
-  for (const f of ['models', 'models2', 'models3', 'models4', 'models5', 'models6', 'models7', 'models8', 'models9'])
+  for (const f of [
+    'models',
+    'models2',
+    'models3',
+    'models4',
+    'models5',
+    'models6',
+    'models7',
+    'models8',
+    'models9',
+    'models10'
+  ])
     track(
       new GLTFLoader().loadAsync(`assets/${f}.glb`).then(g => {
         g.scene.updateMatrixWorld(true);

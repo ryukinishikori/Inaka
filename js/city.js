@@ -660,10 +660,7 @@ export const marks = () =>
   boxes = () => L.filter(e => !e.deco).map(e => [e.x, e.z, e.cw || e.w, e.cd || e.d, e.big ? e.ry : 0, e.h]);
 // near の 近くの 建物を 1つ こわす。こわれた 名前を かえす
 export function smash(near, quiet) {
-  const ok = [
-    ...homes.map((e, i) => (e.isHome ? null : 'h' + i)),
-    ...L.filter(e => e.big && e.pid !== 'wheel').map(e => e.key)
-  ]
+  const ok = [...homes.map((e, i) => 'h' + i), ...L.filter(e => e.big && e.pid !== 'wheel').map(e => e.key)]
     .filter(k => k && !C.broken.includes(k))
     .map(target);
   if (!ok.length || C.broken.length > 23) return null;

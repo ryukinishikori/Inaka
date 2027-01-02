@@ -1016,7 +1016,7 @@ export function parkCar(
   keepOut.push([x, z, 2.6]);
 }
 // 家のまわりの、生活感のある物
-function around(h, W, D, g, isHome) {
+function around(h, W, D, g) {
   let q = Math.abs(Math.floor(h.x * 7.3 + h.z * 3.1));
   const r = () => {
       q = (q * 9301 + 49297) % 233280;
@@ -1036,13 +1036,12 @@ function around(h, W, D, g, isHome) {
     for (const b of [-1, 1]) put('gutter', h.x + a * (W + 0.05), h.z + b * (D - 0.12), b > 0 ? 0 : N);
   if (r() < 0.75) put('antenna', h.x + s * W * 0.5, h.z - 0.2, r() * 3, g + (h.fl > 1 ? 6.9 : 4.1), 0.8);
   else put('bsdish', h.x + s * (W + 0.03), h.z - D * 0.1, (s * N) / 2, g + (h.fl > 1 ? 4.6 : 2.4));
-  if (!isHome && ok(h.x + s * W * 0.2, F + 0.9))
-    put(r() < 0.5 ? 'pots' : 'planter', h.x + s * W * 0.24, F + 0.42, r() * 0.2);
-  if (!isHome && r() < 0.5) put('planter', h.x - s * W * 0.7, F + 0.35);
-  if (!isHome && r() < 0.28) put('goya', h.x - s * W * 0.5, F + 0.55);
+  if (ok(h.x + s * W * 0.2, F + 0.9)) put(r() < 0.5 ? 'pots' : 'planter', h.x + s * W * 0.24, F + 0.42, r() * 0.2);
+  if (r() < 0.5) put('planter', h.x - s * W * 0.7, F + 0.35);
+  if (r() < 0.28) put('goya', h.x - s * W * 0.5, F + 0.55);
   else if (r() < 0.5) put('sudare', h.x - s * W * 0.5, F + 0.18);
   if (r() < 0.45 && ok(h.x + s * (W + 1), F)) put('hose', h.x + s * (W + 0.7), F - 0.6, s * 0.6);
-  if (!isHome && ok(h.x + s * W * 0.5, F + 4)) {
+  if (ok(h.x + s * W * 0.5, F + 4)) {
     const x = h.x + s * (W * 0.62),
       z = F + 4.05;
     if (roadDist(x, z) > 0.7) {
@@ -1079,6 +1078,7 @@ const PICK = {
   ]
 };
 function houses() {
+  keepOut.push([HO.x, HO.z, 8.5], [HO.x + 1, HO.z + 9, 5]);
   const taken = (x, z, e) => HOUSES.some(h => Math.abs(x - h.x) < h.w / 2 + e && Math.abs(z - h.z) < h.d / 2 + e),
     clear = (x, z, e = 1.4) =>
       !taken(x, z, e) &&
@@ -1088,21 +1088,18 @@ function houses() {
       !parked.some(p => Math.hypot(p[0] - x, p[1] - z) < 2.6);
   for (const h of HOUSES) {
     const first = placed.length;
-    const isHome = Math.hypot(h.x - HO.x, h.z - HO.z) < 2,
-      L = PICK[h.fl],
-      [n, w, d] = isHome
-        ? ['h11a', 11, 8.5]
-        : L.reduce((a, b) => (Math.abs(b[1] - h.w) + rnd(0.8) < Math.abs(a[1] - h.w) ? b : a)),
+    const L = PICK[h.fl],
+      [n, w, d] = L.reduce((a, b) => (Math.abs(b[1] - h.w) + rnd(0.8) < Math.abs(a[1] - h.w) ? b : a)),
       g = H(h.x, h.z);
     {
       const q = rnd();
-      wallMat = isHome || q < 0.34 ? null : q < 0.86 ? 'siding' : 'boards';
+      wallMat = q < 0.34 ? null : q < 0.86 ? 'siding' : 'boards';
       wallTint = wallMat === 'siding' ? SIDE[Math.floor(rnd(SIDE.length))] : null;
     }
     place(n, h.x, h.z, 0, g - 0.05, [h.w / w, 1, h.d / d], h.roof);
     wallMat = null;
-    around(h, ((h.w / w) * (w - 1.1)) / 2, ((h.d / d) * (d - 1.3)) / 2, g, isHome);
-    homes.push({ h, g, isHome, L: placed.slice(first), box: addBox(h.x, h.z, h.w - 1, h.d - 1.2, h.fl > 1 ? 7 : 4.5) });
+    around(h, ((h.w / w) * (w - 1.1)) / 2, ((h.d / d) * (d - 1.3)) / 2, g);
+    homes.push({ h, g, L: placed.slice(first), box: addBox(h.x, h.z, h.w - 1, h.d - 1.2, h.fl > 1 ? 7 : 4.5) });
     keepOut.push([h.x, h.z, Math.max(h.w, h.d) / 2 + 1.2]);
     lamp({
       x: h.x + (rnd() < 0.5 ? -1 : 1) * h.w * 0.2,
@@ -1114,7 +1111,6 @@ function houses() {
     });
     if (h.fl > 1 && rnd() < 0.6)
       lamp({ x: h.x + h.w * 0.2, y: 4.6, z: h.z + h.d / 2 - 0.4, size: 4, color: 0xffc070, pool: 0 });
-    if (isHome) continue;
     // 庭先：車・塀・生けがき・物干し
     const s = rnd() < 0.5 ? -1 : 1,
       cz = h.z + h.d / 2 + 2.6;
@@ -1636,9 +1632,18 @@ function town() {
   }
   place('warnsign2', 9, 108, -0.5);
   addBox(9, 108, 1.4, 0.8, 1.8);
-  place('pool', HO.x + 3, HO.z + 7.4);
-  addCircle(HO.x + 3, HO.z + 7.4, 1, 0.5);
-  place('asagao', HO.x + 1.6, HO.z + 4.9);
+  // ぼくの 実家：家・門・庭
+  place('jikka', HO.x, HO.z);
+  place('jikka_gate', HO.x + 1, HO.z + 13.4);
+  place('jikka_niwa', HO.x + 4.1, HO.z + 3.9);
+  for (let i = 0; i < 6; i++) place('stepstone', HO.x + 1.1 + (i % 2) * 0.25, HO.z + 5.6 + i * 1.25, i * 1.3);
+  for (const z of [-3, 1.2, 5.4]) place('hedge', HO.x - 9.6, HO.z + z, Math.PI / 2);
+  lamp({ x: HO.x + 1.2, y: 2.3, z: HO.z + 4, size: 5, color: 0xffb866, pool: 6 });
+  lamp({ x: HO.x - 2.6, y: 1.5, z: HO.z + 3.2, size: 6, color: 0xffa550, pool: 6 });
+  lamp({ x: HO.x - 2, y: 4.9, z: HO.z + 2.4, size: 4.5, color: 0xffc070, pool: 0 });
+  place('pool', HO.x + 4.8, HO.z + 7.2);
+  addCircle(HO.x + 4.8, HO.z + 7.2, 1, 0.5);
+  place('asagao', HO.x + 5.6, HO.z + 4.2);
   place('carport', HO.x + 21, HO.z - 1);
   props.garage = { x: HO.x + 21, z: HO.z - 1 };
   slotsV(HO.x + 23.4, HO.z - 17, HO.z - 7, 4.4, 0.6);
@@ -2242,7 +2247,7 @@ function nature() {
         [
           [PK.x - 26, PK.z + 6],
           [PK.x + 4, PK.z + 6],
-          [HO.x - 3, HO.z + 5.4],
+          [HO.x - 7.6, HO.z + 3.4],
           [GV.x + 9, GV.z + 6]
         ].map(([x, z]) => ({ x, z, ry: 1, s: 1.5 }))
       )
