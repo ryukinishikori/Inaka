@@ -1,5 +1,5 @@
 // テストを ぜんぶ 動かす：npm test
-//   npm test -- お金        名前に「お金」が 入る テストだけ
+//   npm test -- お金        名前に「お金」が 入る テストだけ（'お金|せってい' のように ならべられる）
 //   WORKERS=1 npm test      1つずつ（おそい パソコン向け）
 //   SHOTS=1 npm test        失敗しなくても 画面を tests/shots に 残す
 import fs from 'node:fs';
@@ -33,12 +33,16 @@ async function open(save = {}) {
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }),
     page = await ctx.newPage(),
     errors = [],
-    outside = [];
+    outside = [],
+    live = new Set(); // まだ とどいて いない もの
   page.on('pageerror', e => errors.push(e.stack.split('\n').slice(0, 3).join(' | ')));
   page.on('console', m => {
     if (m.type() === 'error') errors.push(m.text());
   });
+  page.on('requestfinished', r => live.delete(r));
+  page.on('requestfailed', r => live.delete(r));
   page.on('request', r => {
+    live.add(r);
     if (!r.url().startsWith(url) && !/^(data|blob):/.test(r.url())) outside.push(r.url());
   });
   await page.addInitScript(s => {
@@ -54,11 +58,22 @@ async function open(save = {}) {
   }, save);
   await page.goto(url);
   const ready = () =>
-    page.waitForFunction(
-      () => /^(タップ|よみこめません|このブラウザ)/.test(document.getElementById('msg').textContent),
-      null,
-      { timeout: 180000, polling: 100 } // 描画は 止めるので、時間で 見はる（3つ 同時に ひらくと おそい）
-    );
+    page
+      .waitForFunction(
+        () => /^(タップ|よみこめません|このブラウザ|メモリ)/.test(document.getElementById('msg').textContent),
+        null,
+        { timeout: 120000, polling: 100 } // 描画は 止めるので、時間で 見はる（3つ 同時に ひらくと おそい）
+      )
+      .catch(async e => {
+        const s = await page
+          .evaluate(() =>
+            [document.getElementById('msg').textContent, sessionStorage.getItem('natsu-lost')].join(' / ')
+          )
+          .catch(q => q.message);
+        throw new Error(
+          `${e.message}\n画面の 文字：${s}\nとどいて いない もの：${[...live].map(r => r.url().replace(url, ''))}\n${errors.join('\n')}`
+        );
+      });
   const begin = async () => {
     await ready();
     await page.evaluate(() => {
@@ -114,7 +129,7 @@ async function open(save = {}) {
   return { page, ctx, errors, outside, ready, begin, size, ev: (f, a) => page.evaluate(f, a) };
 }
 
-const jobs = GROUPS.map(g => ({ ...g, tests: g.tests.filter(t => (g.name + t[0]).includes(only)) })).filter(
+const jobs = GROUPS.map(g => ({ ...g, tests: g.tests.filter(t => new RegExp(only).test(g.name + t[0])) })).filter(
   g => g.tests.length
 );
 async function worker() {

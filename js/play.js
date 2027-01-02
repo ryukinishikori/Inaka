@@ -29,7 +29,7 @@ import { ROOMS, room, inRoom, buildRooms, doorAt, goIn, goOut, fade, fading, set
 import { Game, rr, pick } from './game.js';
 import { GAMES, AKIYA } from './games.js';
 import { initAsobi, shore, hook, CRAY, FISH } from './asobi.js';
-import { life, heal, eat, earn, saveLife, MAXHP, LS, pace, dayOf, DAYS } from './store.js';
+import { life, heal, eat, earn, saveLife, MAXHP, LS, pace, dayOf, DAYS, nikki } from './store.js';
 import * as events from './events.js';
 import * as diary from './diary.js';
 import { ITEMS, bag, give, take, have, keep, consume, quick, openBag, initBag, saveBag, IMG, MAX } from './bag.js';
@@ -50,9 +50,9 @@ import { ORDER, KIND } from './kinds.js';
 import { initChaos, updateChaos, resetChaos, bowSpots, weatherShow, wake as awake, onNiji, niji } from './chaos.js';
 import { initSumu, updateSumu, nearestSumu } from './sumu.js';
 import { paper } from './shinbun.js';
-import { initIke, updateIke, ikeSpots } from './ike.js';
-import { initCircle, updateCircle } from './circle.js';
-import { initMokei, updateMokei, mokeiSpots } from './mokei.js';
+import { initIke, updateIke, ikeSpots, IKE_AT } from './ike.js';
+import { initCircle, updateCircle, hasCircle, CIRCLE } from './circle.js';
+import { initMokei, updateMokei, mokeiSpots, MOKEI_AT } from './mokei.js';
 import { initGhost, updateGhost, redSpot, night as ghostNight } from './ghost.js';
 import { initKimo, updateKimo, kimoSpots, kimo } from './kimo.js';
 import { voteAt } from './vote.js';
@@ -111,6 +111,16 @@ export const FUN = {
   horror: '赤い ホタルに ついて いった',
   furi: '夜道で ふりかえった',
   kimodame: '川ぞいの 林で 肝だめしを した',
+  hosi: '村の人が 星に なった',
+  pin: '車で ストライクを 出した',
+  hokaku: '村の人を 虫あみで つかまえた',
+  chikyu: '宇宙人が 地球を 買おうと した',
+  sumu: '住みついた 相手と 話した',
+  ike: 'ため池の 栓を ぬいた',
+  sento: '池の 底の 銭湯へ 行った',
+  ashiyu: 'かっぱの湯に 足を つけた',
+  ufo: '田んぼから 吸い上げられた',
+  mokei: '町の 模型を つついた',
   niji: '虹の 上を 歩いた',
   chest: '虹の ふもとの 宝箱を あけた',
   exp: 'かき氷で 能力が 開花した',
@@ -149,7 +159,7 @@ export const setOnLog = f => {
   onLog = f;
 };
 const fun = k => {
-  if (!log.fun[k]) {
+  if (FUN[k] && !log.fun[k]) {
     log.fun[k] = 1;
     save();
   }
@@ -185,8 +195,10 @@ const free = () => {
   player.tilt = 0;
   player.lift = 0;
 };
+let pause = 0; // 会話を 連打で おえた いきおいで、目の前の 人に あみを ふらない
 function setMode(m) {
   const o = mode;
+  if (o?.talk && !m) pause = 0.7;
   mode = null;
   o?.exit?.();
   gauge(null);
@@ -662,6 +674,14 @@ function news(s = 0) {
   s ? later(s, show) : show();
   return true;
 }
+// 開発者メニュー：きょうの 悪事（なければ 見本）で、あしたの 新聞を 先に 読む
+export function oldNews() {
+  const o = life.aku,
+    any = o.day === life.day && Object.keys(o).length > 1;
+  life.aku = { ...(any ? o : { hosi: 2, pin: 3, ike: 1, who: '田中のおっちゃん' }), day: life.day - 1 };
+  news();
+  life.aku = o;
+}
 function tv() {
   player.lock = true;
   player.pose = 'floor';
@@ -797,6 +817,7 @@ function spots() {
   SPOTS = [
     redSpot,
     ...kimoSpots,
+    ...ikeSpots(), // 池では、つりより 先に
     /* 学校 */ G('run50', GR.x - 27, GR.z + 8, 2.6),
     G('pk', props.goalE - 12, GR.z, 2.6),
     G('daruma', SC.x + 16, SC.z - 8.6, 2.4),
@@ -1065,7 +1086,6 @@ function spots() {
         hint('');
       }
     },
-    ...ikeSpots(),
     ...mokeiSpots()
   ];
 }
@@ -1212,6 +1232,12 @@ const DOOR = {
     horror: () => [-41.9, 77.3],
     furi: () => [-41.9, 77.3],
     kimodame: () => KIMO.gate,
+    chikyu: () => ROOMS.super.out.slice(0, 2),
+    ike: () => IKE_AT,
+    sento: () => IKE_AT,
+    ashiyu: () => IKE_AT,
+    ufo: () => (hasCircle() ? [CIRCLE.x, CIRCLE.z] : null),
+    mokei: () => MOKEI_AT,
     wish: () => props.wish,
     fall: () => fallSeat().slice(0, 2)
   };
@@ -1420,6 +1446,7 @@ export function initPlay(s, camera) {
     free: () => !mode && !menuOn && !player.lock
   });
   initSumu(s, log.fun);
+  nikki.fun = fun;
   const odd = {
     mode: openMode,
     end: () => setMode(null),
@@ -1595,7 +1622,7 @@ export function hit() {
     if (!evb.wait) evb.go();
     return;
   }
-  if (busy > 0) return;
+  if (busy > 0 || pause > 0) return;
   if (player.car) {
     sfx('horn');
     return;
@@ -1799,6 +1826,7 @@ export function updatePlay(dt, now, camera, h, active) {
   updateCity(dt, now, camera, !mode && !menuOn && !on && busy <= 0 && !fading() && !winOpen());
   updateHeist(dt, now, !mode && !menuOn && !fading() && faintT <= 0);
   updateSumu(dt, $('app').classList.contains('film'));
+  pause -= dt;
   updateIke(dt, !!mode || fading());
   updateCircle(dt, !mode && !menuOn && busy <= 0 && !fading() && faintT <= 0);
   updateMokei(dt);

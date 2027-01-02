@@ -711,4 +711,6 @@ export function nearestSumu(p) {
   }
   return null;
 }
-export const sumuDbg = { L, all: () => Object.keys(ALL).forEach(k => (life.sumu[k] = 0)) };
+// 開発者メニュー：ぜんいん 住ませる
+export const moveIn = () => Object.keys(ALL).forEach(k => (life.sumu[k] = Math.min(life.sumu[k] ?? 0, life.day - 1)));
+export const sumuDbg = { L, all: moveIn };

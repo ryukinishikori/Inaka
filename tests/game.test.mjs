@@ -1195,7 +1195,7 @@ const village = {
           };
           for (const k in g.ROOMS) {
             const m = g.ROOMS[k];
-            if (k === 'cars') continue; // とちゅうで 止まる しかけ・車の 台の 上
+            if (k === 'cars' || !m.d) continue; // まだ 読みこんで いない 部屋・ とちゅうで 止まる しかけ・車の 台の 上
             for (const n in m.d.spot) {
               const [x, z] = m.d.spot[n];
               if (!walk(m.in[0], m.in[1], (a, b) => Math.hypot(a - m.x - x, b - z) < 1.3, 40, 0)) bad.push(k + ' ' + n);
@@ -1570,11 +1570,14 @@ const kaiwa = {
           document.querySelector('#kw button').click();
           run(0.5);
           const st = K.asks.state('yuta');
-          for (let i = 0; i < 4; i++) {
+          for (let i = 0; i < 6 && n.talking; i++) {
             g.play.hit();
             run(0.4);
           }
-          return [out, B, st, n.talking, g.player.lock, document.querySelector('#kw').hidden];
+          g.play.hit(); // 連打の いきおいで、目の前の 人に あみを ふらない
+          const swing = g.player.swing > 0;
+          run(0.4);
+          return [out, B, st, n.talking, g.player.lock || swing, document.querySelector('#kw').hidden];
         });
         assert.deepEqual(r, [[true, true, true, true, true], ['いいよ！', 'またこんど'], 1, false, false, true]);
       }
@@ -1818,9 +1821,226 @@ const ikimono = {
     ]
   ]
 };
+// いたずら（虫あみ・車）、住みついた 相手、新聞、ふしぎな 場所
+const itazura2 = {
+  name: '町の へんな こと',
+  save: { ...KNOW, 'natsu-q': 0, 'natsu-life': { day: 3, yen: 1000 } },
+  tests: [
+    [
+      '虫あみで 正面から たたくと 星に なって 帰って くる。うしろからなら つかまって、図鑑に のる',
+      async w => {
+        const r = await w.ev(async () => {
+          const g = __game,
+            H = (await import('./js/hosi.js')).hosiDbg,
+            Z = await import('./js/zukan.js'),
+            S = await import('./js/store.js'),
+            n = g.npcs.find(n => n.id === 'neesan');
+          g.time.set(9); // 昼ごはん（12時）に 出かける まえに おわらせる
+          run(25, 1 / 10);
+          n.out = false;
+          n.path = [];
+          const at = [n.pos.x, n.pos.z];
+          warp(n.pos.x + 1.4, n.pos.z, -1.57);
+          run(0.1);
+          H.swat({ n, cap: false });
+          run(1.2, 1 / 30);
+          const up = n.pos.y - g.S(at[0], at[1]) > 6 || !n.root.visible;
+          let near = 99; // もとの 場所まで 帰って くる（そのあと 昼ごはんなどへ 行くのは かまわない）
+          for (let i = 0; i < 300 && H.J.length; i++) {
+            run(0.2, 1 / 20);
+            if (i > 20) near = Math.min(near, Math.hypot(n.pos.x - at[0], n.pos.z - at[1]));
+          }
+          const home = near < 1 && !n.ctrl && n.root.visible;
+          n.trip = null;
+          n.path = [];
+          warp(n.pos.x + 1.4, n.pos.z, -1.57);
+          run(0.1);
+          H.swat({ n, cap: true });
+          for (let i = 0; i < 12 && document.getElementById('card').hidden; i++) run(0.3, 1 / 30);
+          const card = document.getElementById('cardIn').textContent;
+          document.querySelector('#cardIn .cbtn button').click();
+          run(3.5, 1 / 30);
+          const k = g.npcs.find(n => n.id === 'yuta');
+          H.swat({ n: k, cap: true });
+          run(0.3, 1 / 30);
+          return [up, home, /\d+cm/.test(card), !k.ctrl, S.life.futtobi, S.life.aku.hosi, S.life.aku.hokaku, !!n.ctrl];
+        });
+        assert.deepEqual(r, [true, true, true, true, 1, 1, 1, false]);
+      }
+    ],
+    [
+      '車で はねると ピンのように とんで「ストライク！」。おこづかいが もらえて、けがは しない',
+      async w => {
+        const r = await w.ev(async () => {
+          const g = __game,
+            H = (await import('./js/hosi.js')).hosiDbg,
+            S = await import('./js/store.js'),
+            n = g.npcs.find(n => n.id === 'gasu'),
+            y = S.life.yen;
+          n.out = false;
+          warp(n.pos.x, n.pos.z + 6, 0);
+          H.strike(n, { a: Math.PI, v: 14, D: { w: 1 } });
+          run(0.4, 1 / 30);
+          const t = !document.getElementById('strike').hidden;
+          for (let i = 0; i < 60 && H.J.length; i++) run(1, 1 / 20);
+          return [t, S.life.yen > y, S.life.futtobi, !n.ctrl && !n.roll];
+        });
+        assert.deepEqual(r, [true, true, 2, true]);
+      }
+    ],
+    [
+      'つぎの 朝、悪事が 新聞に のる。なにも しなければ のらない',
+      async w => {
+        const r = await w.ev(async () => {
+          const S = await import('./js/store.js'),
+            { paper } = await import('./js/shinbun.js');
+          S.life.day++;
+          const a = paper();
+          S.life.day++;
+          return [/日向新聞/.test(a), (a.match(/<h3>/g) || []).length, paper()];
+        });
+        assert.deepEqual(r, [true, 1, null]);
+      }
+    ],
+    [
+      '負けた 相手が 8人 住みついて、話せる。見えない ところには いない',
+      async w => {
+        const L = await w.ev(async () => {
+          const U = await import('./js/sumu.js'),
+            g = __game;
+          U.moveIn();
+          const bad = [];
+          for (const k in U.SUMU) {
+            const [x, z] = U.SUMU[k].at();
+            warp(x + 3, z + 3, -2.4);
+            run(0.3);
+            const n = U.sumuDbg.L[k];
+            if (!n?.g.visible) {
+              bad.push(k + ' が いない');
+              continue;
+            }
+            g.player.pos.set(n.pos.x + (n.R || 1.5) * 0.9, n.pos.y, n.pos.z + 0.4);
+            if (U.nearestSumu(g.player.pos) !== n) bad.push(k + ' と 話せない');
+            if (!n.own()?.length) bad.push(k + ' の せりふが ない');
+          }
+          return bad;
+        });
+        assert.deepEqual(L, []);
+      }
+    ],
+    [
+      '池の 栓を ぬくと 水が なくなり、底の 階段から かっぱの湯へ。つぎの 日には もとどおり',
+      async w => {
+        const r = await w.ev(async () => {
+          for (let i = 0; i < 200; i++) {
+            const A = await import('./js/assets.js');
+            if (A.hasModel('ikesen') && A.hasModel('room_sento')) break;
+            run(0.1);
+            await new Promise(r => setTimeout(r, 100));
+          }
+          const I = await import('./js/ike.js'),
+            R = await import('./js/rooms.js'),
+            S = await import('./js/store.js'),
+            T = await import('./js/terrain.js'),
+            g = __game,
+            go = () => document.getElementById('go').textContent,
+            wet = T.pond.low;
+          warp(I.IKE_AT[0] + 0.4, I.IKE_AT[1], -1.57);
+          run(0.5);
+          const a = go();
+          g.play.go();
+          run(0.8);
+          for (let i = 0; i < 4; i++) {
+            g.play.act();
+            run(0.35);
+          }
+          for (let i = 0; i < 40 && g.play.modeNow?.(); i++) run(0.5, 1 / 20);
+          const dry = I.isDry() && T.pond.low > 2;
+          const [x, z] = I.ikeDbg.hole;
+          warp(x + 3.2, z, -1.57);
+          run(0.4);
+          const b = go();
+          g.play.go();
+          for (let i = 0; i < 60 && R.room.key !== 'sento'; i++) {
+            run(0.1);
+            await new Promise(r => setTimeout(r, 10));
+          }
+          const room = R.room.key;
+          R.goOut();
+          for (let i = 0; i < 60 && R.room.key; i++) {
+            run(0.1);
+            await new Promise(r => setTimeout(r, 10));
+          }
+          run(1);
+          S.life.day++;
+          run(1);
+          return [wet, a, dry, b, room, R.room.key, I.isDry(), T.pond.low];
+        });
+        assert.deepEqual(r, [0, 'くさりを ひっぱる', true, '階段を おりる', 'sento', null, false, 0]);
+      }
+    ],
+    [
+      'ミステリーサークルの まん中に 立つと 吸い上げられ、もとの 場所に 帰る。はじめだけ 500円',
+      async w => {
+        const r = await w.ev(async () => {
+          const C = await import('./js/circle.js'),
+            S = await import('./js/store.js'),
+            g = __game,
+            y = S.life.yen,
+            out = [];
+          for (let i = 0; i < 2; i++) {
+            warp(C.CIRCLE.x + 20, C.CIRCLE.z - 12, -2.2);
+            run(1);
+            warp(C.CIRCLE.x + 0.3, C.CIRCLE.z + 0.3, 3.14);
+            run(2);
+            const up = !!g.play.modeNow();
+            for (let k = 0; k < 80 && g.play.modeNow(); k++) {
+              run(0.5, 1 / 20);
+              await new Promise(r => setTimeout(r, 5));
+            }
+            out.push(up, Math.hypot(g.player.pos.x - C.CIRCLE.x, g.player.pos.z - C.CIRCLE.z) < 6, g.player.lock);
+          }
+          return [out, S.life.yen - y, S.life.saware];
+        });
+        assert.deepEqual(r, [[true, true, false, true, true, false], 500, 2]);
+      }
+    ],
+    [
+      '神社の 裏の 模型を つつくと、本物の 町に 指が おりて くる。あとに なにも のこらない',
+      async w => {
+        const r = await w.ev(async () => {
+          const K = (await import('./js/mokei.js')).mokeiDbg,
+            S = await import('./js/store.js'),
+            g = __game,
+            bad = [];
+          warp(K.at[0] + 2.4, K.at[1] + 2.4, -2.6);
+          run(1);
+          const l = document.getElementById('go').textContent;
+          for (const k in K.SPOT) {
+            g.play.openMode(K.poke(k));
+            let low = 1e9;
+            for (let i = 0; i < 140 && g.play.modeNow(); i++) {
+              run(0.2, 1 / 15);
+              if (K.O.big.visible) low = Math.min(low, K.O.big.position.y - g.S(K.SPOT[k][1], K.SPOT[k][2]));
+              await new Promise(r => setTimeout(r, 4));
+            }
+            if (g.play.modeNow()) bad.push(k + ' が おわらない');
+            if (!(low < 20)) bad.push(`${k} に とどかない ${low}`);
+            if (K.O.big.visible) bad.push(k + ' の 指が のこる');
+            if (g.npcs.some(n => n.arms)) bad.push(k + ' の 人が 手を あげたまま');
+            if (g.player.lock) bad.push(k + ' の あと 動けない');
+          }
+          return [l, bad, S.life.yubi, S.life.aku.yubi];
+        });
+        assert.deepEqual(r, ['つつく', [], 5, 5]);
+      }
+    ]
+  ]
+};
 export const GROUPS = [
   buttons,
   kaiwa,
+  itazura2,
   ikimono,
   kimo,
   miru,

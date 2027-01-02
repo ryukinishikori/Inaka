@@ -119,7 +119,9 @@ export const earn = n => {
   saveLife();
 };
 // 悪事を 1つ かきとめる：poka=ポカッ hosi=星 pin=ストライク kuruma=車どろぼう hokaku=捕獲 goto=強盗
+export const nikki = { fun() {} }; // 絵日記へ 知らせる（play.js が つなぐ）
 export const wrong = (k, who) => {
+  nikki.fun(k);
   if (life.aku.day !== life.day) life.aku = { day: life.day };
   const a = life.aku;
   a[k] = (a[k] || 0) + 1;

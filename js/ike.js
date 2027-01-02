@@ -37,6 +37,7 @@ let scene,
   base = 0, // 池の 底の 高さ
   top0 = 0, // いつもの 水面
   drained = false;
+export const IKE_AT = HOLD;
 export const isDry = () => drained;
 
 // 石の 箱（もようは 大きさに あわせて くり返す）
@@ -716,7 +717,7 @@ export const ikeSpots = () => [
     z: HOLD[1],
     k: null,
     hide: 1,
-    ok: p => !!O && !drained && room.key === null && free() && Math.hypot(p.x - HOLD[0], p.z - HOLD[1]) < 1.9,
+    ok: p => !!O && !drained && room.key === null && free() && Math.hypot(p.x - HOLD[0], p.z - HOLD[1]) < 1.6,
     label: 'くさりを ひっぱる',
     go: () => A.mode(pull())
   },

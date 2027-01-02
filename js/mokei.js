@@ -433,6 +433,7 @@ const choose = () =>
     'どこを つつく？',
     Object.entries(SPOT).map(([k, q]) => [q[0], 'つん', true, () => A.mode(poke(k))])
   );
+export const MOKEI_AT = [X + 1, Z + 2.6];
 export const mokeiSpots = () => [
   {
     x: X,

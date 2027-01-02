@@ -26,6 +26,10 @@ import { toast } from './memories.js';
 import * as events from './events.js';
 import { openTown, devTown, townName } from './city.js';
 import { partyNow } from './party.js';
+import { moveIn } from './sumu.js';
+import { IKE_AT } from './ike.js';
+import { CIRCLE } from './circle.js';
+import { MOKEI_AT } from './mokei.js';
 let A = {};
 export const initMenu = a => {
   A = a;
@@ -45,7 +49,7 @@ const HOW = [
   ['虫とり', 'tap', '右下の 虫あみ。みどりに なったら ふる'],
   ['車', '', '↑で 走る、↓で 止まる。←→で まがる'],
   ['頼みごと', 'tap', '「！」の 人と 話して「いいよ！」'],
-  ['いたずら', 'tap', '人の まえで 右下の ボタン。やりすぎ 注意'],
+  ['いたずら', 'tap', '村の 人に 虫あみ。まえと うしろで ちがう'],
   ['目標', 'tap', '右上の 紙。2回 さわると かわる'],
   ['地図', 'tap', '左上の 丸い 地図'],
   ['つり', 'tap', '水ぎわで。うきが しずんだら'],
@@ -493,6 +497,40 @@ function dev(root) {
         f();
       })
     ),
+    'wide'
+  );
+  // ふしぎな 場所と、いたずらの つづき
+  const go = f => () => {
+    if (on) {
+      say('襲来中は できません');
+      return;
+    }
+    A.stop();
+    closeWin();
+    f();
+  };
+  sec(
+    root,
+    'ふしぎな 場所と 新聞',
+    [
+      ['池の 栓へ', () => warp(IKE_AT[0] + 1, IKE_AT[1], -Math.PI / 2)],
+      [
+        'ミステリーサークルへ',
+        () => {
+          life.day = Math.max(2, life.day);
+          warp(CIRCLE.x + 1, CIRCLE.z + 9, Math.PI);
+        }
+      ],
+      ['町の 模型へ', () => warp(MOKEI_AT[0] + 1.4, MOKEI_AT[1], -2.6)],
+      [
+        '負けた 相手を ぜんいん 住ませる',
+        () => {
+          moveIn();
+          say('8人が 引っこして きました', '役場・駅・広場・コンビニの あたりに います。');
+        }
+      ],
+      ['きのうの 新聞を 読む', () => A.news()]
+    ].map(([t, f]) => btn(t, go(f))),
     'wide'
   );
   sec(root, '映像', [

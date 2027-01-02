@@ -290,7 +290,8 @@ initMenu({
   },
   isReg,
   mark: play.markGot,
-  fall: play.fallPoint
+  fall: play.fallPoint,
+  news: play.oldNews
 });
 play.initHints(() => [...play.askList(), ...diary.todo()]);
 const press = (id, down, up) => {

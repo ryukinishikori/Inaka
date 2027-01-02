@@ -219,7 +219,10 @@ export function talkMode(n) {
   /* ---- 話の すじ ---- */
   function begin() {
     if (n.ika > 0) return angry();
-    if (n.own) return line(n.own(), menu);
+    if (n.own) {
+      if (life.sumu[n.k] !== undefined) A.fun('sumu');
+      return line(n.own(), menu);
+    }
     if (awake.t > 0) return line(mindLine(), bye);
     const o = odd(n);
     if (o) return line(o, bye);

@@ -112,6 +112,13 @@ export function paper() {
   for (const k in AKU) if (a[k] > 0) L.push(AKU[k](a[k], a.who));
   const N = Object.keys(SUM).filter(k => SUMU[k] && life.sumu[k] === life.day - 1);
   for (const k of N) L.splice(Math.min(1, L.length), 0, SUM[k]);
+  // 2日めの 朝：南の 田んぼの もよう
+  if (s === 2)
+    L.push([
+      '田んぼに、なぞの 顔',
+      '今朝 早く、南の 田んぼの 稲が たおれ、直径 約29メートルの 丸い 模様が 見つかった。上から 見ると「へのへのもへじ」に 見える。農家は 宇宙人の しわざと みて いるが、宇宙人は 取材に「字ガ キレイデショウ」と 話した。',
+      '役場「まん中には 立たないで ください」'
+    ]);
   if (!L.length) return null;
   const [top, ...rest] = L,
     wa = ['月', '火', '水', '木', '金', '土', '日'][s % 7],

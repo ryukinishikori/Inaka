@@ -11,7 +11,7 @@ import { train, mine, putCar, ride, getOff } from './traffic.js';
 import { spark, splash, puff, ring } from './fx.js';
 import { sling, quiz, beat, stack, freeze, route, rr, pick, clamp, sfx, shuffle } from './game.js';
 import { good, fingers, touching, flick, stroke, spin, alt, crawl, keys, hold, drag } from './touch.js';
-import { eat, heal, life, wrong } from './store.js';
+import { eat, heal, life, wrong, nikki } from './store.js';
 import { Rig, POSE } from './rig.js';
 import { say } from './villagers.js';
 import { time } from './daynight.js';
@@ -865,6 +865,7 @@ add(
       g.sp.visible = al;
       if (al) {
         sfx('ufo', 0.5);
+        nikki.fun('chikyu');
         const [q, a, x] = E_T[Math.min(g.eq++, E_T.length - 1)];
         return { q, a, x };
       }
