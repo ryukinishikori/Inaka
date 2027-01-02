@@ -161,7 +161,7 @@ function sky(p) {
       vertexShader:
         'varying vec3 q; void main(){ q=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader:
-        'varying vec3 q; void main(){ float r=length(q.xz), a=.35+.4*sin(r*.55)*sin(r*.21+1.)+.25*sin(r*1.7); a*=smoothstep(92.,97.,r)*smoothstep(168.,158.,r)*(1.-.9*smoothstep(3.,0.,abs(r-136.))); gl_FragColor=vec4(vec3(.95,.84,.68),clamp(a,0.,1.)*.85); }'
+        'varying vec3 q; void main(){ float r=length(q.xz), f=1.-smoothstep(.5,2.6,fwidth(r)*.55), a=.5+(.3*sin(r*.4)*sin(r*.17+1.)+.14*sin(r*.9))*f; a*=smoothstep(92.,97.,r)*smoothstep(168.,158.,r)*(1.-.9*f*smoothstep(4.5,0.,abs(r-136.))); gl_FragColor=vec4(vec3(.95,.84,.68),clamp(a,0.,1.)*.85); }'
     })
   );
   ring.frustumCulled = false;
@@ -211,7 +211,7 @@ function build(p) {
   p.solid(BL[0], BL[1], 12.5, 8.3, 12);
   p.solid(6.8, -10, 1.3, 6.4, 5);
   const fz = -5.9;
-  sg([['ふつう商事　アンドロメダ支店', 62]], 0, y0 + 3.25, fz + 0.1, 8.6, 0.56, '#eef0ee', '#22406a');
+  sg([['ふつう商事　アンドロメダ支店', 46]], 0, y0 + 3.25, fz + 0.21, 8.6, 0.56, '#eef0ee', '#22406a', '', 1024);
   {
     const g = new THREE.Group();
     g.position.set(5.7, y0 + 7, -4.7);

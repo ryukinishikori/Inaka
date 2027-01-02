@@ -2409,7 +2409,39 @@ const places = [
 ].map((L, i) => ({
   name: `町の 外${i + 1}`,
   save: { ...KNOW, 'natsu-q': 0, 'natsu-life': { day: 4, yen: 50000 } },
-  tests: L.map(k => farTest(k, k === 'chitei' ? 21 : 11))
+  tests: [
+    ...L.map(k => farTest(k, k === 'chitei' ? 21 : 11)),
+    ...(i
+      ? []
+      : [
+          [
+            '町の 外から 町の 外へも 行ける（開発者メニュー）。なんど 行っても、町へ 帰れる',
+            async w => {
+              const r = await w.ev(async () => {
+                const B = await import('./js/basho.js'),
+                  { tabi } = await import('./js/terrain.js'),
+                  g = __game,
+                  out = [];
+                warp(20, -10);
+                run(0.5);
+                for (const k of ['ginga', 'kumo', 'ginga', 'hama', 'kumo']) {
+                  B.goTo(k);
+                  for (let i = 0; i < 800 && tabi.d?.k !== k; i++) {
+                    run(0.1);
+                    await new Promise(r => setTimeout(r, 20));
+                  }
+                  run(2);
+                  out.push(tabi.d?.k === k && g.room.key === k);
+                }
+                B.goBack();
+                run(2);
+                return [out, g.room.key, g.player.lock, g.player.pos.x < 900];
+              });
+              assert.deepEqual(r, [[true, true, true, true, true], null, false, true]);
+            }
+          ]
+        ])
+  ]
 }));
 export const GROUPS = [
   ...places,

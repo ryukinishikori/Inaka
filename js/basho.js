@@ -503,6 +503,20 @@ export const seaMat = (deep, shoal) =>
   });
 
 /* ---------- 行く・帰る ---------- */
+// 帰ったら、その場所だけの 絵と 形を 画面の メモリから おろす（また 行くと、ひとりでに のる）
+function rest(P) {
+  const own = new Set(Object.values(GEO).flatMap(L => L.map(q => q.geo))),
+    tex = new Set(Object.values(TEX));
+  P?.g.traverse(o => {
+    if (o.geometry && !own.has(o.geometry)) o.geometry.dispose();
+    for (const m of [].concat(o.material || []))
+      for (const k of ['map', 'emissiveMap']) if (m[k] && !tex.has(m[k])) m[k].dispose();
+  });
+}
+const gone = d => {
+  d?.left?.(d.P);
+  rest(d?.P);
+};
 const load = d =>
   (d.ready ||= loadPack(d.files, d.people).catch(e => {
     d.ready = null;
@@ -538,7 +552,8 @@ export function goTo(k, at, o = {}) {
   going = true;
   A.off();
   if (!o.still) sfx(d.snd || 'chime');
-  const back = room.key === null ? [player.pos.x, player.pos.z] : null;
+  const was = tabi.d, // 町の 外から 町の 外へ（開発者メニュー）
+    back = room.key === null ? [player.pos.x, player.pos.z] : was?.from;
   fade(
     ok => {
       going = false;
@@ -547,9 +562,10 @@ export function goTo(k, at, o = {}) {
         A.toast('いまは 行けない', '電波の いい ところで もう一度。', 3);
         return;
       }
+      if (was && was !== d) gone(was);
       make(d);
       stand(d, at);
-      d.from = d.gate || o.from || back;
+      d.from = d.gate || o.from || back || d.home || [0, 0];
       d.arrive?.(d.P, !!at);
       if (!at) {
         const first = !life.tabi[k];
@@ -575,7 +591,7 @@ function home(say) {
   const [x, z, f = 0] = d.gate || d.from || d.home || [0, 0];
   setRoom(null);
   warpTo(x, z, f);
-  d.left?.(d.P);
+  gone(d);
   if (say) A.toast(say[0] || say, say[1] || '', 3.5);
 }
 // 帰り道が 空から など、ふつうと ちがう とき
@@ -583,7 +599,7 @@ export const leaveTo = (x, z, f = 0) => {
   const d = tabi.d;
   setRoom(null);
   warpTo(x, z, f);
-  d?.left?.(d.P);
+  gone(d);
 };
 // いまの 居場所（つづきから の ため）
 export const spotNow = () => {
