@@ -733,14 +733,15 @@ export function updateCrowd(dt, camera, film) {
     const dx = w.x - cx,
       dz = w.z - cz,
       d = Math.hypot(dx, dz);
-    if (d > 84 || (d > 9 && dx * lx + dz * lz < -d * 0.1)) return;
+    if (!w.air && (d > 84 || (d > 9 && dx * lx + dz * lz < -d * 0.1))) return;
     const b = M[w.b],
       i = N[w.b];
     if (i >= b.max) return;
     N[w.b]++;
     q4.setFromAxisAngle(UP, w.f);
     if (w.tip) q4.multiply(qt.setFromAxisAngle(XX, w.tip));
-    m4.compose(v3.set(w.x, w.y + w.hop, w.z), q4, s3.setScalar(w.s));
+    v3.set(0, w.air ? -0.9 : 0, 0).applyQuaternion(q4); // 空を とんで いる ときは、おなかを まん中に まわる
+    m4.compose(v3.add(s3.set(w.x, w.y + w.hop + (w.air ? 0.9 : 0), w.z)), q4, s3.setScalar(w.s));
     b.o.setMatrixAt(i, m4);
     const [row, cnt] = b.sheet[k] || b.sheet[k === 'kasa' ? 'walk' : 'idle'];
     if (cnt > 1) {
@@ -785,7 +786,7 @@ export function updateCrowd(dt, camera, film) {
       if (i >= 0) W.splice(i, 1);
     }
     for (const w of W) {
-      if (w.f !== null && Math.hypot(w.x - p.x, w.z - p.z) > 78) {
+      if (w.f !== null && !w.hit && Math.hypot(w.x - p.x, w.z - p.z) > 78) {
         if (w.cross) {
           const k = w.cross.q.indexOf(w);
           if (k >= 0) w.cross.q.splice(k, 1);
@@ -799,10 +800,11 @@ export function updateCrowd(dt, camera, film) {
       else step(w, dt, scare > 0);
       if (w.f === null) continue;
       if (w.go && w.cross) crossers.push(w.cross);
-      w.y = surfaceAt(w.x, w.z, heightAt(w.x, w.z) + 0.4).y;
+      if (w.away) continue; // 星に なって いる あいだ
+      if (!w.air) w.y = surfaceAt(w.x, w.z, heightAt(w.x, w.z) + 0.4).y;
       draw(w, wet && !scare ? (w.k === 'walk' ? 'kasa' : 'wait') : w.k);
       const d = Math.hypot(w.x - p.x, w.z - p.z);
-      if (d < 0.5 && !player.lock && !player.car && Math.abs(w.y - p.y) < 1) {
+      if (d < 0.5 && !w.air && !player.lock && !player.car && Math.abs(w.y - p.y) < 1) {
         const k = 0.5 / Math.max(d, 0.05);
         p.x = w.x + (p.x - w.x) * k;
         p.z = w.z + (p.z - w.z) * k;
@@ -822,9 +824,10 @@ export function updateCrowd(dt, camera, film) {
           w.k = w.k0;
           w.f += wrap(w.f0 - w.f) * (1 - Math.exp(-dt * 5));
         }
+        if (w.away) continue;
         draw(w, wet && w.y0 === undefined && !w.tip ? 'wait' : w.k);
         const d = Math.hypot(w.x - p.x, w.z - p.z);
-        if (d < 0.5 && !player.lock && !player.car && Math.abs(w.y - p.y) < 1) {
+        if (d < 0.5 && !w.air && !player.lock && !player.car && Math.abs(w.y - p.y) < 1) {
           const k = 0.5 / Math.max(d, 0.05);
           p.x = w.x + (p.x - w.x) * k;
           p.z = w.z + (p.z - w.z) * k;
@@ -862,13 +865,38 @@ function turnTo(w, dt) {
   if (w.to !== undefined) w.f += wrap(w.to - w.f) * (1 - Math.exp(-dt * 7));
   if (w.stay <= 0) w.to = undefined;
 }
+// (x, z) へ 歩く。のこりの 距離を かえす
+export function stroll(w, x, z, v, dt) {
+  const dx = x - w.x,
+    dz = z - w.z,
+    d = Math.hypot(dx, dz),
+    m = Math.min(d, v * dt);
+  if (d > 0.01) {
+    w.x += (dx / d) * m;
+    w.z += (dz / d) * m;
+    w.f += wrap(Math.atan2(dx, dz) - w.f) * (1 - Math.exp(-dt * 8));
+  }
+  w.y = surfaceAt(w.x, w.z, heightAt(w.x, w.z) + 0.4).y;
+  w.k = 'walk';
+  w.ph += m / (STRIDE.walk * w.s);
+  return d - m;
+}
+// 車に あたりそうな 人たち
+export function folkNear(x, z, r) {
+  const L = [];
+  if (state !== 3 || room.key || scare) return L;
+  for (const Q of [W, S])
+    for (const w of Q)
+      if (!w.gone && !w.hit && w.f !== null && !(w.rank > rank()) && Math.hypot(w.x - x, w.z - z) < r) L.push(w);
+  return L;
+}
 // いちばん 近い 人
 export function nearestFolk(p, r = 1.9) {
   if (state !== 3 || room.key || scare) return null;
   let b = null;
   for (const L of [W, S])
     for (const w of L) {
-      if (w.gone || w.f === null || w.rank > rank() || w.cross?.go) continue;
+      if (w.gone || w.hit || w.f === null || w.rank > rank() || w.cross?.go) continue;
       const d = Math.hypot(w.x - p.x, w.z - p.z);
       if (d < r && Math.abs(w.y - p.y) < 1.4) {
         r = d;

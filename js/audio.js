@@ -649,6 +649,36 @@ const SFX = {
     hiss('bandpass', 400, 2, 0.3, 0.08, null, 0.95);
     hiss('bandpass', 400, 2, 0.3, 0.08, null, 1.12);
   },
+  // とおくの 空で 星が ひかる：キラーン
+  kira: () => {
+    [3136, 4186, 5274, 6272].forEach((f, i) => tone('sine', f, now() + i * 0.045, 1.3, 0.07 - i * 0.01, master, 0.002));
+    tone('triangle', 2093, now(), 0.5, 0.05, master, 0.002);
+  },
+  // ボウリングの ピンが たおれる：パッカーン
+  pin: () => {
+    for (let i = 0; i < 11; i++) {
+      const t = now() + (i ? 0.03 + Math.random() * 0.42 : 0),
+        f = 620 + Math.random() * 900;
+      tone('triangle', f, t, 0.09, i ? 0.13 : 0.3, master, 0.001);
+      tone('square', f * 2.7, t, 0.03, 0.03, master, 0.001);
+    }
+    hiss('bandpass', 1500, 1.2, 0.5, 0.16);
+    hiss('lowpass', 240, 1, 0.8, 0.3);
+  },
+  // とんで いく：ヒューーッ
+  hyu: () => {
+    const o = ctx.createOscillator(),
+      g = ctx.createGain(),
+      t = now();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(700, t);
+    o.frequency.exponentialRampToValueAtTime(2600, t + 1.5);
+    g.gain.setValueAtTime(0.09, t);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + 1.55);
+    o.connect(g).connect(master);
+    o.start(t);
+    o.stop(t + 1.6);
+  },
   star: (n = 9) => {
     for (let i = 0; i < n; i++)
       tone(

@@ -7,7 +7,7 @@ import { player, cam, warpTo, jump } from './player.js';
 import { surfaceAt, resolve, blocked } from './physics.js';
 import { Npc, npcs, who, say } from './villagers.js';
 import { fade, room } from './rooms.js';
-import { life, earn, saveLife } from './store.js';
+import { life, earn, saveLife, wrong } from './store.js';
 import { spark, puff, splash } from './fx.js';
 import { sfx, jingle } from './audio.js';
 import { toast } from './memories.js';
@@ -469,6 +469,7 @@ function job(k) {
       sfx('taiko', 1);
       player.hold = '';
       life.city.rob[k] = life.day;
+      wrong('goto');
       life.city.heat = Math.min(5, heat() + 1);
       saveLife();
     },
@@ -835,6 +836,8 @@ function job(k) {
 let run = null;
 export const chasing = () => run;
 // why=おこられる わけ、n=人数、back=つかまった とき に する こと
+// 追いかけて いる おまわりさん
+export const chasers = () => (run && !run.end ? cops.filter(q => q.on && !(q.slip > 0)) : []);
 export function chase(why, n, back) {
   if (run) {
     run.t = Math.min(run.t, 4);

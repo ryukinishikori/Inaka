@@ -52,6 +52,12 @@ export const life = {
         }
       : null, // とどけものの 頼みごと（その日 かぎり）
   warui: num(s.warui, 0, 0, 9999), // いたずらを した 回数（おかあさんの 耳に 入る）
+  futtobi: num(s.futtobi, 0, 0, 99999), // 村人を ふっとばした 回数（通知表に のる）
+  aku: Object.fromEntries(
+    Object.entries(s.aku && typeof s.aku === 'object' && !Array.isArray(s.aku) ? s.aku : {}).filter(
+      ([k, v]) => /^[a-zA-Z]{2,10}$/.test(k) && (Number.isFinite(v) || (k === 'who' && typeof v === 'string'))
+    )
+  ), // きょうの 悪事（つぎの 朝の 新聞に のる）
   tale: num(s.tale, 0, 0, 9), // ものがたりの 場面を どこまで 見たか（9=おわり）
   metro: num(s.metro, 0, 0, 1), // 大都会 完成の 映像を 見た
   city: (c => ({
@@ -102,6 +108,16 @@ export const along = (name, get, set) => {
 export const putNow = o => LS.set('natsu-now', { ...Object.fromEntries(box.map(([n, get]) => [n, get()])), ...o });
 export const earn = n => {
   life.yen = Math.max(0, life.yen + Math.round(n));
+  saveLife();
+};
+// 悪事を 1つ かきとめる：poka=ポカッ hosi=星 pin=ストライク kuruma=車どろぼう hokaku=捕獲 goto=強盗
+export const wrong = (k, who) => {
+  if (life.aku.day !== life.day) life.aku = { day: life.day };
+  const a = life.aku;
+  a[k] = (a[k] || 0) + 1;
+  if (who) a.who = who;
+  if (k === 'hosi' || k === 'pin') life.futtobi++;
+  life.warui++;
   saveLife();
 };
 // 起きて 遊んでいる 時間を かぞえる

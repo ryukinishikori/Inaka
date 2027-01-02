@@ -33,14 +33,14 @@ import { life, heal, eat, earn, saveLife, MAXHP, LS, pace, dayOf, DAYS } from '.
 import * as events from './events.js';
 import * as diary from './diary.js';
 import { ITEMS, bag, give, take, have, keep, consume, quick, openBag, initBag, saveBag, IMG, MAX } from './bag.js';
-import { caught, register, migrate, isReg, size, rare, openZukan } from './zukan.js';
+import { caught, register, migrate, isReg, size, rare, openZukan, of, tall } from './zukan.js';
 import { every, later, stop } from './timer.js';
 import { initHints, updateHints, tip, setGoal } from './hints.js';
 import { winOpen } from './win.js';
 import { initCrowd, updateCrowd, nearestFolk } from './crowd.js';
 import { initKurashi, updateKurashi, askList as asksNow, closed, openAt, wants } from './kurashi.js';
 import { initHanasu, talkMode, tanomiNow } from './hanasu.js';
-import { initItazura, updateItazura, pokeWho, poke, carNear, steal } from './itazura.js';
+import { initItazura, updateItazura, pokeWho, poke, carNear, steal, netWho, swat } from './itazura.js';
 import { ASK } from './talk.js';
 import { initMap, updateMap } from './mapui.js';
 import { initLookout, scope, gaze, arrive, arriveFall, onDeck, deckAt, fallSeat } from './lookout.js';
@@ -1216,15 +1216,16 @@ export const markGot = (kind, k) => {
 const fresh = [];
 function gotCard() {
   const [kind, k, cm] = fresh.shift(),
-    d = (kind === 'bug' ? BUGS : FISH)[k];
+    d = of(kind, k);
   if (isReg(kind, k)) return;
   const c = $('cardIn');
   c.innerHTML =
     '<div class="got"><i></i><div><small></small><h3></h3><p class="rr"></p></div></div><div class="cbtn"></div>';
-  c.querySelector('i').style.backgroundImage = `url(${IMG(k)})`;
-  c.querySelector('small').textContent = 'はじめて！';
+  c.querySelector('i').style.backgroundImage = `url(${IMG(d.man ? 'p_' + k : k)})`;
+  c.querySelector('small').textContent = d.man ? '村人を つかまえた！' : 'はじめて！';
   c.querySelector('h3').textContent = d.name;
-  c.querySelector('.rr').textContent = `${cm > 999 ? (cm / 100).toFixed(1) + 'メートル' : cm + 'cm'}　${rare(d.r)}`;
+  c.querySelector('.rr').textContent =
+    `${d.man ? tall(d) : cm > 999 ? (cm / 100).toFixed(1) + 'メートル' : cm + 'cm'}　${rare(d.r)}`;
   const b = document.createElement('button');
   b.className = 'go';
   b.textContent = '図鑑に のせる';
@@ -1397,7 +1398,7 @@ export function initPlay(s, camera) {
     goal: setGoal,
     free: () => !mode && !menuOn && !player.lock
   });
-  initItazura(s, { toast, fun, later, hurt, end: () => mode?.talk && setMode(null) });
+  initItazura(s, { toast, fun, later, hurt, buzz, got: gotHito, end: () => mode?.talk && setMode(null) });
   initHanasu({
     mode: () => mode,
     // bye＝わかれの ことば
@@ -1490,11 +1491,30 @@ let cur = null,
   npc = null,
   evb = null,
   door = null;
+// 虫あみで 村人を つかまえた（すぐ はなして あげる）
+function gotHito(k) {
+  const d = of('hito', k),
+    r = caught('hito', k, d.cm[0], life.day);
+  if (r.first) {
+    if (!fresh.some(f => f[1] === k)) fresh.push(['hito', k, d.cm[0]]);
+  } else toast(`${d.name}　${tall(d)}`, k === 'mom' ? '' : `${r.n}回目　はなして あげた`, 3);
+}
 function swingNet() {
   if (player.swing > 0) return;
   player.swing = 1;
   sfx('swish');
-  const q = nearestBug(player.pos);
+  const q = room.key ? null : nearestBug(player.pos),
+    man = q || mode ? null : netWho(player.pos);
+  if (man) {
+    const p = player.pos,
+      t = man.n.pos,
+      a = Math.atan2(t.x - p.x, t.z - p.z),
+      v = Math.max(0, Math.hypot(t.x - p.x, t.z - p.z) - 1.3) * 7;
+    player.face = a;
+    if (v > 0) player.kb = [Math.sin(a) * v, Math.cos(a) * v];
+    later(0.17, () => !mode && !events.busy() && swat(man));
+    return;
+  }
   if (q) {
     const p = player.pos,
       a = Math.atan2(q.x - p.x, q.z - p.z),
@@ -1550,10 +1570,11 @@ export function hit() {
     sfx('bikebell');
     return;
   }
-  if (!room.key) swingNet();
+  if (!room.key || netOn) swingNet();
 }
 // 黄色い ボタン：話す・入る・乗る・あそぶ など、いま ここで できる ことが ある ときだけ 出る
 let pokeOn = null,
+  netOn = null, // あみの とどく 村人
   thief = null;
 let can = null,
   ring = { l: '', t: 0 };
@@ -1824,6 +1845,7 @@ export function updatePlay(dt, now, camera, h, active) {
   if (room.key && evb) evb = null;
   // ポカッ：人の すぐ そばに いる ときだけ
   pokeOn = idle && !on && !player.fight && !(busy > 0) && !menuOn && !fading() ? pokeWho(p) : null;
+  netOn = idle && !on && !bug && !player.fight && !(busy > 0) && !menuOn && !fading() ? netWho(p) : null;
   thief = idle && !on && !room.key && !npc && !cur && !door && !player.air ? carNear(p) : null;
   can = canDo(on);
   showGo(dt);
@@ -1838,12 +1860,16 @@ export function updatePlay(dt, now, camera, h, active) {
             ? 'ベル'
             : bug
               ? 'つかまえる！'
-              : '虫あみ';
+              : netOn
+                ? netOn.cap
+                  ? 'ほかく！'
+                  : 'バシッ！'
+                : '虫あみ';
   button(A, name || '…');
   A.classList.toggle('hot', !!(mode || evb));
-  A.classList.toggle('bug', !!bug && !mode && !evb);
+  A.classList.toggle('bug', !!(bug || netOn?.cap) && !mode && !evb);
   A.classList.toggle('wait', !!evb?.wait);
-  A.hidden = mode ? !name : !!room.key;
+  A.hidden = mode ? !name : !!room.key && !netOn;
   const s =
     events.canRush() || (mode && $('app').classList.contains('film'))
       ? 'とばす'

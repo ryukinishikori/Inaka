@@ -6,7 +6,8 @@ import { nearestFolk } from './crowd.js';
 import { cars, mine, putCar, ride } from './traffic.js';
 import { surfaceAt, resolve, blocked } from './physics.js';
 import { POSE } from './rig.js';
-import { life, saveLife } from './store.js';
+import { life, saveLife, wrong } from './store.js';
+import { initHosi, updateHosi, netWho, swat, KIDS } from './hosi.js';
 import { spark, puff } from './fx.js';
 import { sfx } from './audio.js';
 import { chase, chasing } from './heist.js';
@@ -20,8 +21,7 @@ const rr = (a, b) => a + Math.random() * (b - a),
   wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 let A;
 // こどもには あたらない。みんな ひょいと よける
-const KIDS = ['yuta', 'saku', 'girl'],
-  // 2回めからは はねかえして くる 人
+const // 2回めからは はねかえして くる 人
   TSUYOI = ['jii', 'baa', 'kantoku', 'shobo'];
 
 /* ---------- ポカッ ---------- */
@@ -74,7 +74,7 @@ function land(n, a) {
   if (KIDS.includes(n.id)) return dodge(n, dx, dz);
   if (n.id === 'mom') return mother(n, dx, dz);
   n.ika = (n.ika || 0) + 1;
-  life.warui++;
+  wrong('poka');
   if (TSUYOI.includes(n.id) && n.ika > 1) return counter(n, dx, dz);
   const x = n.pos.x - dx * 0.25,
     y = n.pos.y + 1.1,
@@ -327,8 +327,7 @@ export function steal(c) {
   ride();
   sfx('door');
   say(drv, kind === 'bus' ? 'お、お客さん！？　運転席は だめー！' : pick(POKA.kuruma), 2.6);
-  life.warui++;
-  saveLife();
+  wrong('kuruma');
   A.later(1.4, () => loot && !events.busy() && chase('車 どろぼう', 3, giveBack));
 }
 // 車は 持ちぬしへ。ぼくの 車は もとの ところへ もどる
@@ -350,6 +349,7 @@ function giveBack() {
 
 /* ---------- まいフレーム ---------- */
 export function updateItazura(dt, now, free) {
+  updateHosi(dt, free);
   if (hitAt) {
     hitAt.t -= dt;
     hitAt.t1 -= dt;
@@ -401,7 +401,15 @@ export function updateItazura(dt, now, free) {
 }
 export function initItazura(s, api) {
   A = api;
+  initHosi(s, {
+    ...api,
+    dodge: n => {
+      const a = Math.atan2(n.pos.x - player.pos.x, n.pos.z - player.pos.z);
+      dodge(n, Math.sin(a), Math.cos(a));
+    }
+  });
 }
+export { netWho, swat };
 export const itazuraDbg = {
   giveBack,
   get loot() {

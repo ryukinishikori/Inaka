@@ -21,7 +21,7 @@ let A;
 const WORK = ['hoe', 'mow', 'crouch', 'push', 'carry', 'wave', 'waveBig', 'light', 'taiso', 'sky', 'cheer', 'talk'];
 
 /* ---------- 名まえの ない 人の せりふ ---------- */
-function folkLine(w) {
+export function folkLine(w) {
   const h = time.hour,
     L = [
       ...FOLK.zutto,
