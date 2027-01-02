@@ -541,13 +541,17 @@ const setting = {
       '音の 大きさと、ゆれの ひかえめ',
       async w => {
         const [loud, off, shake, calm] = await w.ev(async () => {
-          const { levels } = await import('./js/audio.js'),
+          const { levels, sfx } = await import('./js/audio.js'),
             { setOpt } = await import('./js/options.js'),
             g = __game;
           const level = async v => {
             setOpt('bgm', v);
             setOpt('se', v);
-            await new Promise(f => setTimeout(f, 500));
+            // 音が 鳴っていない あいだ、ブラウザは その 通り道を 休ませて、表示が 古いままに なる。鳴らしながら はかる
+            for (let i = 0; i < 10; i++) {
+              sfx('ok');
+              await new Promise(f => setTimeout(f, 60));
+            }
             return levels();
           };
           const swing = c => {
