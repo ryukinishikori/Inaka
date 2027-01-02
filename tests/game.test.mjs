@@ -664,6 +664,29 @@ const broken = {
         });
         assert.deepEqual(r, [300, 1]);
       }
+    ],
+    [
+      '読みこみが 1回 しくじっても、もう一度 取りに いって はじめられる',
+      async w => {
+        const seen = {};
+        await w.page.route(/(models5\.glb|rooms\.json|wood\.webp|people\/mom\.glb)(\?|$)/, r => {
+          const u = r.request().url().split('?')[0];
+          seen[u] = (seen[u] || 0) + 1;
+          return seen[u] > 1 ? r.continue() : r.abort();
+        });
+        await w.page.reload();
+        await w.ready();
+        // あとから 読む ものが ぜんぶ 届いても、文字は そのまま
+        await w.ev(async () => {
+          const A = await import('./js/assets.js');
+          for (let i = 0; i < 300 && !(A.PEOPLE.raibo && A.hasModel('yubi')); i++)
+            await new Promise(r => setTimeout(r, 100));
+          await new Promise(r => setTimeout(r, 500));
+        });
+        assert.match(await w.ev(() => document.getElementById('msg').textContent), /^タップ/);
+        assert.deepEqual(Object.values(seen), [2, 2, 2, 2]);
+        w.errors.length = 0; // わざと しくじらせた ぶん
+      }
     ]
   ]
 };
@@ -1655,11 +1678,14 @@ const kaiwa = {
             I = (await import('./js/itazura.js')).itazuraDbg;
           for (let i = 0; i < 60 && H.chasing(); i++) run(1, 1 / 20);
           const free = !H.chasing() && !g.player.lock;
-          let c = null;
-          for (let i = 0; i < 300 && !c; i++) {
+          let c = null,
+            l = '';
+          // 人が そばに いる 車では「はなす」が 先に 出るので、人の いない 車を さがす
+          for (let i = 0; i < 300 && !/^車を/.test(l); i++) {
             run(0.2);
             c = T.cars.find(
               c =>
+                g.npcs.every(n => Math.hypot(n.pos.x - c.x, n.pos.z - c.z) > 6) &&
                 !(c.wait > 0) &&
                 c.a !== undefined &&
                 T.cars.indexOf(c) >= 0 &&
@@ -1667,11 +1693,12 @@ const kaiwa = {
                 !['bus', 'delivery'].includes(c.kind) &&
                 Math.abs(c.x) < 150
             );
+            if (!c) continue;
+            warp(c.x + Math.cos(c.a) * 1.9, c.z - Math.sin(c.a) * 1.9, 0);
+            c.v = 0;
+            run(0.06);
+            l = document.querySelector('#go').textContent;
           }
-          warp(c.x + Math.cos(c.a) * 1.9, c.z - Math.sin(c.a) * 1.9, 0);
-          c.v = 0;
-          run(0.06);
-          const l = document.querySelector('#go').textContent;
           g.play.go();
           run(2, 1 / 30);
           const on = !!g.player.car && !!H.chasing();

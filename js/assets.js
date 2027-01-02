@@ -32,16 +32,50 @@ export const CAST = [
 export const DATA = {};
 let done = 0,
   onProgress = () => {};
-const track = p => {
+// 1つでも 届かないと 始められないので、失敗したら もう一度。20秒 どれも 届かなければ、のこりを 取りなおす
+const wait = new Set();
+let moved = 0;
+const track = (load, use) =>
   jobs.push(
-    p.then(v => {
-      done++;
-      onProgress(done / jobs.length);
-      return v;
+    new Promise((ok, ng) => {
+      const j = {
+        n: 0,
+        go() {
+          j.n++;
+          load(j.n > 1 ? '?r=' + j.n : '').then(
+            // 同じ 名前だと、止まった ほうを また 待って しまう
+            v => {
+              if (!wait.delete(j)) return; // 2回 届いても、使うのは 1回
+              moved = performance.now();
+              try {
+                use(v);
+              } catch (e) {
+                return ng(e);
+              }
+              done++;
+              onProgress(done / jobs.length);
+              ok();
+            },
+            e => (j.n < 3 ? setTimeout(j.go, 900 * j.n) : wait.has(j) && ng(e))
+          );
+        }
+      };
+      wait.add(j);
+      j.go();
     })
   );
-  return p;
-};
+function watch() {
+  moved = performance.now();
+  let n = 0;
+  const id = setInterval(() => {
+    if (!wait.size || n > 2) return clearInterval(id);
+    if (performance.now() - moved < 20000) return;
+    n++;
+    moved = performance.now();
+    console.info('取りなおし', wait.size);
+    for (const j of wait) j.go();
+  }, 1000);
+}
 
 // 「かるい」画質では、画像の たて・よこを 半分に（メモリは 4分の1）
 const LITE = LS.get('natsu-q', 2) >= 4;
@@ -62,10 +96,11 @@ function tex(name, { srgb = true, repeat = true } = {}) {
   t.anisotropy = 4;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   track(
-    loader.loadAsync(`assets/tex/${name}.webp`).then(s => {
+    (q = '') => loader.loadAsync(`assets/tex/${name}.webp` + q),
+    s => {
       t.image = LITE && s.image.width > 256 && !/^(p_boy|sign)/.test(name) ? half(s.image) : s.image;
       t.needsUpdate = true;
-    })
+    }
   );
   return t;
 }
@@ -213,8 +248,11 @@ function skyCube() {
   t.needsUpdate = true;
   return t;
 }
-const glb = f =>
-  new GLTFLoader().loadAsync(`assets/${f}.glb`).then(g => {
+const get =
+    f =>
+    (q = '') =>
+      new GLTFLoader().loadAsync(`assets/${f}.glb` + q),
+  putModel = g => {
     g.scene.updateMatrixWorld(true);
     g.scene.traverse(o => {
       if (!o.isMesh) return;
@@ -222,7 +260,7 @@ const glb = f =>
       while (r.parent && r.parent !== g.scene) r = r.parent;
       (GEO[r.name] ||= []).push({ geo: o.geometry, mat: o.material.name.replace(/[._]\d{3}$/, '') });
     });
-  });
+  };
 // 人：形と 服の 絵
 function person(n) {
   const hero = n === 'boy',
@@ -238,20 +276,27 @@ function person(n) {
   m.color.setScalar(1.22);
   m.emissive.setScalar(['giant', 'alien', 'orihime', 'hikoboshi', 'raibo'].includes(n) ? 0.34 : 0.16);
   m.emissiveMap = m.map;
-  return new GLTFLoader().loadAsync(`assets/people/${n}.glb`).then(g => {
-    g.scene.traverse(o => {
-      if (o.isMesh) o.material = m;
-    });
-    PEOPLE[n] = g.scene;
-  });
+  return [
+    get('people/' + n),
+    g => {
+      g.scene.traverse(o => {
+        if (o.isMesh) o.material = m;
+      });
+      PEOPLE[n] = g.scene;
+    }
+  ];
 }
 // あそびはじめてから 読む もの：虫の 立体（読みおわるまで 虫は 出ない）と、さいごの 襲来
 export const loadLate = () =>
   Promise.all(
-    [() => glb('mushi'), () => glb('models12'), () => person('raibo'), () => glb('models13')].map(f =>
-      f().catch(() => {
-        /* 読めなくても、ほかの ことは 遊べる */
-      })
+    [[get('mushi'), putModel], [get('models12'), putModel], person('raibo'), [get('models13'), putModel]].map(
+      ([load, use]) =>
+        load()
+          .catch(() => load('?r=2'))
+          .then(use)
+          .catch(() => {
+            /* 読めなくても、ほかの ことは 遊べる */
+          })
     )
   );
 export const hasModel = n => !!GEO[n];
@@ -421,7 +466,7 @@ export function loadAssets(progress) {
     'models10',
     'models11'
   ])
-    track(glb(f));
+    track(get(f), putModel);
   MAT.sign3 = L({ map: tex('sign3', { repeat: false }) });
   MAT.clean = L({ normalMap: TEX.plaster_n, ...N(0.35) });
   MAT.siding = L({ map: tex('siding'), normalMap: nrm('siding'), ...N(1) });
@@ -430,21 +475,23 @@ export function loadAssets(progress) {
   MAT.gravel2 = L({ map: TEX.gravel, normalMap: TEX.gravel_n });
   MAT.gravel2.color.setRGB(1.5, 1.42, 1.3);
   track(
-    fetch('assets/rooms.json')
-      .then(r => r.json())
-      .then(j => {
-        DATA.rooms = j;
-      })
+    q => fetch('assets/rooms.json' + q).then(r => r.json()),
+    j => {
+      DATA.rooms = j;
+    }
   );
   track(
-    fetch('assets/landform.json')
-      .then(r => r.json())
-      .then(j => {
-        DATA.land = j;
-      })
+    q => fetch('assets/landform.json' + q).then(r => r.json()),
+    j => {
+      DATA.land = j;
+    }
   );
-  for (const n of CAST) track(person(n));
-  return Promise.all(jobs);
+  for (const n of CAST) track(...person(n));
+  watch();
+  // このあとで 読む もの（loadLate）が 届いても、はじめの 画面の 文字は かえない
+  return Promise.all(jobs).then(() => {
+    onProgress = () => {};
+  });
 }
 export function model(name, parent) {
   // 1つだけ置く・動かす物
