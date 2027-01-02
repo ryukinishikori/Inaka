@@ -1136,7 +1136,7 @@ const village = {
           };
           for (const k in g.ROOMS) {
             const m = g.ROOMS[k];
-            if (k === 'obake' || k === 'cars') continue; // とちゅうで 止まる しかけ・車の 台の 上
+            if (k === 'cars') continue; // とちゅうで 止まる しかけ・車の 台の 上
             for (const n in m.d.spot) {
               const [x, z] = m.d.spot[n];
               if (!walk(m.in[0], m.in[1], (a, b) => Math.hypot(a - m.x - x, b - z) < 1.3, 40, 0)) bad.push(k + ' ' + n);
@@ -1504,6 +1504,74 @@ const kaiwa = {
     ]
   ]
 };
+const kimo = {
+  name: '肝だめし',
+  save: { ...KNOW, 'natsu-q': 0 },
+  tests: [
+    [
+      '夜の 林で、ふしぎな ことが 13しゅるい おきて、あとかたが のこらない。昼は おきない',
+      async w => {
+        const r = await w.ev(async () => {
+          const { kimo, WHAT } = await import('./js/kimo.js'),
+            { KIMO } = await import('./js/map.js'),
+            g = __game,
+            out = [];
+          g.time.set(11);
+          warp(KIMO.x - 4, KIMO.z, 1.5);
+          run(8);
+          const day = [kimo.on, kimo.cur];
+          g.time.set(20);
+          run(1);
+          // それぞれ 見える 所に 立って、ときどき うしろを むく（見て いない あいだに おきる ものが ある）
+          const AT = {
+              denwa: [-6, 1.5, 0.1],
+              buranko: [-3, -3.5, 2.6],
+              jizo: [-5.5, -1, 3.1],
+              nana: [-3, -1, 3.1],
+              kage: [-2, -0.5, 2.6],
+              ashioto: [-9, -1, 1.5],
+              ido: [-1, 1.5, 0.1]
+            },
+            miss = [];
+          for (const id of WHAT) {
+            const [x, z, f] = AT[id] || [-1.5, 0.5, 1.5],
+              n = kimo.seen;
+            g.time.set(20);
+            kimo.next();
+            warp(KIMO.x + x, KIMO.z + z, f);
+            run(0.1);
+            kimo.next(id);
+            for (let i = 0; i < 70 && kimo.cur === id; i++) {
+              g.cam.yaw = f + Math.PI + (i % 4 > 2 ? Math.PI : 0);
+              g.player.lock = id === 'ashioto';
+              g.player.auto = id === 'ashioto' && i < 3 ? 2.4 : 0;
+              run(0.8);
+            }
+            if (kimo.cur === id) out.push(id + ' おわらない');
+            if (kimo.seen === n) miss.push(id);
+          }
+          g.player.auto = 0;
+          // 林を 出たら、もとどおり
+          warp(KIMO.x - 60, KIMO.z, 1.5);
+          run(2);
+          return {
+            day,
+            out,
+            on: kimo.on,
+            miss,
+            n: WHAT.length,
+            dark: document.getElementById('dark').hidden
+          };
+        });
+        assert.deepEqual(r.day, [false, null]);
+        assert.deepEqual(r.out, []);
+        assert.equal(r.n, 13);
+        assert.deepEqual(r.miss, []);
+        assert.ok(!r.on && r.dark);
+      }
+    ]
+  ]
+};
 const ikimono = {
   name: '生きもの',
   save: { ...KNOW, 'natsu-q': 0 },
@@ -1584,6 +1652,7 @@ export const GROUPS = [
   buttons,
   kaiwa,
   ikimono,
+  kimo,
   ...events,
   touch,
   village,

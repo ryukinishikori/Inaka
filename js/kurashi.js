@@ -203,7 +203,7 @@ export const openAt = k => `${OPEN[k][0] < 9 ? 'あさ ' : ''}${OPEN[k][0]}時�
 let NODE = null;
 function graph() {
   NODE = [];
-  const R = ROADS.map(r => {
+  const R = ROADS.filter(r => !r.lone).map(r => {
     const L = r.line || r.pts,
       out = [];
     let acc = 99;

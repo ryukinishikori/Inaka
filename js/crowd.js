@@ -299,6 +299,7 @@ function lanes() {
     q: []
   }));
   ROADS.forEach((r, id) => {
+    if (r.lone) return;
     const main = r.kind === 'main',
       dirt = r.kind === 'dirt',
       o = main ? r.w / 2 + 1 : dirt ? 0.5 : r.w / 2 - 0.55,

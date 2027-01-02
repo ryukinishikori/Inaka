@@ -996,6 +996,8 @@ export const TRAIL = [
   [252, -209],
   [246, -206]
 ];
+// 肝だめしの 林（川ぞい・野球場の うら）。ほそい 道の 行きどまり
+export const KIMO = { x: 229, z: 50.5, r: 17, gate: [217.2, 47.6], ry: 1.2 };
 export const FALL = { z: -238, h: 10, w: 5.2 };
 ROADS.push(
   { name: '展望台への山道', pts: TRAIL, w: 2.5, kind: 'dirt' },
@@ -1009,6 +1011,19 @@ ROADS.push(
     ],
     w: 2.2,
     kind: 'dirt'
+  },
+  {
+    name: '肝だめしの 道',
+    pts: [
+      [208.5, 32],
+      [211, 39.5],
+      [214.5, 46],
+      [221, 49],
+      [231, 50.5]
+    ],
+    w: 1.9,
+    kind: 'dirt',
+    lone: 1 // 村の 人は 歩かない
   }
 );
 export const PADS = [

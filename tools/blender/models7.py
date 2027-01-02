@@ -1,4 +1,4 @@
-"""カオス：竜・スイカ軍団・星の牛と短冊・メガロドン・お化け屋敷・選挙 → assets/models7.glb、お化け屋敷の中の当たり判定 → assets/obake.json"""
+"""カオス：竜・スイカ軍団・星の牛と短冊・メガロドン・幽霊と市松人形・選挙 → assets/models7.glb"""
 import sys, os, json; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from models3 import *
 RD, GN, BKG, SEED = (.86, .13, .12), (.20, .50, .14), (.035, .14, .05), (.05, .035, .03)
@@ -101,57 +101,18 @@ def yokai():
     for s in (-1, 1): m.tube('cloth', [(s * .2, 0, 1.32), (s * .26, -.16, 1.12), (s * .17, -.38, 1.1)], [.075, .1, .12], 8, (.88, .91, .97)); m.tube('skin', [(s * .17, -.36, 1.12), (s * .16, -.48, 1.13), (s * .15, -.52, 1.02)], [.032, .03, .02], 6, PL); m.ball('vc', .03, s * .042, -.108, 1.615, 6, (.02, .0, .02), sz=.7)
     m.ball('vc', .026, 0, -.115, 1.54, 6, (.25, .02, .05), sz=1.5)
     for i in range(70): a = rr.uniform(.55, 2 * PI - .55); x, y = math.sin(a) * .1, -math.cos(a) * .1 - .01; L = rr.uniform(.5, .85); m.tube('vc', [(x * .3, y * .3, 1.735), (x * 1.12, y * 1.12, 1.62), (x * 1.5, y * 1.5 + .02, 1.3), (x * 1.5 + rr.uniform(-.05, .05), y * 1.45 + .04, 1.62 - L)], [.016, .022, .018, .004], 4, HK)
-    out.append(m); m = Model('karakasa'); m.lathe('cloth', [(.52, .55), (.36, .95), (.12, 1.42), (.02, 1.62)], 12, tint=(.62, .16, .13)); [m.tube('vc', [(math.sin(a) * .525, math.cos(a) * .525, .55), (math.sin(a) * .365, math.cos(a) * .365, .955), (0, 0, 1.63)], .01, 4, (.3, .2, .12)) for a in np.arange(12) * PI / 6]; m.ball('gloss', .15, 0, -.34, 1.02, 14, (.98, .97, .93), sy=.5); m.ball('vc', .07, 0, -.42, 1.02, 10, (.1, .05, .02), sy=.35); m.tube('vc', [(-.18, -.36, 1.2), (0, -.3, 1.26), (.18, -.36, 1.2)], .025, 5, HK)      # 一本足の かさ
-    m.poly('vc', [(-.17, -.46, .78), (.17, -.46, .78), (.11, -.5, .66), (-.11, -.5, .66)], None, (.25, .04, .05)); [m.poly('cloth', q, None, (.9, .25, .3)) for q in ([(-.06, -.49, .72), (.06, -.49, .72), (.07, -.62, .45), (-.07, -.62, .45)], [(-.07, -.62, .45), (.07, -.62, .45), (.03, -.6, .25), (-.03, -.6, .25)])]; m.tube('skin', [(0, 0, .8), (0, .02, .4), (0, 0, .1)], [.07, .075, .05], 8, (.78, .58, .44)); m.box('wood', .14, .28, .03, 0, -.04, .09, seg=9).box('wood', .12, .03, .08, 0, -.12, .04, seg=9).box('wood', .12, .03, .08, 0, .05, .04, seg=9); [m.tube('skin', [(s * .3, -.1, .95), (s * .62, -.22, .9), (s * .68, -.36, 1.1)], [.03, .03, .025], 6, (.78, .58, .44)) for s in (-1, 1)]; out.append(m)
-    m = Model('rokuro'); m.ball('skin', .13, 0, 0, 0, 14, (.88, .80, .76), sz=1.2); m.ball('vc', .15, 0, .05, .06, 12, HK, sz=1.05); m.ball('vc', .09, 0, .05, .24, 10, HK); m.tube('gloss', [(-.2, .05, .2), (.2, .05, .2)], .01, 5, (.9, .25, .2)); m.ball('gloss', .03, .2, .05, .2, 6, (.95, .6, .2)); [m.ball('vc', .022, s * .05, -.122, .02, 6, (.02, .01, .01), sz=.6) for s in (-1, 1)]; m.tube('vc', [(-.045, -.125, -.07), (0, -.135, -.085), (.045, -.125, -.07)], .012, 5, (.8, .08, .1)); [m.ball('vc', .02, s * .06, -.115, .07, 5, HK, sx=1.3, sz=.5) for s in (-1, 1)]; out.append(m)        # ろくろ首の 頭（首は ゲームで のばす）
-    m = Model('kyoro'); m.lathe('skinwet', [(.5, -.55), (.52, 0), (.5, .55)], 9, tint=(.95, .85, .80)); out.append(m)                                 # 首の ふし
+    out.append(m)
     m = Model('ichimatsu'); m.lathe('cloth', [(.13, 0), (.11, .16), (.085, .3), (.03, .36)], 10, tint=(.72, .12, .16), sy=.75); m.box('cloth', .2, .14, .06, 0, 0, .22, tint=(.9, .75, .3), seg=9); [m.box('cloth', .05, .09, .14, s * .11, -.02, .24, tint=(.72, .12, .16), seg=9) for s in (-1, 1)]; m.ball('gloss', .07, 0, 0, .42, 10, (.97, .93, .9), sz=1.1); m.ball('vc', .08, 0, .014, .44, 10, HK, sz=1.05); m.box('vc', .15, .05, .12, 0, .035, .4, tint=HK, seg=9); m.box('vc', .11, .03, .035, 0, -.052, .465, tint=HK, seg=9); [m.ball('gloss', .009, s * .025, -.068, .42, 5, (.05, .01, .01)) for s in (-1, 1)]; m.ball('vc', .007, 0, -.071, .39, 5, (.8, .1, .12)); out.append(m); return out
-def obakeya():
-    """お化け屋敷の外がわ（8×7m。入り口は -y）"""
-    m = Model('obakeya'); D1, D2 = (.34, .29, .27), (.24, .20, .19); rr = np.random.default_rng(11); h = 3.5
-    for x0, x1 in ((-4, -1.1), (1.1, 4)):
-        n = round((x1 - x0) / .29); [m.box('boards', .27, .08, h - rr.uniform(0, .18), x0 + (i + .5) * (x1 - x0) / n, -3.5 + rr.uniform(-.03, .03), h / 2, rz=rr.uniform(-.02, .02), ry=rr.uniform(-.014, .014), tint=tuple(np.array(D1) * rr.uniform(.7, 1.3)), seg=2) for i in range(n)]
-    for s in (-1, 1): [m.box('boards', .08, .3, h - rr.uniform(0, .2), s * 4, -3.35 + i * .29, h / 2, tint=tuple(np.array(D1) * rr.uniform(.7, 1.25)), seg=2, faces='xXZ') for i in range(24)]
-    m.box('boards', 8, .08, h, 0, 3.5, h / 2, tint=D1, seg=2); [m.box('wood', .2, .2, 3.7, x, -3.62, 1.85, tint=D2) for x in (-4, -1.15, 1.15, 4)]; m.box('wood', 8.4, .22, .24, 0, -3.62, 2.75, tint=D2); m.box('vc', 2.2, .05, 2.6, 0, -2.6, 1.3, tint=(.015, .01, .015), seg=9)
-    tiled_gable(m, 9.2, 8.6, 3.5, 1.9, mat='tin'); m.box('boards', 7.2, .1, 1.55, 0, -3.95, 3.75, rx=-.06, tint=(.16, .05, .05), seg=2); [m.box('wood', w, .14, t, x, -4.0, z, rx=-.06, tint=(.45, .34, .2), seg=3) for w, t, x, z in ((7.4, .1, 0, 4.53), (7.4, .1, 0, 2.98))]
-    for x in np.linspace(-1.0, 1.0, 9): L = rr.uniform(1.0, 1.9); m.poly('cloth', [(x - .12, -3.55, 2.65), (x + .12, -3.55, 2.65), (x + .1, -3.6 + rr.uniform(-.1, .1), 2.65 - L), (x - .09, -3.6, 2.65 - L + rr.uniform(0, .2))], None, tuple(np.array((.5, .07, .07)) * rr.uniform(.6, 1.2)))
-    for x in (-3.3, -2.2, 2.2, 3.3): m.lathe('glowbox', [(.12, 0), (.2, .07), (.24, .3), (.2, .52), (.12, .6)], 12, x, -4.05, 2.1, tint=(1, .32, .22)); [m.lathe('vc', [(.13, 0), (.13, .04), (0, .04)], 10, x, -4.05, z, tint=BK) for z in (2.07, 2.68)]
-    for x, y, z, a in ((-2.6, -3.57, 1.6, .2), (2.8, -3.57, 1.3, -.3), (2.3, -3.57, 1.9, .1)): m.box('vc', .16, .015, .42, x, y, z, ry=a, tint=(.9, .86, .74), seg=9).box('vc', .07, .02, .3, x, y - .004, z, ry=a, tint=(.7, .1, .08), seg=9)
-    [m.box('boards', 1.5, .05, .2, x, -3.6, z, ry=a, tint=(.4, .33, .28), seg=2) for x, z, a in ((-2.9, 2.2, .3), (-2.9, 2.25, -.35), (3.1, .8, .25))]; m.lathe('stone', [(.28, 0), (.2, .3), (.17, .9), (.3, 1.0), (.34, 1.15), (.1, 1.4), (0, 1.55)], 6, -1.9, -4.6, 0, tint=(.7, .74, .7)).lathe('stone', [(.28, 0), (.2, .3), (.17, .9), (.3, 1.0), (.34, 1.15), (.1, 1.4), (0, 1.55)], 6, 1.9, -4.6, 0, rx=.05, tint=(.7, .74, .7))
-    m.box('wood', 1.0, .7, .9, 3.0, -4.7, .45, tint=(.5, .36, .24)).box('vc', .9, .02, .5, 3.0, -5.06, .5, tint=(.93, .9, .8), seg=9); return [m]
-# ---------------- お化け屋敷の中（16×22m。入り口は手前 -y がわ の右、出口は奥の左） ----------------
-OB = dict(w=16, d=22, h=3.2, solid=[], spot={})
-def obakein():
-    m = Model('room_obake'); rr = np.random.default_rng(4); W_, D_, H = OB['w'], OB['d'], OB['h']; C1, C2 = (.20, .17, .17), (.13, .11, .12)
-    def wall(x0, y0, x1, y1, solid=True):
-        L = math.hypot(x1 - x0, y1 - y0); a = math.atan2(y1 - y0, x1 - x0); m.push((x0 + x1) / 2, (y0 + y1) / 2, 0, 0, 0, a); n = max(1, round(L / .5))
-        for i in range(n): x = -L / 2 + (i + .5) * L / n; t = tuple(np.array(C1) * rr.uniform(.7, 1.35)); m.box('boards', L / n - .01, .1, H, x, 0, H / 2, tint=t, seg=2, faces='yY')
-        m.box('wood', L, .16, .14, 0, 0, .07, tint=C2, seg=3).box('wood', L, .16, .12, 0, 0, 2.1, tint=C2, seg=3); m.pop()
-        if solid: OB['solid'].append([(x0 + x1) / 2, -(y0 + y1) / 2, abs(x1 - x0) + .2, abs(y1 - y0) + .2])
-    m.quad('boards', (-W_ / 2, -D_ / 2, 0), (W_ / 2, -D_ / 2, 0), (W_ / 2, D_ / 2, 0), (-W_ / 2, D_ / 2, 0), (.24, .19, .17), 1.4); m.quad('boards', (-W_ / 2, D_ / 2, H), (W_ / 2, D_ / 2, H), (W_ / 2, -D_ / 2, H), (-W_ / 2, -D_ / 2, H), (.05, .045, .05), 3)
-    w, d = W_ / 2, D_ / 2; [wall(*q, False) for q in ((-w, -d, w, -d), (w, -d, w, d), (w, d, -w, d), (-w, d, -w, -d))]
-    # 右手前から入り、つづら折り：①井戸の間 ②人形の間 ③しょうじの廊下 ④墓場 → 左奥の出口
-    wall(-w, -5.5, w - 3.2, -5.5); wall(-w + 3.2, 0, w, 0); wall(-w, 5.5, w - 3.2, 5.5); OB['door'] = [5.8, -D_ / 2]
-    S = OB['spot']; Y = lambda k, x, y: S.__setitem__(k, [x, -y]); Y('start', 5.8, -9.8); Y('ido', -4.6, -9.2); Y('ningyo', 0, -.9); Y('shoji', 0, 5.0); Y('haka', 2, 8.6); Y('exit', -6.6, 9.9)
-    m.lathe('stone', [(.95, 0), (1.0, .8), (.72, .82), (.7, .2), (0, .18)], 14, -4.6, -9.2, 0, tint=(.45, .5, .48)); OB['solid'].append([-4.6, 9.2, 2.0, 2.0]); [m.box('wood', .12, .12, 2.3, -4.6 + s * .95, -9.2, 1.15, tint=C2) for s in (-1, 1)]; m.box('wood', 2.2, .14, .14, -4.6, -9.2, 2.3, tint=C2); m.lathe('wood', [(.14, 0), (.18, .28), (.15, .27), (0, .05)], 10, -4.3, -9.2, 1.5, tint=(.5, .4, .3)); m.tube('straw', [(-4.3, -9.2, 1.78), (-4.5, -9.2, 2.25)], .015, 4)
-    for z, dd in ((.35, .9), (.75, .6), (1.15, .3)): m.box('boards', 9, dd, .07, .2, -.35 - dd / 2, z, tint=(.5, .07, .07), seg=2); m.box('vc', 9, .03, .34, .2, -.35 - dd + .02, z - .2, tint=(.36, .04, .05), seg=3)     # 人形の ひな段
-    OB['solid'].append([.2, .8, 9.1, 1.0]); S['dolls'] = [[-3.9 + i * .78, z + .035, .35 + q] for z, q in ((.35, .75), (.75, .45), (1.15, .15)) for i in range(11)]
-    for i in range(7):                                            # しょうじ（廊下の奥がわ）
-        x = -5.9 + i * 1.55; m.poly('shoji', [(x - .7, 5.38, .2), (x + .7, 5.38, .2), (x + .7, 5.38, 2.0), (x - .7, 5.38, 2.0)], None, (.62, .6, .55)); [m.box('wood', .05, .05, 1.9, x + a, 5.36, 1.1, tint=(.24, .17, .13), seg=3) for a in (-.72, 0, .72)]; [m.box('wood', 1.44, .04, .035, x, 5.36, z, tint=(.24, .17, .13), seg=3) for z in (.2, .65, 1.1, 1.55, 2.0)]
-    for i, (x, y) in enumerate([(-3.5, 6.6), (-1.6, 6.5), (.3, 6.7), (2.2, 6.5), (4.1, 6.7), (-2.6, 10.2), (-.6, 10.3), (1.5, 10.2), (3.5, 10.3)]): g = rr.uniform(.45, .7); t = (g, g, g * 1.04); a = rr.uniform(-.08, .08); m.box('stone', .8, .8, .2, x, y, .1, tint=t).box('stone', .56, .56, .24, x, y, .32, tint=t).box('stone', .34, .34, .85, x, y, .86, ry=a, rx=a, tint=t); OB['solid'].append([x, -y, .8, .8])
-    for x, y in ((7.3, -8), (1, -5.75), (-7.6, -2), (6, -.25), (7.6, 3), (-2, 5.25), (-7.6, 8), (4.5, 10.7)): m.lathe('glowbox', [(.07, 0), (.13, .05), (.16, .2), (.13, .35), (.07, .4)], 10, x, y, 2.2, tint=(1, .3, .2))
-    for _ in range(46): x, y = rr.uniform(-w, w), rr.uniform(-d, d); L = rr.uniform(.3, 1.0); m.poly('cloth', [(x - .1, y, H), (x + .1, y, H), (x + .05, y + .05, H - L), (x - .06, y, H - L * .8)], None, (.13, .12, .12))
-    m.poly('glow', [(-7.5, 10.9, 0), (-5.7, 10.9, 0), (-5.7, 10.9, 2.2), (-7.5, 10.9, 2.2)], None, [(.5, .7, .55)] * 2 + [(.85, 1, .85)] * 2); json.dump(OB, open(os.path.join(ROOT, 'assets', 'obake.json'), 'w'), separators=(',', ':'), default=float); return [m]
 def senkyo():
     """村長選挙：演説台・ポスターの掲示板・マイク"""
     out = []; m = Model('enzetsu'); [m.box('boards', .62, .42, .32, x, 0, .16 + z * .33, tint=(.95, .7, .4), seg=9).box('vc', .4, .01, .12, x, -.215, .17 + z * .33, tint=(.95, .5, .1), seg=9) for x, z in ((-.33, 0), (.33, 0), (0, 1))]; m.box('wood', 1.6, .9, .1, 0, .1, .7, tint=(.7, .55, .4)); out.append(m)
     m = Model('mic'); m.cyl('gloss', .17, .03, 0, 0, .015, 14, tint=(.1, .1, .11)).cyl('chrome', .012, 1.2, 0, 0, .6, 8, tint=(.8, .8, .82)); m.push(0, 0, 1.22, .6, 0, 0).cyl('gloss', .022, .16, 0, 0, .06, 8, tint=(.12, .12, .13)).ball('chrome', .038, 0, 0, .16, 10, (.5, .5, .52)).pop(); out.append(m)
     m = Model('keijiban'); [m.box('wood', .1, .1, 2.1, x, .05, 1.05, tint=(.8, .66, .5), seg=3) for x in (-1.6, 1.6)]; m.box('boards', 3.4, .06, 1.35, 0, 0, 1.4, tint=(.95, .85, .7), seg=2); [m.box('vc', .012, .01, 1.3, x, -.035, 1.4, tint=(.3, .3, .3), seg=9) for x in (-.85, 0, .85)]; m.box('vc', 3.3, .012, .012, 0, -.035, 1.4, tint=(.3, .3, .3), seg=9); out.append(m); return out
-G7 = dict(ryu=ryu, suika=suika, tanabata=tanabata, fish=fish, yokai=yokai, obakeya=obakeya, obakein=obakein, senkyo=senkyo)
+G7 = dict(ryu=ryu, suika=suika, tanabata=tanabata, fish=fish, yokai=yokai, senkyo=senkyo)
 NOAO7 = ('tama', 'hoshi', 'tanzaku', 'kasa_wing', 'suika', 'suikaface', 'bocy')
 if __name__ == '__main__':
     reset(); only = sys.argv[1:]; ms = [m for k, f in G7.items() if not only or k in only for m in f()]
-    for m in ms: m.finish(ao=0 if m.name in NOAO7 else .85, dist=3.0 if m.name in ('suikao', 'suikao_jaw', 'mega', 'ryu_head', 'room_obake', 'obakeya') else .8, ground=m.name in ('obakeya', 'keijiban', 'enzetsu'))
+    for m in ms: m.finish(ao=0 if m.name in NOAO7 else .85, dist=3.0 if m.name in ('suikao', 'suikao_jaw', 'mega', 'ryu_head') else .8, ground=m.name in ('keijiban', 'enzetsu'))
     if not only: export(os.path.join(ROOT, 'assets', 'models7.glb')); sys.exit()
     s = bpy.context.scene; sun(3.2, (.8, .25, .5), .05); s.world.node_tree.nodes['Background'].inputs[0].default_value = (.6, .7, .85, 1); ims = []
     for mt in bpy.data.materials:

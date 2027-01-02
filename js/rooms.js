@@ -10,7 +10,6 @@ import { sfx } from './audio.js';
 import { later } from './timer.js';
 const { home: HO, super: SU, conbini: CO, hall: HA, school: SC, gym: GY, station: ST, cars: CA } = PLACE,
   $ = id => document.getElementById(id);
-// obake = お化け屋敷。ドアからは 入れない（ミニゲームで 入る）
 // out: 外のドアの前 [x, z, 出たときの向き, 広さ]
 export const ROOMS = {
   home: { name: 'ぼくの実家', out: [HO.x + 1.2, HO.z + 5.6, 0, 1.9], enter: 'ただいま' },
@@ -20,8 +19,7 @@ export const ROOMS = {
   class: { name: '教室', out: [SC.x, SC.z + 8.3, 0, 2.6], enter: '校舎に はいる' },
   gym: { name: '体育館', out: [GY.x, GY.z + 16.8, 0, 2.8], enter: '体育館に はいる' },
   station: { name: '日向駅 待合室', out: [0, 0, N(), 2], enter: '駅舎に はいる' },
-  cars: { name: 'ヒナタモータース', out: [CA.x + 8, CA.z + 9, 0, 3], enter: '車屋に はいる' },
-  obake: { name: 'お化け屋敷', out: [9e5, 9e5, 0, 0], enter: '' }
+  cars: { name: 'ヒナタモータース', out: [CA.x + 8, CA.z + 9, 0, 3], enter: '車屋に はいる' }
 };
 function N() {
   return Math.PI;
@@ -40,7 +38,7 @@ export function buildRooms(scene) {
   const [px, pz] = props.platform.L(-9.5, 1.4);
   ROOMS.station.side = [px, pz, PLACE_RY()];
   Object.entries(ROOMS).forEach(([k, r], i) => {
-    const d = (r.d = k === 'obake' ? DATA.obake : DATA.rooms[k]);
+    const d = (r.d = DATA.rooms[k]);
     r.x = X0 + i * STEP;
     r.g = model('room_' + k, scene);
     r.g.position.set(r.x, 0, 0);

@@ -388,7 +388,8 @@ export function loadAssets(progress) {
     'models7',
     'models8',
     'models9',
-    'models10'
+    'models10',
+    'models11'
   ])
     track(glb(f));
   MAT.sign3 = L({ map: tex('sign3', { repeat: false }) });
@@ -403,13 +404,6 @@ export function loadAssets(progress) {
       .then(r => r.json())
       .then(j => {
         DATA.rooms = j;
-      })
-  );
-  track(
-    fetch('assets/obake.json')
-      .then(r => r.json())
-      .then(j => {
-        DATA.obake = j;
       })
   );
   track(

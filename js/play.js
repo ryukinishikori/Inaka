@@ -5,7 +5,7 @@ import { player, cam, jump, dodge as roll, warpTo, goHome, DRIVE } from './playe
 import { time, weather } from './daynight.js';
 import { props } from './world.js';
 import { PLACE, heightAt } from './terrain.js';
-import { surfaceAt } from './physics.js';
+import { surfaceAt, addCircle } from './physics.js';
 import { BUGS, initBugs, updateBugs, netHit, nearestBug, drawMarks, bugsLive, RARE } from './bugs.js';
 import { initFx, updateFx, spark, splash, puff } from './fx.js';
 import { sfx, jingle, setCarSource } from './audio.js';
@@ -48,7 +48,8 @@ import { button, ICON } from './ui.js';
 import { wheel, resetInput } from './input.js';
 import { ORDER, KIND } from './kinds.js';
 import { initChaos, updateChaos, resetChaos, bowSpots, weatherShow, wake as awake, onNiji, niji } from './chaos.js';
-import { initGhost, updateGhost, redSpot, night as ghostNight, obakeDoor } from './ghost.js';
+import { initGhost, updateGhost, redSpot, night as ghostNight } from './ghost.js';
+import { initKimo, updateKimo, kimoSpots, kimo } from './kimo.js';
 import { voteAt } from './vote.js';
 import { digSpots, treasures } from './mind.js';
 import {
@@ -103,6 +104,7 @@ export const FUN = {
   stars: '展望台で 星を 見た',
   horror: '赤い ホタルに ついて いった',
   furi: '夜道で ふりかえった',
+  kimodame: '川ぞいの 林で 肝だめしを した',
   niji: '虹の 上を 歩いた',
   chest: '虹の ふもとの 宝箱を あけた',
   exp: 'かき氷で 能力が 開花した',
@@ -774,6 +776,7 @@ function spots() {
   void sz;
   SPOTS = [
     redSpot,
+    ...kimoSpots,
     /* 学校 */ G('run50', GR.x - 27, GR.z + 8, 2.6),
     G('pk', props.goalE - 12, GR.z, 2.6),
     G('daruma', SC.x + 16, SC.z - 8.6, 2.4),
@@ -964,7 +967,6 @@ function spots() {
     { ...G('fish', 0, 0), hide: 1, ok: p => room.key === null && shore(p, performance.now() / 1000) !== null },
     /* へんな できごと */ G('kaki', 23, -17, 1.35),
     G('suikawari', -118, -88, 2.6),
-    G('obake', ...obakeDoor, 2.6),
     G('senkyo', ...voteAt, 2.6),
     ...citySpots((x, z, r) => at(x, z, r)),
     ...heistSpots((x, z, r) => at(x, z, r)),
@@ -1072,7 +1074,7 @@ function wish() {
     ])
   );
 }
-import { BRIDGE, W } from './map.js';
+import { BRIDGE, W, KIMO } from './map.js';
 const divePt = () => {
     const c = Math.cos(BRIDGE.ry),
       s = Math.sin(BRIDGE.ry);
@@ -1187,6 +1189,7 @@ const DOOR = {
     chest: () => (niji.on ? [109, 171.5] : null),
     horror: () => [-41.9, 77.3],
     furi: () => [-41.9, 77.3],
+    kimodame: () => KIMO.gate,
     wish: () => props.wish,
     fall: () => fallSeat().slice(0, 2)
   };
@@ -1417,6 +1420,7 @@ export function initPlay(s, camera) {
   initStart(X);
   initChaos(s, camera, X);
   initGhost(s, camera, X);
+  initKimo(s, camera, { ...X, circle: addCircle });
   hook.mega = () =>
     log.fish.mega ? 0.03 : Math.min(0.5, 0.03 + 0.035 * Object.values(log.fish).reduce((a, q) => a + q[0], 0));
   initMap(s, {
@@ -1738,6 +1742,7 @@ export function updatePlay(dt, now, camera, h, active) {
   updateHeist(dt, now, !mode && !menuOn && !fading() && faintT <= 0);
   updateItazura(dt, now, !mode && !on && !menuOn && !fading() && faintT <= 0);
   updateGhost(dt, now, !mode && !menuOn && busy <= 0 && !fading() && faintT <= 0);
+  updateKimo(dt, now, !mode && !menuOn && busy <= 0 && !fading() && faintT <= 0);
   updateChaos(dt, now, !mode && !menuOn && busy <= 0 && !fading() && faintT <= 0);
   updateBugs(dt, p, player.speed, () => {});
   mode?.update?.(dt, now);

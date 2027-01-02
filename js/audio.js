@@ -6,7 +6,8 @@ import { initMusic, updateMusic, bgm, prepBgm } from './music.js';
 import { onOpt } from './options.js';
 import { later } from './timer.js';
 
-export const tension = { v: 0 }; // 襲来のときの張りつめた空気
+export const tension = { v: 0 }, // 襲来のときの張りつめた空気
+  still = { v: 0 }; // 肝だめしの 林：虫も 鳥も だまる
 export { bgm, prepBgm };
 let ctx,
   main,
@@ -743,6 +744,44 @@ const SFX = {
     const o = tone('sawtooth', 260, now(), 0.3, 0.018, master, 0.08);
     o.frequency.linearRampToValueAtTime(330, now() + 0.3);
   },
+  /* 肝だめしの 林 */
+  denwa: (k = 1) => {
+    // 黒電話の ベル：リーン、リーン
+    for (const s of [0, 1.05])
+      for (let i = 0; i < 15; i++)
+        for (const f of [1180, 1490]) tone('sine', f, now() + s + i * 0.05, 0.16, 0.045 * k, out(0.35), 0.002);
+  },
+  kishimi: (k = 1) => {
+    const o = tone('sawtooth', 340, now(), 0.5, 0.02 * k, out(0.5), 0.1);
+    o.frequency.linearRampToValueAtTime(420, now() + 0.22);
+    o.frequency.linearRampToValueAtTime(300, now() + 0.5);
+  },
+  warai: () => {
+    // とおくで こどもが くすくす
+    const d = out(0.6, Math.random() < 0.5 ? -0.8 : 0.8);
+    for (let i = 0; i < 6; i++) {
+      const t = now() + i * 0.15 + (i > 2 ? 0.16 : 0),
+        o = tone('triangle', 980 - i * 34, t, 0.1, 0.05, d, 0.01);
+      o.frequency.linearRampToValueAtTime(790 - i * 30, t + 0.1);
+      hiss('bandpass', 2600, 3, 0.05, 0.07, null, i * 0.15 + (i > 2 ? 0.16 : 0));
+    }
+  },
+  mari: () => {
+    for (const [t, v] of [
+      [0, 0.5],
+      [0.34, 0.36],
+      [0.6, 0.24],
+      [0.8, 0.15]
+    ])
+      tone('sine', 150, now() + t, 0.1, v, master, 0.002).frequency.linearRampToValueAtTime(95, now() + t + 0.1);
+  },
+  petari: () => {
+    hiss('lowpass', 700, 1.2, 0.5, 0.06, 240);
+    hiss('bandpass', 2100, 2, 0.08, 0.05);
+  },
+  kinzoku: () => {
+    for (const f of [212, 447, 633]) tone('sine', f, now(), 2.6, 0.05, out(0.5), 0.01);
+  },
   bikebell: () => {
     for (let i = 0; i < 6; i++) tone('sine', i % 2 ? 2350 : 2790, now() + i * 0.055, 0.3, 0.07, master);
   },
@@ -1136,7 +1175,7 @@ export function updateAudio(dt, p) {
     setBed(beds.river, river * river * 0.26);
     setBed(beds.river2, river * river * 0.07 + fall * fall * 0.1);
     setBed(beds.wind, 0.07 + 0.04 * Math.sin(clock * 0.3));
-    setBed(beds.dread, tension.v * 1.1);
+    setBed(beds.dread, tension.v * 1.1 + still.v * 0.16);
     setBed(beds.dread2, tension.v * 0.35);
     setBed(beds.leaf, inn ? 0 : 0.012 + 0.02 * clamp(wood) * (0.5 + 0.5 * Math.sin(clock * 0.17)));
     send.gain.setTargetAtTime(inn ? 0.05 : 0.16, ctx.currentTime, 0.3);
@@ -1145,12 +1184,12 @@ export function updateAudio(dt, p) {
       beds.cicada,
       (1 - tension.v) * dry * time.noon * woods * 0.17 * semi.bed * Math.max(0, Math.sin(clock * 0.11) + 0.25)
     );
-    setBed(beds.cricket, (1 - tension.v) * time.night * 0.22 * (0.55 + 0.45 * Math.sin(clock * 2.1)));
-    setBed(beds.suzu, (1 - tension.v) * time.night * 0.2 * Math.max(0, Math.sin(clock * 0.9)) ** 2);
+    setBed(beds.cricket, (1 - tension.v) * (1 - still.v) * time.night * 0.22 * (0.55 + 0.45 * Math.sin(clock * 2.1)));
+    setBed(beds.suzu, (1 - tension.v) * (1 - still.v) * time.night * 0.2 * Math.max(0, Math.sin(clock * 0.9)) ** 2);
     for (const c of calls) place(c, p);
   }
   updateMusic(dt);
-  if (tension.v > 0.3) return;
+  if (tension.v > 0.3 || still.v > 0.4) return;
   const h = time.hour;
   if (dry > 0.5 && time.noon > 0.4 && due('min', 4 * semi.gap, 12 * semi.gap))
     call('min', p, 0.5 * (0.55 + 0.45 * wood));

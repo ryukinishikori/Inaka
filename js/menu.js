@@ -16,7 +16,9 @@ import { ITEMS, MAX, bag, saveBag, give } from './bag.js';
 import { BUGS, summon } from './bugs.js';
 import { FISH, hook } from './asobi.js';
 import { showBow, awaken, weatherShow } from './chaos.js';
-import { startHorror, obakeDoor } from './ghost.js';
+import { startHorror } from './ghost.js';
+import { kimo } from './kimo.js';
+import { KIMO } from './map.js';
 import { voteAt } from './vote.js';
 import { caught, register, size } from './zukan.js';
 import { toast } from './memories.js';
@@ -438,7 +440,14 @@ function dev(root) {
         }
       ],
       ['能力 開花', () => awaken()],
-      ['お化け屋敷へ', () => warp(...obakeDoor, -Math.PI / 2)],
+      [
+        '肝だめしの 林へ（夜に なる）',
+        () => {
+          time.set(20);
+          warp(...KIMO.gate, KIMO.ry);
+        }
+      ],
+      ['つぎの 心霊現象', () => kimo.next()],
       ['かき氷へ', () => warp(23.4, -16.3, Math.PI)],
       ['スイカ割りへ', () => warp(-118, -86, Math.PI)],
       ['村長選挙へ', () => warp(voteAt[0], voteAt[1] + 1.5, Math.PI)],

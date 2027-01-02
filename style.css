@@ -3775,6 +3775,32 @@ svg {
 #lids.on i {
   transform: none;
 }
+#tegata svg {
+  position: absolute;
+  width: 15vmin;
+  fill: #cfe0ea5c;
+  filter: blur(1.1px);
+  animation: petari 0.16s ease-out both;
+}
+#tegata {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+#tegata.out svg {
+  opacity: 0;
+  transition: opacity 1.6s;
+}
+@keyframes petari {
+  from {
+    opacity: 0;
+    scale: 1.25;
+  }
+}
+#clock.noroi {
+  color: #ff5a4a;
+}
 #whis {
   position: absolute;
   left: 0;

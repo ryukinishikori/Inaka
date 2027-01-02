@@ -1,7 +1,7 @@
 // 左上の 小さな地図と、ひらくと 画面いっぱいの 地図（ピンを たてられる）
 import * as THREE from './three.js';
 import { player, cam } from './player.js';
-import { PLACE, HILL, FALL, POND } from './map.js';
+import { PLACE, HILL, FALL, POND, KIMO } from './map.js';
 import { surfaceAt } from './physics.js';
 import { view, point, onLayout } from './view.js';
 import { LS } from './store.js';
@@ -51,7 +51,8 @@ const P = PLACE,
     ['展望台', HILL.dx, HILL.dz, 1],
     ['日向の滝', 176, FALL.z, 1],
     ['赤い橋', 180, -89, 1],
-    ['南の 田んぼ', -14, 176, 1]
+    ['南の 田んぼ', -14, 176, 1],
+    ['あやしい 林', KIMO.x, KIMO.z]
   ];
 export const places = NAME;
 let pins = LS.get('natsu-pins', [])

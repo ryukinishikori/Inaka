@@ -18,6 +18,7 @@ import { surfaceAt, blocked } from './physics.js';
 import * as audio from './audio.js';
 import { buildMemories, updateMemories, SPOTS, setOnFound } from './memories.js';
 import * as play from './play.js';
+import { kimo } from './kimo.js';
 import { bugsLive } from './bugs.js';
 import * as events from './events.js';
 import { npcs, who } from './villagers.js';
@@ -454,6 +455,10 @@ function tune() {
       audio.prepBgm('battle', { kind: e.kind });
     } else if (['finish', 'lost'].includes(e.phase)) audio.bgm('');
     else if (e.phase !== 'after') audio.bgm('battle', { kind: e.kind, boss: e.crisis });
+    return;
+  }
+  if (kimo.on) {
+    audio.bgm(''); // 肝だめしの 林は、音楽も 虫の 声も ない
     return;
   }
   const t = play.tune();

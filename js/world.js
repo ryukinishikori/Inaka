@@ -44,7 +44,7 @@ import {
   FALL,
   trail
 } from './terrain.js';
-import { W, ROADS, FIELDS, HOUSES, CROSS, BRIDGE } from './map.js';
+import { W, ROADS, FIELDS, HOUSES, CROSS, BRIDGE, KIMO } from './map.js';
 import { addBox, addCircle, addPlatform, addRoad } from './physics.js';
 import { feedFloor, feedShape, solidify } from './solid.js';
 const N = Math.PI,
@@ -1595,6 +1595,7 @@ function town() {
   props.jizo = [GV.x + 11.5, GV.z + 3];
   keepOut.push([GV.x, GV.z, 15]);
   shrine();
+  kimoba();
   place('hideout', -214, -150, 0.6);
   addCircle(-215, -151.3, 0.9);
   addCircle(-213.2, -151.8, 0.8);
@@ -2138,6 +2139,47 @@ function free(x, z, r = 0) {
     !keepOut.some(([a, b, q]) => Math.hypot(x - a, z - b) < q + r)
   );
 }
+// 肝だめしの 林：くずれた 空き家・電話ボックス・井戸・枯れ木・墓（動く ものは kimo.js）
+function kimoba() {
+  const { x, z } = KIMO,
+    [gx, gz] = KIMO.gate,
+    low = (a, b, r) => Math.min(...[-1, 1].flatMap(i => [-1, 1].map(j => H(a + i * r, b + j * r))));
+  place('haimon', gx, gz, KIMO.ry, low(gx, gz, 1) + 0.02);
+  for (const s of [-1, 1]) addCircle(gx + Math.cos(KIMO.ry) * 1.7 * s, gz - Math.sin(KIMO.ry) * 1.7 * s, 0.25);
+  place('haioku', x + 9.5, z + 0.3, -Math.PI / 2, low(x + 9.5, z + 0.3, 3.4) + 0.05);
+  addBox(x + 9.5, z + 0.3, 6.2, 8.6, 5);
+  addBox(x + 5.95, z - 1.2, 1.05, 5, 0.62);
+  place('denwa', x - 6.3, z + 4.3, Math.PI);
+  addBox(x - 6.3, z + 4.3, 1.25, 1.25, 3);
+  place('ido', x - 0.6, z + 7.4, 0.4);
+  addCircle(x - 0.6, z + 7.4, 1.15, 1.2);
+  place('kareki', x - 1.5, z - 8.6, -0.25);
+  addCircle(x - 1.5, z - 8.6, 0.5);
+  place('sotoba', x + 5.4, z + 8.9, -2.5);
+  addBox(x + 5.4, z + 8.9, 3.4, 1.2, 1.5, -99, 99, -2.5);
+}
+// 林の まん中は あけて、まわりを 杉で かこむ
+const inKimo = (x, z, r = 0) =>
+    Math.hypot(x - KIMO.x, z - KIMO.z) < 11.5 + r || Math.hypot(x - KIMO.x - 9.5, z - KIMO.z) < 7 + r,
+  KIMO_TREES = [
+    [-15, -7.5],
+    [-11, -12],
+    [-6.5, -14.5],
+    [-1.5, -16],
+    [4, -14.5],
+    [8.5, -12],
+    [13.5, -9],
+    [16.2, -4.5],
+    [16, 2],
+    [15.2, 7.5],
+    [11.5, 11.5],
+    [6.5, 14.5],
+    [0.5, 15.5],
+    [-5, 14],
+    [-9.5, 10.8],
+    [-14.5, 9],
+    [-16.5, 3]
+  ];
 function nature() {
   const T = [],
     bam = [],
@@ -2158,7 +2200,8 @@ function nature() {
     [CH.x, CH.z, 13],
     [props.tractor[0], props.tractor[1], 4]
   );
-  const add = (x, z, type, s) => {
+  const add = (x, z, type, s, k) => {
+      if (!k && inKimo(x, z, 2.5)) return void rnd(6.28);
       if (clearView(x, z, (type < 2 ? 15 : 9) * s)) return;
       const t = { x, z, y: H(x, z) - 0.15, s, ry: rnd(6.28), type };
       T.push(t);
@@ -2216,6 +2259,7 @@ function nature() {
       continue;
     add(x, z, noise(x * 1.7, z * 1.7) > -0.1 ? (rnd() < 0.5 ? 0 : 1) : rnd() < 0.5 ? 2 : 3, rnd(0.8, 1.35));
   }
+  KIMO_TREES.forEach(([x, z], i) => add(KIMO.x + x, KIMO.z + z, i % 5 === 3 ? 2 : i % 2, 0.78 + (i % 4) * 0.08, 1));
   for (const [px, py, n, r] of [
     [300, 30, 12, 9],
     [40, 250, 10, 9],
@@ -2236,7 +2280,10 @@ function nature() {
   for (let i = 0; i < 900; i++) {
     const x = rnd(-250, 250),
       z = rnd(-250, 250);
-    if (free(x, z, 1) && (wild(x, z) > -14 || rnd() < 0.22)) bush.push({ x, z, ry: rnd(6), s: rnd(0.6, 1.4) });
+    if (free(x, z, 1) && (wild(x, z) > -14 || rnd() < 0.22)) {
+      const b = { x, z, ry: rnd(6), s: rnd(0.6, 1.4) };
+      if (!inKimo(x, z)) bush.push(b);
+    }
   }
   instanced('shrub', bush.concat(shrubs.filter((s, i) => i % 3)), 90);
   instanced(
