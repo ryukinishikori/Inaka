@@ -144,7 +144,7 @@ export function talkMode(n) {
     }
     // むかい合う 場所：すわって いる 人には 正面、立って いる 人には いまの 向きから
     const q = n.pos,
-      R = n.seat > 0 || fixed ? 1.5 : 1.35,
+      R = n.R || (n.seat > 0 || fixed ? 1.5 : 1.35),
       a0 = Math.atan2(p.x - q.x, p.z - q.z),
       list = n.seat > 0 ? [n.face, a0] : [a0, a0 + 0.6, a0 - 0.6];
     for (const a of list) {
@@ -154,8 +154,21 @@ export function talkMode(n) {
       break;
     }
     n.look?.(p.x, p.z);
+    cam.big = n.own ? n.tall : 0;
     talkCam(q, 1e9);
     cam.side = Math.sin(cam.yaw - Math.atan2(q.x - p.x, q.z - p.z) - Math.PI) < 0 ? -1 : 1;
+    // 大きな 相手：家に じゃまされない がわから 見る
+    if (cam.big > 2.2) {
+      const D = cam.big * 1.3 + 0.5,
+        free = s => {
+          const a = Math.atan2(q.x - p.x, q.z - p.z) + Math.PI + s * 0.92;
+          let r = 1;
+          while (r < D && !blocked((p.x + q.x) / 2 + Math.sin(a) * r, p.y + 2, (p.z + q.z) / 2 + Math.cos(a) * r))
+            r += 0.5;
+          return r;
+        };
+      if (free(-cam.side) > free(cam.side) + 0.6) cam.side = -cam.side;
+    }
     begin();
   }
   function exit() {
@@ -200,12 +213,13 @@ export function talkMode(n) {
       A.gauge(tap.n / tap.N);
       if (tap.t <= 0) endTap(false);
     }
-    if (Math.hypot(q.x - p.x, q.z - p.z) > 5) bye();
+    if (Math.hypot(q.x - p.x, q.z - p.z) > 5 + (n.R || 0)) bye();
   }
 
   /* ---- 話の すじ ---- */
   function begin() {
     if (n.ika > 0) return angry();
+    if (n.own) return line(n.own(), menu);
     if (awake.t > 0) return line(mindLine(), bye);
     const o = odd(n);
     if (o) return line(o, bye);
@@ -262,17 +276,18 @@ export function talkMode(n) {
   // ひととおり 話した あと：頼まれたり、もっと 話したり
   function menu() {
     extra++;
-    const wish = !n.wish || n.wish !== life.day;
+    const wish = !n.own && (!n.wish || n.wish !== life.day);
     if (extra === 1 && wish && Math.random() < (folk ? 0.5 : 0.35)) {
       n.wish = life.day;
       return favor(small(n));
     }
     const b = A.best(),
       L = [
-        ['もっと 話す', () => line(folk ? folkLine(n) : n.linesNow()[0], extra > 2 ? bye : menu)],
+        ['もっと 話す', () => line(n.own ? n.own() : folk ? folkLine(n) : n.linesNow()[0], extra > 2 ? bye : menu)],
         ['ばいばい', () => A.end(pick(['またね！', 'きを つけてな。', 'じゃあね。']))]
       ];
-    if (b && n.boast !== b.name)
+    if (n.deal) L.splice(0, 0, [n.deal.l, () => line(n.deal.f(), menu)]);
+    if (b && !n.own && n.boast !== b.name)
       L.splice(1, 0, [
         'じまんする',
         () => {

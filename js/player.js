@@ -408,7 +408,14 @@ export function updatePlayer(dt, camera, active) {
   if (cam.talk) {
     // はなして いる あいだは、ぼくの 肩ごしに 相手の 顔が 見える ところへ
     const q = cam.talk;
-    if ((cam.talkT -= dt) < 0 || amount > 0.1 || C || F || Math.hypot(q.x - p.x, q.z - p.z) > 4.5) cam.talk = null;
+    if (
+      (cam.talkT -= dt) < 0 ||
+      amount > 0.1 ||
+      C ||
+      F ||
+      Math.hypot(q.x - p.x, q.z - p.z) > 4.5 + (cam.big || 0) * 0.4
+    )
+      cam.talk = null;
     else {
       // ふたりが むかい合って いるのが 横から 見える ところ
       cam.yaw +=
@@ -419,16 +426,17 @@ export function updatePlayer(dt, camera, active) {
   target.set(p.x, p.y + (C ? 1.3 + C.D.len * 0.12 : player.fight ? 1.5 : 1.25), p.z);
   cam.mid = damp(cam.mid || 0, cam.talk ? 0.5 : 0, 5, dt);
   if (cam.talk) cam.midAt = cam.talk;
-  if (cam.mid > 0.01 && cam.midAt && Math.hypot(cam.midAt.x - p.x, cam.midAt.z - p.z) < 6) {
+  if (cam.mid > 0.01 && cam.midAt && Math.hypot(cam.midAt.x - p.x, cam.midAt.z - p.z) < 6 + (cam.big || 0) * 0.4) {
     target.x += (cam.midAt.x - p.x) * cam.mid;
     target.z += (cam.midAt.z - p.z) * cam.mid;
+    if (cam.big > 2.2) target.y += (cam.big * 0.52 - 1.2) * cam.mid * 2; // 大きな 相手は、顔まで 入る ように ひく
   }
   const cp = Math.cos(cam.pitch),
     dx = Math.sin(cam.yaw) * cp,
     dy = Math.sin(cam.pitch),
     dz = Math.cos(cam.yaw) * cp,
     D = cam.talk
-      ? 2.9
+      ? Math.max(2.9, (cam.big || 0) * 1.3 + 0.5)
       : C
         ? 4.4 + C.D.len * 0.8 + Math.abs(C.v) * 0.05
         : inn

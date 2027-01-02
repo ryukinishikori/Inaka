@@ -48,6 +48,7 @@ import { button, ICON } from './ui.js';
 import { wheel, resetInput } from './input.js';
 import { ORDER, KIND } from './kinds.js';
 import { initChaos, updateChaos, resetChaos, bowSpots, weatherShow, wake as awake, onNiji, niji } from './chaos.js';
+import { initSumu, updateSumu, nearestSumu } from './sumu.js';
 import { initGhost, updateGhost, redSpot, night as ghostNight } from './ghost.js';
 import { initKimo, updateKimo, kimoSpots, kimo } from './kimo.js';
 import { voteAt } from './vote.js';
@@ -1398,6 +1399,7 @@ export function initPlay(s, camera) {
     goal: setGoal,
     free: () => !mode && !menuOn && !player.lock
   });
+  initSumu(s, log.fun);
   initItazura(s, { toast, fun, later, hurt, buzz, got: gotHito, end: () => mode?.talk && setMode(null) });
   initHanasu({
     mode: () => mode,
@@ -1764,6 +1766,7 @@ export function updatePlay(dt, now, camera, h, active) {
   }
   updateCity(dt, now, camera, !mode && !menuOn && !on && busy <= 0 && !fading() && !winOpen());
   updateHeist(dt, now, !mode && !menuOn && !fading() && faintT <= 0);
+  updateSumu(dt, $('app').classList.contains('film'));
   updateItazura(dt, now, !mode && !on && !menuOn && !fading() && faintT <= 0);
   updateGhost(dt, now, !mode && !menuOn && busy <= 0 && !fading() && faintT <= 0);
   updateKimo(dt, now, !mode && !menuOn && busy <= 0 && !fading() && faintT <= 0);
@@ -1836,7 +1839,7 @@ export function updatePlay(dt, now, camera, h, active) {
     if (n && wants(n)) npc = n;
   }
   // 名まえの ない 人とも 話せる
-  if (!npc && idle && !on && !cur && !door && !(busy > 0)) npc = nearestFolk(p, 1.9);
+  if (!npc && idle && !on && !cur && !door && !(busy > 0)) npc = nearestSumu(p) || nearestFolk(p, 1.9);
   if (door && !cur && room.key === null && !evb && p.x < 900) {
     const o = ROOMS[door].out,
       d = Math.hypot(p.x - o[0], p.z - o[1]);

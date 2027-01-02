@@ -52,6 +52,11 @@ export const life = {
         }
       : null, // とどけものの 頼みごと（その日 かぎり）
   warui: num(s.warui, 0, 0, 9999), // いたずらを した 回数（おかあさんの 耳に 入る）
+  sumu: Object.fromEntries(
+    Object.entries(s.sumu && typeof s.sumu === 'object' && !Array.isArray(s.sumu) ? s.sumu : {}).filter(
+      ([k, v]) => /^[a-z]{2,10}$/.test(k) && Number.isFinite(v)
+    )
+  ), // 負けて 町に 住みついた 相手（負けた 日）
   futtobi: num(s.futtobi, 0, 0, 99999), // 村人を ふっとばした 回数（通知表に のる）
   aku: Object.fromEntries(
     Object.entries(s.aku && typeof s.aku === 'object' && !Array.isArray(s.aku) ? s.aku : {}).filter(

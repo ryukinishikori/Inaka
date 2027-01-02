@@ -2238,6 +2238,7 @@ function finish() {
       ) * 10,
     r = ev.vill > 75 && !st.ko ? 'S' : ev.vill > 50 ? 'A' : ev.vill > 25 ? 'B' : 'C';
   life.wins++;
+  if (ev.kind !== 'raibo') life.sumu[ev.kind] ??= life.day; // つぎの 日から 町で くらす
   winDay();
   earn(Math.max(200, yen));
   sfx('yen');
