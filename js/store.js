@@ -73,9 +73,22 @@ export const saveLife = () => {
     LS.set('natsu-life', life);
   }, 400);
 };
-addEventListener('pagehide', () => {
-  if (dirty) LS.set('natsu-life', life);
-}); // 閉じる ときは すぐ 保存
+export const flushLife = () => LS.set('natsu-life', life); // 閉じる ときは すぐ 保存
+/* つづきから：前に とじた ときの 時刻・場所。ほかの ところも along で いっしょに しまえる */
+const old = LS.get('natsu-now', {}),
+  box = [];
+export const last =
+  ['sec', 'x', 'z', 'day'].every(k => Number.isFinite(old[k])) &&
+  old.day === life.day &&
+  old.sec >= 0 &&
+  old.sec < DAYSEC
+    ? old
+    : null;
+export const along = (name, get, set) => {
+  box.push([name, get]);
+  if (last?.[name] !== undefined) set(last[name]);
+};
+export const putNow = o => LS.set('natsu-now', { ...Object.fromEntries(box.map(([n, get]) => [n, get()])), ...o });
 export const earn = n => {
   life.yen = Math.max(0, life.yen + Math.round(n));
   saveLife();

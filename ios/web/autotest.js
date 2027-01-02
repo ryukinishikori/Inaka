@@ -27,8 +27,15 @@
         return String(e);
       }
     };
-  if (A.restored || A.restore) {
-    log(`RESTORE restored=${!!A.restored} yen=${g.life.yen}`);
+  if (A.restored || A.restore || A.again) {
+    // とじて、もう一度 ひらいた：お金・日・時刻・場所が つづきに なって いるか
+    const was = $('msg').textContent;
+    $('title').click();
+    await wait(1500);
+    const p = g.player.pos;
+    log(
+      `${A.restore ? 'RESTORE' : 'AGAIN'} restored=${A.restored || false} yen=${g.life.yen} day=${g.life.day} sec=${Math.round(g.time.sec)} at=${Math.round(p.x)},${Math.round(p.z)} msg=${was}`
+    );
     log('DONE');
     return;
   }
@@ -94,9 +101,14 @@
   log('RAID ' + g.events.start('giant'));
   await wait(9000);
   await shot('raid');
+  g.events.dev('stop');
+  await wait(1500);
   g.life.yen = 4321;
+  g.life.day = 3;
+  g.time.set(14);
+  g.player.pos.set(-12, g.S(-12, 27), 27);
   saveLife();
-  await wait(5000);
+  await wait(6000);
   log(`LAST tex=${g.renderer.info.memory.textures} lost=${gl.isContextLost()} yen=${g.life.yen}`);
   log('DONE');
 })().catch(e => {

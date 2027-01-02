@@ -197,6 +197,18 @@ export const cancelMode = () => {
         ? undefined
         : (mode.def.bgm ?? (mode.def.notes ? '' : 'asobi'))
       : undefined);
+// おちついて 立って いる（つづきを おぼえて よい）
+export const calm = () =>
+  !mode &&
+  !events.busy() &&
+  !player.lock &&
+  !player.air &&
+  !player.car &&
+  !player.bike &&
+  faintT <= 0 &&
+  busy <= 0 &&
+  !fading() &&
+  !['water', 'paddy'].includes(player.kind);
 export const filming = () => !!mode?.film,
   modeNow = () => mode;
 const env = {

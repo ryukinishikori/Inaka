@@ -1238,6 +1238,12 @@ svg {
   animation: msg 2.2s ease-in-out infinite;
   max-width: 52%;
 }
+#msg small {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
 @keyframes msg {
   50% {
     opacity: 0.55;

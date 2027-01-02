@@ -175,7 +175,8 @@ const KEEP = ['natsu-opt', 'natsu-q', 'natsu-fps', 'natsu-mute', 'natsu-bgm'];
 function wipe() {
   for (const k of Object.keys(localStorage))
     if (k.startsWith('natsu-') && !KEEP.includes(k)) localStorage.removeItem(k);
-  localStorage.setItem('natsu-life', '{}'); // アプリ版の ひかえも、これで 新しく なる
+  localStorage.setItem('natsu-life', '{}');
+  localStorage.setItem('natsu-stamp', String(Date.now())); // アプリ版の ひかえより 新しい しるし
   Storage.prototype.setItem = () => {}; // 読みなおす までに 古い 記録を 書きもどさない
   const go = () => location.reload(),
     r = indexedDB.deleteDatabase('natsu-album');

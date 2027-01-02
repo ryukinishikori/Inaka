@@ -38,7 +38,7 @@ import {
   hop
 } from './combat.js';
 import { joinSquad, leaveSquad, freeze, updateSquad, hitNpc, GEAR, hand, showDrones } from './squad.js';
-import { life, pace, earn, heal, saveLife } from './store.js';
+import { life, pace, earn, heal, saveLife, along } from './store.js';
 import { mine, putCar, atHome, nearMine, ride as ride_ } from './traffic.js';
 import { room, setRoom } from './rooms.js';
 import { view } from './view.js';
@@ -218,6 +218,13 @@ export function initEvents(s, a) {
   }
   graves();
   newDay();
+  along(
+    'raid',
+    () => [ev.day, ev.plan],
+    ([d, p]) => {
+      if (d && p) Object.assign(ev, { day: d, plan: Object.fromEntries(Object.entries(p).filter(q => KIND[q[1]])) });
+    }
+  );
   B_.pl = player.pos;
 }
 

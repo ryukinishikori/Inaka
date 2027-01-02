@@ -2,6 +2,7 @@
 import * as THREE from './three.js';
 import { later, stepTimers } from './timer.js';
 import { beginStart } from './start.js';
+import { comeBack, updateResume, label as lastAt } from './resume.js';
 import { loadAssets, DATA, captureEnv } from './assets.js';
 import { quality } from './ground.js';
 import { buildCityTex } from './citytex.js';
@@ -201,13 +202,14 @@ let playing = false,
   clock = '';
 initTitle(scene);
 requestAnimationFrame(() => requestAnimationFrame(() => $('title').classList.remove('load')));
-$('msg').textContent = 'タップして はじめる';
+$('msg').textContent = lastAt() ? 'タップして つづきから' : 'タップして はじめる';
+if (lastAt()) $('msg').insertAdjacentHTML('beforeend', `<small>${lastAt()}</small>`);
 $('title').addEventListener('click', () => {
   audio.startAudio();
   goLandscape();
   playing = true;
   endTitle();
-  goHome();
+  if (!comeBack()) goHome();
   $('app').classList.remove('titling');
   resetInput();
   perf.t = perf.n = 0;
@@ -377,6 +379,7 @@ function tick(dt, real, now) {
   if (go) {
     updateMemories(now / 1000);
     work(Math.min(real, 0.25));
+    updateResume(real, play.calm());
   }
   play.updatePlay(dt, now / 1000, camera, renderer.domElement.height, go);
   if (mv) filmCam.copy(camera.position);

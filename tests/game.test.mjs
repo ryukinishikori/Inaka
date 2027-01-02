@@ -668,6 +668,82 @@ const broken = {
   ]
 };
 
+// アプリを 落として、もう一度 ひらく
+const again = {
+  name: 'つづきから',
+  save: life({ day: 4, yen: 1234, cars: ['keitora'], car: 'keitora' }),
+  tests: [
+    [
+      'とじて ひらいても、日・時刻・場所・自転車・車・お金が そのまま',
+      async w => {
+        const spot = f =>
+          w.ev(f || (() => {}), 0).then(() =>
+            w.ev(() => {
+              const g = __game,
+                p = g.player.pos,
+                b = g.bikeObj.position,
+                c = g.mine.c.g.position;
+              return [g.life.day, g.life.yen, g.time.sec, p.x, p.z, b.x, b.z, c.x, c.z].map(Math.round);
+            })
+          );
+        const was = await spot(() => {
+          const g = __game;
+          run(1);
+          g.time.set(15);
+          g.player.pos.set(-14, g.S(-14, 146), 146);
+          g.bikeObj.position.set(-16, 0, 145);
+          run(3);
+        });
+        assert.ok(was[2] > 300, String(was));
+        await w.page.reload();
+        await w.ready();
+        const msg = await w.ev(() => document.getElementById('msg').textContent);
+        assert.match(msg, /つづきから8月4日.*昼.*15:/);
+        await w.begin();
+        const now = await spot(() => run(0.1));
+        now.forEach((v, i) => assert.ok(Math.abs(v - was[i]) <= 2, `${was} → ${now}`));
+      }
+    ],
+    [
+      '家の 中で とじても、家の 中から。戦いの とちゅうで とじたら、そのまえの 場所から',
+      async w => {
+        const r = await w.ev(() => {
+          const g = __game;
+          g.goIn('home');
+          run(4);
+          return [g.room.key, g.player.pos.x];
+        });
+        assert.equal(r[0], 'home');
+        await w.page.reload();
+        await w.begin();
+        const q = await w.ev(() => {
+          run(0.2);
+          const g = __game,
+            out = [g.room.key, g.player.pos.x];
+          g.goOut();
+          run(3);
+          g.events.start('giant');
+          run(9);
+          dispatchEvent(new Event('natsu-keep'));
+          out.push(g.events.busy());
+          return out;
+        });
+        assert.deepEqual([q[0], Math.round(q[1]), q[2]], ['home', Math.round(r[1]), true]);
+        await w.page.reload();
+        await w.begin();
+        const e = await w.ev(() => {
+          run(0.2);
+          const g = __game,
+            p = g.player.pos;
+          return [g.events.busy(), g.room.key, Math.hypot(p.x + 85, p.z + 21)];
+        });
+        assert.deepEqual(e.slice(0, 2), [false, null]);
+        assert.ok(e[2] < 12, `家の まえ ${e[2]}`);
+      }
+    ]
+  ]
+};
+
 // 2027年1月より 前の 版の 記録（案内・日にち・せっていが まだ なかった ころ）
 const older = {
   name: '前の 版の 記録',
@@ -1159,5 +1235,6 @@ export const GROUPS = [
   endings,
   setting,
   broken,
-  older
+  older,
+  again
 ]; // おそい ものから

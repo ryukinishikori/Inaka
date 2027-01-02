@@ -302,12 +302,15 @@ const dtReal = n => {
   lastN = n;
   return d;
 };
-export function updateTime(dt, now, player, camera, height) {
-  time.sec = (time.sec + dt) % DAY;
-  const i = MAP.findIndex((m, k) => k && time.sec <= m[0]),
+export const hourOf = sec => {
+  const i = MAP.findIndex((m, k) => k && sec <= m[0]),
     [a, b] = MAP[i - 1],
     [c, d] = MAP[i];
-  const h = (time.hour = b + ((time.sec - a) / (c - a)) * (d - b));
+  return b + ((sec - a) / (c - a)) * (d - b);
+};
+export function updateTime(dt, now, player, camera, height) {
+  time.sec = (time.sec + dt) % DAY;
+  const h = (time.hour = hourOf(time.sec));
   const night = (time.night = smooth(18.6, 19.8, h) * (1 - smooth(27.8, 28.9, h)));
   time.evening = smooth(16, 17, h) * (1 - smooth(19.3, 20, h));
   time.noon = smooth(7, 9, h) * (1 - smooth(16.3, 17.3, h));
@@ -492,9 +495,9 @@ export function updateTime(dt, now, player, camera, height) {
   dome.position.copy(camera.position);
   stars.position.copy(camera.position);
 }
-export function clockText() {
-  const m = Math.floor(time.hour * 6) * 10,
+export function clockText(hour = time.hour) {
+  const m = Math.floor(hour * 6) * 10,
     h = Math.floor(m / 60) % 24;
-  const n = time.hour < 10 ? '朝' : time.hour < 16 ? '昼' : time.hour < 19.2 ? '夕方' : '夜';
+  const n = hour < 10 ? '朝' : hour < 16 ? '昼' : hour < 19.2 ? '夕方' : '夜';
   return `${n}　${h}:${String(m % 60).padStart(2, '0')}`;
 }

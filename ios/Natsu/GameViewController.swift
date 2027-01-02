@@ -39,7 +39,24 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
         web.isInspectable = true
         #endif
         view.addSubview(web)
+        keepWhenLeaving()
         start()
+    }
+
+    /// アプリを とじる動き（上にスワイプなど）が始まったら、その場で記録をしまう。
+    /// スワイプで消すときは、ゲーム側に「とじる」の知らせが届かないことがあるため、こちらから呼ぶ
+    private func keepWhenLeaving() {
+        for n in [UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification] {
+            NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in
+                let app = UIApplication.shared
+                var id = UIBackgroundTaskIdentifier.invalid
+                let done = { if id != .invalid { app.endBackgroundTask(id); id = .invalid } }
+                id = app.beginBackgroundTask(expirationHandler: done)
+                self?.web.evaluateJavaScript("NATSU_APP.flush && NATSU_APP.flush()") { _, _ in
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: done)
+                }
+            }
+        }
     }
 
     private func start() {
@@ -65,6 +82,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
         let args = ProcessInfo.processInfo.arguments
         d["test"] = args.contains("-autotest")
         if args.contains("-restoretest") { d["restore"] = true }
+        if args.contains("-againtest") { d["again"] = true }
         #endif
         guard let j = try? JSONSerialization.data(withJSONObject: d), let s = String(data: j, encoding: .utf8) else { return "{}" }
         return s

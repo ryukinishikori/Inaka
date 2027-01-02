@@ -14,15 +14,21 @@
   const mine = k => k.startsWith('natsu-'),
     LS = localStorage;
   if (A.restore) LS.clear(); // テスト用：消えた ときの まね
-  if (LS.getItem('natsu-life') === null && A.save?.['natsu-life']) {
+  // ブラウザ部分の 記録が 消えて いる・ひかえより 古い ときは、ひかえから もどす
+  const old = LS.getItem('natsu-life') === null,
+    age = Number(A.save?.['natsu-stamp']) || 0;
+  if (A.save?.['natsu-life'] && (old || age > (Number(LS.getItem('natsu-stamp')) || 0))) {
+    for (const k of Object.keys(LS)) if (mine(k)) LS.removeItem(k);
     for (const [k, v] of Object.entries(A.save)) if (mine(k)) LS.setItem(k, v);
-    A.restored = true;
+    A.restored = old ? 'lost' : 'old';
   }
   delete A.save;
+  const set = Storage.prototype.setItem;
   let timer = 0;
   const flush = () => {
     clearTimeout(timer);
     timer = 0;
+    if (LS.getItem('natsu-life') !== null) set.call(LS, 'natsu-stamp', String(Date.now()));
     const all = {};
     for (let i = 0; i < LS.length; i++) {
       const k = LS.key(i);
@@ -31,20 +37,19 @@
     if (all['natsu-life']) post({ t: 'save', all });
   };
   const later = () => {
-      timer ||= setTimeout(flush, 3000);
-    },
-    set = Storage.prototype.setItem;
+    timer ||= setTimeout(flush, 3000);
+  };
   Storage.prototype.setItem = function (k, v) {
     set.call(this, k, v);
     if (this === LS && mine(String(k))) later();
   };
   addEventListener('pagehide', () => setTimeout(flush)); // 開きなおす まえにも
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      dispatchEvent(new Event('pagehide'));
-      flush();
-    }
-  }); // ホームに もどる ときは すぐ
+  // ホームに もどる・アプリを とじる ときは すぐ。iPhone 側も、画面を はなれる 直前に よぶ
+  A.flush = () => {
+    dispatchEvent(new Event('natsu-keep'));
+    flush();
+  };
+  document.addEventListener('visibilitychange', () => document.hidden && A.flush());
 
   /* ---- 落ちた あとは、画質を 1つ 下げて はじめる ---- */
   if (A.crash) {
